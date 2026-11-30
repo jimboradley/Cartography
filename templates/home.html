@@ -42,7 +42,7 @@
                         <form action="/workspaces/{{.ID}}/switch" method="POST">
                             <button type="submit" class="w-full flex items-center justify-between gap-2 px-4 py-2 text-sm text-left text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700">
                                 <span class="flex items-center gap-2.5 min-w-0">
-                                    <span class="w-5 text-center flex-shrink-0" style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);">{{.Icon}}</span>
+                                    <span class="w-5 text-center flex-shrink-0">{{.Icon}}</span>
                                     <span class="truncate">{{.Name}}</span>
                                 </span>
                                 {{if eq .ID $currentWorkspace}}<svg class="w-4 h-4 text-pink-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>{{end}}
