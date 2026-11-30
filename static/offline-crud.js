@@ -82,7 +82,7 @@
             if (['list_id', 'section_id'].includes(field) && !validID(value)) throw error(`${field} must be a nonzero integer`);
             if (['sort_order', 'quantity'].includes(field) && (!Number.isSafeInteger(value) || value < 0)) throw error(`${field} must be a nonnegative integer`);
             if (['is_active', 'show_completed', 'completed', 'uncertain'].includes(field) && typeof value !== 'boolean') throw error(`${field} must be boolean`);
-            if (field === 'sort_mode' && !['manual', 'alphabetical', 'alphabetical_desc'].includes(value)) throw error('Invalid list sort mode');
+            if (field === 'sort_mode' && !['manual', 'disabled'].includes(value)) throw error('Invalid drag mode');
         }
         if (action === 'create' && !result.name) throw error('Name is required');
         if (action === 'delete' && Object.keys(result).length) throw error('Delete operations cannot update fields');
