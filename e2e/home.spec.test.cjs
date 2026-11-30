@@ -87,7 +87,7 @@ test('the action menu is not clipped by the shared card on a phone viewport', as
         const rows = page.locator('#lists-container [id^="home-list-"]');
         const row = rows.last();
         await row.scrollIntoViewIfNeeded();
-        const menuButton = row.locator('button').first();
+        const menuButton = row.locator('div.relative > button');
         await menuButton.click();
 
         const menu = row.locator('[x-show="showActions"]').first();
