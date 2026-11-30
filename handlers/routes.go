@@ -46,6 +46,7 @@ func RegisterRoutes(app *fiber.App) {
 	app.Get("/lists", GetLists)
 	app.Post("/lists", CreateList)
 	app.Put("/lists/:id", RequireList, UpdateList)
+	app.Post("/lists/:id/sort-mode", RequireList, UpdateListSortMode)
 	app.Delete("/lists/:id", RequireListQuiet, DeleteList)
 	app.Post("/lists/:id/activate", RequireList, SetActiveList)
 	app.Get("/lists/:id/activate", RequireList, SetActiveList)
