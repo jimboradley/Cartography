@@ -43,8 +43,6 @@
         return a < 0 ? b - a : a - b;
     }
 
-    // SQLite NOCASE folds only ASCII letters. localeCompare would reorder Polish
-    // names differently and make rows jump again when server snapshots arrive.
     function sortItems(items = []) {
         return [...items].sort((left, right) => {
             const state = Number(completed(left.completed)) - Number(completed(right.completed));
