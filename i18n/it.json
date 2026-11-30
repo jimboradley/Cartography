@@ -29,7 +29,10 @@
     "bought": "Comprato",
     "name_exists": "Una lista con questo nome esiste già",
     "show_completed": "Mostra oggetti comprati",
-    "hide_completed": "Nascondi oggetti comprati"
+    "hide_completed": "Nascondi oggetti comprati",
+    "toggle_reordering": "Attiva o disattiva il trascinamento per riordinare",
+    "reordering_on": "Riordino attivo",
+    "reordering_off": "Riordino disattivato"
   },
   "items": {
     "what_to_buy": "Cosa comprare?",
