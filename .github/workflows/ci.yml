@@ -72,7 +72,7 @@ jobs:
       - name: Start isolated application container
         run: |
           docker run --detach --name cartography-e2e \
-            --publish 8080:8080 \
+            --publish 127.0.0.1:8080:8080 \
             --env PORT=8080 \
             --env DISABLE_AUTH=true \
             --env DB_PATH=/data/shopping.db \
@@ -113,7 +113,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: jimboradley/cartography-home-assistant
-          ref: main
+          ref: 4461beb4133286d7badce5a875e070f5e664154b
           path: cartography-home-assistant
 
       - name: Build Home Assistant test add-on with this application commit
@@ -122,6 +122,7 @@ jobs:
             --file cartography-home-assistant/cartography-test/Dockerfile \
             --build-arg CARTOGRAPHY_REPO="$CARTOGRAPHY_REPO" \
             --build-arg CARTOGRAPHY_REF="$CARTOGRAPHY_REF" \
+            --build-arg CARTOGRAPHY_HA_REF=4461beb4133286d7badce5a875e070f5e664154b \
             --tag cartography-test-ci \
             cartography-home-assistant/cartography-test
 
@@ -129,7 +130,7 @@ jobs:
         run: |
           printf '%s\n' '{"APP_PASSWORD":"ci-test-password-123","MULTI_USER":"true","ADMIN_USER":"admin","DEFAULT_LANG":"en"}' > "$RUNNER_TEMP/options.json"
           docker run --detach --name cartography-test-ci \
-            --publish 8082:8080 \
+            --publish 127.0.0.1:8082:8080 \
             --volume "$RUNNER_TEMP/options.json:/data/options.json:ro" \
             cartography-test-ci
 
@@ -137,14 +138,43 @@ jobs:
         run: |
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:8082/login >/dev/null; then
-              echo "Home Assistant test add-on responded successfully."
-              exit 0
+              break
             fi
             sleep 2
           done
-          docker logs cartography-test-ci
-          echo "Home Assistant test add-on did not become ready." >&2
-          exit 1
+
+          if ! curl --fail --silent http://127.0.0.1:8082/login >/dev/null; then
+            docker logs cartography-test-ci
+            echo "Home Assistant test add-on did not become ready." >&2
+            exit 1
+          fi
+
+      - name: Verify Home Assistant test add-on authentication
+        run: |
+          unauthenticated_status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8082/)
+          if [ "$unauthenticated_status" != "302" ]; then
+            echo "Expected unauthenticated home page to redirect to login; got HTTP $unauthenticated_status." >&2
+            exit 1
+          fi
+
+          login_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --cookie-jar "$RUNNER_TEMP/cartography-cookies.txt" \
+            --data-urlencode "username=admin" \
+            --data-urlencode "password=ci-test-password-123" \
+            http://127.0.0.1:8082/login)
+          if [ "$login_status" != "302" ]; then
+            echo "Expected valid credentials to create a session and redirect; got HTTP $login_status." >&2
+            exit 1
+          fi
+
+          session_status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --cookie "$RUNNER_TEMP/cartography-cookies.txt" \
+            http://127.0.0.1:8082/login)
+          if [ "$session_status" != "302" ]; then
+            echo "Expected an authenticated session to redirect away from login; got HTTP $session_status." >&2
+            exit 1
+          fi
+          echo "Unauthenticated redirect, valid login, and session persistence verified."
 
       - name: Show add-on logs on failure
         if: failure()
