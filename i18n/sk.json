@@ -29,7 +29,10 @@
     "bought": "Kúpené",
     "name_exists": "Zoznam s týmto názvom už existuje",
     "show_completed": "Zobraziť kúpené položky",
-    "hide_completed": "Skryť kúpené položky"
+    "hide_completed": "Skryť kúpené položky",
+    "toggle_reordering": "Zapnúť alebo vypnúť presúvanie na zmenu poradia",
+    "reordering_on": "Zmena poradia zapnutá",
+    "reordering_off": "Zmena poradia vypnutá"
   },
   "items": {
     "what_to_buy": "Čo treba kúpiť?",
