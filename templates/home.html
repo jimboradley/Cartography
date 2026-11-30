@@ -1,6 +1,5 @@
 {{define "home"}}
 <style>
-    .home-list-icon { filter: none !important; }
     #lists-container > [id^="home-list-"] {
         border: 0 !important;
         border-radius: 0 !important;
@@ -30,7 +29,7 @@
                     <button @click="open = !open" :aria-expanded="open" aria-haspopup="true"
                         class="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm text-stone-700 dark:text-stone-200 hover:border-pink-300 dark:hover:border-pink-700 transition-colors">
                         <span class="w-6 h-6 rounded-full bg-pink-100 dark:bg-pink-900/40 flex items-center justify-center text-sm leading-none">
-                            <span style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);">{{.Workspace.Icon}}</span>
+                            <span>{{.Workspace.Icon}}</span>
                         </span>
                         <span class="max-w-[9rem] truncate">{{.Workspace.Name}}</span>
                         <svg class="w-4 h-4 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
@@ -298,7 +297,7 @@
                                 :class="selectedIcon === icon ? 'bg-pink-100 dark:bg-pink-900/50 border-pink-400' : 'bg-pink-50 dark:bg-pink-900/30 border-pink-100 dark:border-pink-900 hover:border-pink-200 dark:hover:border-pink-700'"
                                 class="w-10 h-10 rounded-lg border-2 flex items-center justify-center text-xl transition-colors"
                             >
-                                <span style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);" x-text="icon"></span>
+                                <span x-text="icon"></span>
                             </button>
                         </template>
                     </div>
@@ -1196,7 +1195,7 @@ function homePage() {
             return `
             <div data-list-id="${id}" class="relative bg-white rounded-xl border border-stone-200 p-4 flex items-center gap-4 border-l-4 border-l-rose-400 bg-rose-50/30">
                 <div class="w-8 h-8 rounded-md bg-pink-50 flex items-center justify-center flex-shrink-0 text-2xl opacity-60">
-                    <span style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);">${this.escapeHtml(icon)}</span>
+                    <span>${this.escapeHtml(icon)}</span>
                 </div>
                 <div class="flex-1 min-w-0">
                     <p class="font-medium text-stone-800 truncate">${this.escapeHtml(name)}</p>
