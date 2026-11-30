@@ -36,11 +36,11 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm ci
 
-      - name: Run JavaScript tests
-        run: npm test
-
       - name: Build CSS
         run: npm run build:css
+
+      - name: Run JavaScript tests
+        run: npm test
 
       - name: Run Go tests
         run: go test ./...
