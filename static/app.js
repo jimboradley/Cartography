@@ -285,7 +285,7 @@ function shoppingList() {
 
         // Show/hide completed items (shared state for both desktop + mobile toggle buttons)
         showCompleted: document.querySelector('[data-show-completed]')?.dataset?.showCompleted === 'true',
-        sortMode: 'manual',
+        sortMode: document.querySelector('[data-list-id]')?.dataset?.sortMode || 'manual',
 
         // Search
         searchQuery: '',
@@ -1078,8 +1078,7 @@ function shoppingList() {
 
         async cycleSortMode(currentMode) {
             const listId = Number(document.querySelector('[data-list-id]')?.dataset?.listId);
-            const modes = ['manual', 'alphabetical', 'alphabetical_desc'];
-            const nextMode = modes[(modes.indexOf(currentMode) + 1) % modes.length];
+            const nextMode = currentMode === 'manual' ? 'disabled' : 'manual';
             this.markLocalAction('list_sort_changed');
             try {
                 const response = await fetch(`/lists/${listId}/sort-mode`, {
@@ -1087,9 +1086,14 @@ function shoppingList() {
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                     body: `sort_mode=${encodeURIComponent(nextMode)}`
                 });
-                if (response.ok) await this.refreshList();
+                if (response.ok) {
+                    this.sortMode = nextMode;
+                    const root = document.querySelector('[data-list-id]');
+                    if (root) root.dataset.sortMode = nextMode;
+                    this.$nextTick(() => this.initMobileSortable());
+                }
             } catch (error) {
-                console.error('[SortMode] Failed:', error);
+                console.error('[DragMode] Failed:', error);
             }
         },
 
@@ -1217,10 +1221,6 @@ function shoppingList() {
             this.refreshStats();
             this.$nextTick(() => this.initMobileSortable());
 
-            const toSortMode = toSection?.dataset?.sortMode || 'manual';
-            if (toSortMode !== 'manual') {
-                this.$nextTick(() => this.refreshSection(parseInt(toSectionId)));
-            }
         },
 
         async refreshSectionsAndSelects() {
@@ -1616,23 +1616,8 @@ function shoppingList() {
             return true;
         },
 
-        insertItemInOrder(container, item, sortMode = 'manual') {
-            const compare = (a, b) => {
-                let order = 0;
-                if (sortMode === 'alphabetical' || sortMode === 'alphabetical_desc') {
-                    // Match SQLite NOCASE: only ASCII letters are case folded.
-                    const key = row => Array.from((row.dataset.sortName || '').replace(/[A-Z]/g, c => c.toLowerCase()), c => c.codePointAt(0));
-                    const left = key(a), right = key(b);
-                    for (let i = 0; i < Math.min(left.length, right.length); i++) {
-                        if (left[i] !== right[i]) { order = left[i] - right[i]; break; }
-                    }
-                    if (!order) order = left.length - right.length;
-                    if (sortMode === 'alphabetical_desc') order = -order;
-                } else {
-                    order = Number(a.dataset.sortOrder || 0) - Number(b.dataset.sortOrder || 0);
-                }
-                return order || Number(a.dataset.itemId) - Number(b.dataset.itemId);
-            };
+        insertItemInOrder(container, item) {
+            const compare = (a, b) => Number(a.dataset.sortOrder || 0) - Number(b.dataset.sortOrder || 0) || Number(a.dataset.itemId) - Number(b.dataset.itemId);
             const next = Array.from(container.children).find(other => other !== item && other.dataset.itemId && compare(item, other) < 0);
             container.insertBefore(item, next || null);
         },
@@ -1660,7 +1645,7 @@ function shoppingList() {
                     name.classList.toggle('text-stone-700', !completed);
                 }
                 const container = section?.querySelector(completed ? '.completed-items' : '.active-items');
-                if (container) this.insertItemInOrder(container, item, section.dataset.sortMode);
+                if (container) this.insertItemInOrder(container, item);
                 this.stats.completed = Math.max(0, this.stats.completed + (completed ? 1 : -1));
                 this.stats.percentage = Math.round(this.stats.completed / this.stats.total * 100) || 0;
             }
@@ -2438,11 +2423,7 @@ function shoppingList() {
                         this.closeQuickAdd();
                     } else {
                         const section = document.getElementById(`section-${sectionId}`);
-                        const sortMode = section?.dataset?.sortMode;
-                        if (sortMode === 'alphabetical' || sortMode === 'alphabetical_desc') {
-                            // Sorted section - refresh to insert at correct alphabetical position
-                            await this.refreshSection(sectionId);
-                        } else {
+                        {
                             const html = await response.text();
                             if (section && html) {
                                 const activeContainer = section.querySelector('.active-items');
@@ -2599,11 +2580,7 @@ function shoppingList() {
                         }
                     } else {
                         const section = document.getElementById(`section-${sectionId}`);
-                        const sortMode = section?.dataset?.sortMode;
-                        if (sortMode === 'alphabetical' || sortMode === 'alphabetical_desc') {
-                            // Sorted section - refresh to insert at correct alphabetical position
-                            await this.refreshSection(sectionId);
-                        } else {
+                        {
                             const html = await response.text();
                             if (section && html) {
                                 const activeContainer = section.querySelector('.active-items');
@@ -2915,11 +2892,10 @@ function shoppingList() {
                 container._sortableInstance.destroy();
             }
             const sectionId = container.dataset.sectionId;
-            // Disable drag when section uses alphabetical sorting
+            // Manual order is always used; this preference only enables or disables dragging.
             const sectionEl = container.closest('[data-sort-mode]');
-            const sortMode = sectionEl?.dataset?.sortMode || 'manual';
-            const isDragDisabled = sortMode !== 'manual';
-            // Hide/show drag handles based on sort mode
+            const isDragDisabled = (sectionEl?.dataset?.sortMode || 'manual') !== 'manual';
+            // Hide drag handles when reordering is disabled
             const dragHandles = container.querySelectorAll('.drag-handle');
             dragHandles.forEach(h => h.style.display = isDragDisabled ? 'none' : '');
 
@@ -3066,10 +3042,6 @@ function shoppingList() {
                 this.refreshStats();
 
                 const toSectionEl = document.getElementById(`section-${toSectionId}`);
-                const toSortMode = toSectionEl?.dataset?.sortMode || 'manual';
-                if (toSortMode !== 'manual') {
-                    this.$nextTick(() => this.refreshSection(parseInt(toSectionId)));
-                }
             } catch (error) {
                 console.error('Failed to move item to section:', error);
                 window.Toast?.show(t('error.move_failed'), 'error');
