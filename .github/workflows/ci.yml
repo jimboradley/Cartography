@@ -113,7 +113,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: jimboradley/cartography-home-assistant
-          ref: 4461beb4133286d7badce5a875e070f5e664154b
+          ref: 47557dfbbf5c9e10da90ea993b1a1cf3413ed061
           path: cartography-home-assistant
 
       - name: Build Home Assistant test add-on with this application commit
@@ -122,7 +122,7 @@ jobs:
             --file cartography-home-assistant/cartography-test/Dockerfile \
             --build-arg CARTOGRAPHY_REPO="$CARTOGRAPHY_REPO" \
             --build-arg CARTOGRAPHY_REF="$CARTOGRAPHY_REF" \
-            --build-arg CARTOGRAPHY_HA_REF=4461beb4133286d7badce5a875e070f5e664154b \
+            --build-arg CARTOGRAPHY_HA_REF=47557dfbbf5c9e10da90ea993b1a1cf3413ed061 \
             --tag cartography-test-ci \
             cartography-home-assistant/cartography-test
 
