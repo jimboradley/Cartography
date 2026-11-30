@@ -82,7 +82,7 @@
                     x-data="{ showActions: false, canMoveUp: true, canMoveDown: true }"
                 >
                     <!-- Icon -->
-                    <a href="/lists/{{$list.ID}}" class="w-8 h-8 rounded-md bg-pink-50 dark:bg-pink-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-pink-100 dark:group-hover:bg-pink-900/50 transition-colors text-lg">
+                    <a href="/lists/{{$list.ID}}" class="w-8 h-8 rounded-md bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50 transition-colors text-lg">
                         <span class="home-list-icon">{{$list.Icon}}</span>
                     </a>
 
@@ -96,7 +96,7 @@
                     <div class="flex items-center gap-2">
                         {{if gt $list.Stats.TotalItems 0}}
                         <div class="w-12 h-1.5 bg-stone-100 dark:bg-stone-700 rounded-full overflow-hidden hidden sm:block">
-                            <div class="h-full bg-pink-400 rounded-full transition-[width]" style="width: {{$list.Stats.Percentage}}%"></div>
+                            <div class="h-full bg-blue-400 rounded-full transition-[width]" style="width: {{$list.Stats.Percentage}}%"></div>
                         </div>
                         <span class="text-xs text-stone-400 dark:text-stone-500 w-9 text-right hidden sm:block">{{$list.Stats.Percentage}}%</span>
                         {{end}}
@@ -1222,14 +1222,14 @@ function homePage() {
                 class="relative border-0 shadow-none rounded-none px-2 py-1.5 flex items-center gap-2 transition-colors hover:bg-stone-50 dark:hover:bg-stone-700/40 group w-full"
                 :class="{ 'z-20': showActions }"
                 x-data="{ showActions: false }">
-                <a href="/lists/${id}" class="w-12 h-12 rounded-xl bg-pink-50 dark:bg-pink-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-pink-100 dark:group-hover:bg-pink-900/50 transition-colors text-lg">
+                <a href="/lists/${id}" class="w-8 h-8 rounded-md bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50 transition-colors text-lg">
                     <span class="home-list-icon">${eIcon}</span>
                 </a>
                 <a href="/lists/${id}" class="flex-1 min-w-0">
                     <p class="font-medium text-stone-800 dark:text-stone-100 truncate">${eName}</p>
                     <p class="text-xs text-stone-400 dark:text-stone-500" data-stats-count>0/0 ${completedText}</p>
                 </a>
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2">
                     <div class="relative">
                         <button @click.stop="showActions = !showActions" class="p-1 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
