@@ -125,3 +125,27 @@ test('the action menu is not clipped by the shared card on a phone viewport', as
         await browser.close();
     }
 });
+
+test('the list sort control appears exactly once on desktop and mobile', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const name = uniqueListName('Sort Toolbar');
+        const row = await createList(page, name);
+        const listLink = row.locator('a[href^="/lists/"]').filter({ hasText: name });
+        await listLink.click();
+        await page.waitForURL(/\\/lists\\/\\d+/);
+        await page.locator('[data-list-id]').waitFor({ state: 'visible' });
+
+        const visibleSortButtons = () => page.locator('button:visible').filter({
+            has: page.locator('svg[x-show^="sortMode"]')
+        });
+
+        assert.equal(await visibleSortButtons().count(), 1, 'desktop should show one sort control');
+
+        await page.setViewportSize({ width: 390, height: 844 });
+        assert.equal(await visibleSortButtons().count(), 1, 'mobile should show one sort control');
+    } finally {
+        await browser.close();
+    }
+});
