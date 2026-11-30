@@ -72,11 +72,11 @@
                 {{range $list := .Lists}}
                 <div
                     id="home-list-{{$list.ID}}"
-                    class="relative px-4 py-3.5 flex items-center gap-4 transition-colors hover:bg-stone-50/70 dark:hover:bg-stone-700/40 group"
+                    class="relative border-0 shadow-none rounded-none px-3 py-2 flex items-center gap-3 transition-colors hover:bg-stone-50 dark:hover:bg-stone-700/40 group"
                     x-data="{ showActions: false, canMoveUp: true, canMoveDown: true }"
                 >
                     <!-- Icon -->
-                    <a href="/lists/{{$list.ID}}" class="w-12 h-12 rounded-xl bg-pink-50 dark:bg-pink-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-pink-100 dark:group-hover:bg-pink-900/50 transition-colors text-2xl">
+                    <a href="/lists/{{$list.ID}}" class="w-9 h-9 rounded-lg bg-pink-50 dark:bg-pink-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-pink-100 dark:group-hover:bg-pink-900/50 transition-colors text-xl">
                         <span style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);">{{$list.Icon}}</span>
                     </a>
 
@@ -99,7 +99,7 @@
                         <div class="relative">
                             <button
                                 @click.stop="const card = $el.closest('[id^=&quot;home-list-&quot;]'); canMoveUp = !!card.previousElementSibling; canMoveDown = !!card.nextElementSibling; showActions = !showActions"
-                                class="p-2 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors"
+                                class="p-1.5 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors"
                             >
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path>
