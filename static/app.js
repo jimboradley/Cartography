@@ -2579,8 +2579,7 @@ function shoppingList() {
                         }
                     } else {
                         const section = document.getElementById(`section-${sectionId}`);
-                        {
-                            const html = await response.text();
+                        const html = await response.text();
                             if (section && html) {
                                 const activeContainer = section.querySelector('.active-items');
                                 if (activeContainer) {
@@ -2590,7 +2589,6 @@ function shoppingList() {
                                 section.classList.remove('hidden');
                                 this.updateSectionCounter(section);
                             }
-                        }
                     }
                     // Clear form but keep section selected
                     this._resetDesktopAddForm(form);
