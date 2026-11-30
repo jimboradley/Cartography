@@ -276,6 +276,7 @@
                 const icon = root.querySelector('[data-list-icon]');
                 if (icon) icon.textContent = list.icon;
                 this.showCompleted = list.show_completed;
+                this.sortMode = list.sort_mode || 'manual';
                 const sections = state.sections.filter(section => section.list_id === listId).sort(byOrder);
                 const sectionIds = new Set(sections.map(section => section.id));
                 const items = state.items.filter(item => sectionIds.has(item.section_id));
@@ -292,9 +293,9 @@
                 const addedRows = [];
                 for (const section of sections) {
                     let el = document.getElementById(`section-${section.id}`);
-                    const signature = JSON.stringify([section.name,section.sort_mode,list.show_completed]);
+                    const signature = JSON.stringify([section.name,list.sort_mode,list.show_completed]);
                     if (!el || el.dataset.crudSignature !== signature) {
-                        const html = window.OfflineView.section(section, [], sections, list.show_completed);
+                        const html = window.OfflineView.section(section, [], sections, list.show_completed, list.sort_mode);
                         if (el) { el.insertAdjacentHTML('afterend',html); Alpine.destroyTree(el); el.remove(); }
                         else container.insertAdjacentHTML('beforeend',html);
                         el = document.getElementById(`section-${section.id}`);
@@ -306,7 +307,7 @@
                     for (const row of el.querySelectorAll('.active-items > [data-item-id], .completed-items > [data-item-id]')) {
                         if (!desiredIds.has(Number(row.dataset.itemId))) { Alpine.destroyTree(row); row.remove(); }
                     }
-                    for (const item of window.OfflineView.sortItems(sectionItems,section.sort_mode)) {
+                    for (const item of window.OfflineView.sortItems(sectionItems,list.sort_mode)) {
                         const target = el.querySelector(item.completed ? '.completed-items' : '.active-items');
                         if (!target) continue;
                         let row = document.getElementById(`item-${item.id}`);
@@ -325,7 +326,7 @@
                         this._crudRenderedItems.set(item.id,clone(item));
                     }
                     for (const target of el.querySelectorAll('.active-items, .completed-items')) {
-                        const ordered = window.OfflineView.sortItems(sectionItems.filter(item => item.completed === target.classList.contains('completed-items')),section.sort_mode);
+                        const ordered = window.OfflineView.sortItems(sectionItems.filter(item => item.completed === target.classList.contains('completed-items')),list.sort_mode);
                         let previous = null;
                         for (const item of ordered) {
                             const row = document.getElementById(`item-${item.id}`);
@@ -492,9 +493,11 @@
                 await this.crudBatch(rows.map((row,index) => ({entity:'item',action:'update',entity_id:Number(row.dataset.itemId),values:{sort_order:index}})));
             },
             async moveItemToSection(id,fromId,toId,index) { await this.crudMoveItem(id,toId,index); },
-            async cycleSortMode(id,mode) {
+            async cycleSortMode(mode) {
+                const list = this.crudFind('list', this.currentListId());
+                if (!list) return;
                 const modes=['manual','alphabetical','alphabetical_desc'];
-                await this.crudMutate('section','update',Number(id),{sort_mode:modes[(modes.indexOf(mode)+1)%3]});
+                await this.crudMutate('list','update',list.id,{sort_mode:modes[(modes.indexOf(mode)+1)%3]});
             },
             async toggleAllItems(id) {
                 await this.initCRUD();
