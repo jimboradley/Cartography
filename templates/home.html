@@ -1,4 +1,9 @@
 {{define "home"}}
+<style>
+    .home-list-icon { filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%); }
+    .dark .home-list-icon { filter: brightness(0) invert(1); }
+</style>
+
 <div x-data="homePage()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak class="min-h-screen bg-stone-50 dark:bg-stone-900">
     <div x-show="crudError" x-cloak role="alert" class="mx-auto max-w-4xl p-3 text-sm bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100">
         <span x-text="crudError"></span>
@@ -78,7 +83,7 @@
                 >
                     <!-- Icon -->
                     <a href="/lists/{{$list.ID}}" class="w-8 h-8 rounded-md bg-pink-50 dark:bg-pink-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-pink-100 dark:group-hover:bg-pink-900/50 transition-colors text-lg">
-                        <span style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);">{{$list.Icon}}</span>
+                        <span class="home-list-icon">{{$list.Icon}}</span>
                     </a>
 
                     <!-- Info (clickable) -->
@@ -1218,7 +1223,7 @@ function homePage() {
                 :class="{ 'z-20': showActions }"
                 x-data="{ showActions: false }">
                 <a href="/lists/${id}" class="w-12 h-12 rounded-xl bg-pink-50 dark:bg-pink-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-pink-100 dark:group-hover:bg-pink-900/50 transition-colors text-lg">
-                    <span style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);">${eIcon}</span>
+                    <span class="home-list-icon">${eIcon}</span>
                 </a>
                 <a href="/lists/${id}" class="flex-1 min-w-0">
                     <p class="font-medium text-stone-800 dark:text-stone-100 truncate">${eName}</p>
