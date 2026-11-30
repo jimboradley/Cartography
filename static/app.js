@@ -2888,7 +2888,6 @@ function shoppingList() {
             if (container._sortableInstance) {
                 container._sortableInstance.destroy();
             }
-            const sectionId = container.dataset.sectionId;
             // Manual order is always used; this preference only enables or disables dragging.
             const sectionEl = container.closest('[data-sort-mode]');
             const isDragDisabled = (sectionEl?.dataset?.sortMode || 'manual') !== 'manual';
@@ -2897,6 +2896,7 @@ function shoppingList() {
             dragHandles.forEach(h => h.style.display = isDragDisabled ? 'none' : '');
 
             container._sortableInstance = new Sortable(container, {
+                disabled: isDragDisabled,
                 sort: !isDragDisabled,
                 animation: 200,
                 easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
