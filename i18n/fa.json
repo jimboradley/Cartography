@@ -29,7 +29,10 @@
     "bought": "خریده شده",
     "name_exists": "لیستی با این نام وجود دارد.",
     "show_completed": "نمایش اقلام خریداری شده",
-    "hide_completed": "مخفی کردن اقلام خریداری شده"
+    "hide_completed": "مخفی کردن اقلام خریداری شده",
+    "toggle_reordering": "تغییر وضعیت کشیدن برای مرتب‌سازی",
+    "reordering_on": "مرتب‌سازی فعال است",
+    "reordering_off": "مرتب‌سازی غیرفعال است"
   },
   "items": {
     "what_to_buy": "چی بخریم؟",
