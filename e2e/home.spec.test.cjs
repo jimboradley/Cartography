@@ -126,7 +126,7 @@ test('the action menu is not clipped by the shared card on a phone viewport', as
     }
 });
 
-test('the list sort control appears exactly once on desktop and mobile', async () => {
+test('the drag toggle appears exactly once and controls reordering on desktop and mobile', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
         const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -137,14 +137,19 @@ test('the list sort control appears exactly once on desktop and mobile', async (
         await page.waitForURL(/\/lists\/\d+/);
         await page.locator('[data-list-id]').waitFor({ state: 'visible' });
 
-        const visibleSortButtons = () => page.locator('button:visible').filter({
-            has: page.locator('button[aria-label="Toggle drag to reorder"]')
-        });
+        const dragToggle = () => page.locator('button[aria-label="Toggle drag to reorder"]:visible');
 
-        assert.equal(await visibleSortButtons().count(), 1, 'desktop should show one sort control');
+        assert.equal(await dragToggle().count(), 1, 'desktop should show one drag toggle');
+        assert.equal(await dragToggle().getAttribute('aria-pressed'), 'true');
+        await dragToggle().click();
+        assert.equal(await dragToggle().getAttribute('aria-pressed'), 'false');
+        assert.equal(await page.locator('.drag-handle:visible').count(), 0, 'drag handles should be hidden when dragging is disabled');
+        await dragToggle().click();
+        assert.equal(await dragToggle().getAttribute('aria-pressed'), 'true');
+        assert.ok(await page.locator('.drag-handle:visible').count() > 0, 'drag handles should return when dragging is enabled');
 
         await page.setViewportSize({ width: 390, height: 844 });
-        assert.equal(await visibleSortButtons().count(), 1, 'mobile should show one sort control');
+        assert.equal(await dragToggle().count(), 1, 'mobile should show one drag toggle');
     } finally {
         await browser.close();
     }
