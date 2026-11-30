@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="static/koffan-logo.webp" alt="Koffan Logo" width="400">
+  <img src="https://raw.githubusercontent.com/jimboradley/cartography-home-assistant/main/cartography/branding/cartography-logo.svg" alt="Cartography Logo" width="400">
 </p>
 
-<h1 align="center">Koffan</h1>
+<h1 align="center">Cartography</h1>
 
 <p align="center">
-  <strong>Free shopping assistant</strong><br>
+  <strong>A collaborative shopping list for families</strong><br>
   A fast and simple app for managing your shopping list together
 </p>
 
@@ -20,6 +20,14 @@
 </p>
 
 ---
+
+> **Cartography is a community-maintained derivative of [Koffan](https://github.com/PanSalut/Koffan), originally created by Artur Witoś.** This repository is the Cartography application fork. Cartography retains the upstream MIT License with Commons Clause; the Commons Clause restriction remains in force. See [LICENSE](LICENSE).
+
+## Cartography project
+
+Cartography builds on Koffan's lightweight Go application, real-time multi-device synchronization, offline support, lists, sections, and family workspaces. Cartography-specific changes are maintained in this repository. The Home Assistant package and visual branding assets live in [Cartography Home Assistant](https://github.com/jimboradley/cartography-home-assistant).
+
+When adapting upstream code, we preserve the original license and copyright notices and identify the upstream project. Upstream improvements remain credited to their original authors.
 
 ## Screenshots
 
