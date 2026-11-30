@@ -45,7 +45,7 @@
         </div>
 
         <!-- Lists container -->
-        <div id="lists-container" class="space-y-3">
+        <div id="lists-container" class="bg-white rounded-2xl border border-stone-200 overflow-hidden divide-y divide-stone-100">
             {{range .Lists}}
             {{template "partials/list_item" dict "List" . "ActiveList" $.ActiveList}}
             {{end}}
