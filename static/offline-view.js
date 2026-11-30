@@ -91,7 +91,7 @@
 
     function section(value, items = [], sections = [], showCompleted = true, mode = 'manual') {
         const sectionId = id(value.id), order = mode === 'disabled' ? 'disabled' : 'manual';
-        const ordered = sortItems(items.filter(entry => id(entry.section_id) === sectionId), order);
+        const ordered = sortItems(items.filter(entry => id(entry.section_id) === sectionId));
         const active = ordered.filter(entry => !completed(entry.completed));
         const done = ordered.filter(entry => completed(entry.completed));
         return `<div id="section-${sectionId}" data-section-id="${sectionId}" data-sort-mode="${order}" class="bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 mb-4${ordered.length ? '' : ' hidden'}" x-show="isSectionVisible(${sectionId})">
