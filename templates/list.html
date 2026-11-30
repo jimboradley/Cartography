@@ -77,14 +77,14 @@
                         @click="cycleSortMode(sortMode)"
                         class="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg transition-colors"
                         :class="sortMode === 'manual' ? 'text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300' : 'text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300'"
-                        title="Toggle drag to reorder"
-                        aria-label="Toggle drag to reorder"
+                         :title="t('list.toggle_reordering')"
+                         :aria-label="t('list.toggle_reordering')"
                         :aria-pressed="sortMode === 'manual'"
                     >
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
                         </svg>
-                        <span class="text-xs font-medium" x-text="sortMode === 'manual' ? 'Reordering on' : 'Reordering off'"></span>
+                        <span class="text-xs font-medium" x-text="sortMode === 'manual' ? t('list.reordering_on') : t('list.reordering_off')"></span>
                     </button>
 
                     <!-- Settings -->
@@ -120,8 +120,8 @@
                         @click="cycleSortMode(sortMode)"
                         class="p-1.5 rounded-lg transition-colors"
                         :class="sortMode === 'manual' ? 'text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300' : 'text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300'"
-                        title="Toggle drag to reorder"
-                        aria-label="Toggle drag to reorder"
+                         :title="t('list.toggle_reordering')"
+                         :aria-label="t('list.toggle_reordering')"
                         :aria-pressed="sortMode === 'manual'"
                     >
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
