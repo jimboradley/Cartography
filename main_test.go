@@ -84,6 +84,10 @@ func TestHTTPReadBufferSize(t *testing.T) {
 			for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); {
 				response, err := client.Get(baseURL + "/login")
 				if err == nil {
+					// Consume the response before closing it. Closing a non-empty
+					// response early can make the server log a broken pipe while
+					// it is still writing the readiness response.
+					_, _ = io.Copy(io.Discard, response.Body)
 					response.Body.Close()
 					ready = response.StatusCode == http.StatusOK
 					if ready {
