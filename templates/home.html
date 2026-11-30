@@ -92,9 +92,9 @@
                     <div class="flex items-center gap-2">
                         {{if gt $list.Stats.TotalItems 0}}
                         <div class="w-12 h-1.5 bg-stone-100 dark:bg-stone-700 rounded-full overflow-hidden hidden sm:block">
-                            <div class="h-full bg-blue-400 rounded-full transition-[width]" style="width: {{$list.Stats.Percentage}}%"></div>
+                            <div class="h-full bg-blue-400 rounded-full transition-[width]" data-progress-bar style="width: {{$list.Stats.Percentage}}%"></div>
                         </div>
-                        <span class="text-xs text-stone-400 dark:text-stone-500 w-9 text-right hidden sm:block">{{$list.Stats.Percentage}}%</span>
+                        <span class="text-xs text-stone-400 dark:text-stone-500 w-9 text-right hidden sm:block" data-progress-percent>{{$list.Stats.Percentage}}%</span>
                         {{end}}
 
                         <!-- Actions button with dropdown -->
@@ -942,11 +942,11 @@ function homePage() {
                     }
 
                     // Update progress bar width
-                    const bar = el.querySelector('.bg-pink-400');
+                    const bar = el.querySelector('[data-progress-bar]');
                     if (bar) bar.style.width = `${pct}%`;
 
                     // Update percentage text
-                    const pctSpan = el.querySelector('.w-10.text-right');
+                    const pctSpan = el.querySelector('[data-progress-percent]');
                     if (pctSpan) pctSpan.textContent = `${pct}%`;
                 });
             } catch (e) {
@@ -1148,7 +1148,7 @@ function homePage() {
                         if (el) {
                             const nameEl = el.querySelector('.font-medium');
                             if (nameEl) nameEl.textContent = name;
-                            const iconEl = el.querySelector('.text-2xl span');
+                            const iconEl = el.querySelector('.home-list-icon');
                             if (iconEl) iconEl.textContent = icon;
                         }
                     } else {
