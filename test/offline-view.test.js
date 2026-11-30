@@ -135,6 +135,7 @@ test('home list cards derive counts through section ownership and offer offline 
     const lists = [ { id: -1, name: 'Groceries', icon: '🛒', sort_order: 2 }, { id: 2, name: 'Hardware', sort_order: 0 } ];
     const html = view.lists(lists, [base, { ...base, id: 8, completed: true }, { ...base, id: 9, section_id: 999 }], sections);
     assert.ok(html.indexOf('id="home-list-2"') < html.indexOf('id="home-list--1"'));
+    for (const className of ['border-0', 'shadow-none', 'rounded-none']) assert.ok(html.includes(className), `compact list rows include ${className}`);
     assert.match(html, /data-stats-count>1\/2/);
     assert.match(html, /style="width:50%"/);
     for (const expression of ['crudNavigateList(-1)', 'crudUpdateList(-1,editName,editIcon)', 'crudDeleteList(-1)', 'crudMoveList(-1,']) assert.ok(html.includes(expression));
@@ -196,4 +197,39 @@ test('all rendered action labels use existing translation keys', () => {
         const translation = key.split('.').reduce((value, component) => value?.[component], translations);
         assert.equal(typeof translation, 'string', `missing translation for ${key}`);
     }
+});
+
+test('home list progress elements exist for empty and populated lists in every renderer', () => {
+    const template = fs.readFileSync(require.resolve('../templates/home.html'), 'utf8');
+    const rangeStart = template.indexOf('{{range $list := .Lists}}');
+    const rangeEnd = template.indexOf('{{end}}', rangeStart);
+    const initialList = template.slice(rangeStart, rangeEnd);
+    const dynamicStart = template.indexOf('buildListCardHtml(id, name, icon)');
+    const dynamicEnd = template.indexOf('async applyTemplate', dynamicStart);
+    const dynamicList = template.slice(dynamicStart, dynamicEnd);
+    for (const [name, markup] of [['server-rendered', initialList], ['online-created', dynamicList]]) {
+        for (const selector of ['home-list-icon', 'data-stats-count', 'data-progress-bar', 'data-progress-percent']) {
+            assert.ok(markup.includes(selector), `${name} contains ${selector}`);
+        }
+        assert.doesNotMatch(markup, /if gt \$list\.Stats\.TotalItems 0/, name);
+    }
+    const empty = view.lists([{ id: -1, name: 'Empty' }]);
+    const populated = view.lists([{ id: -1, name: 'Populated' }], [{ ...base, completed: true }], sections);
+    for (const markup of [empty, populated]) {
+        assert.match(markup, /data-progress-bar/);
+        assert.match(markup, /data-progress-percent/);
+    }
+    assert.match(empty, /data-progress-percent>0%/);
+    assert.match(populated, /data-progress-percent>100%/);
+});
+
+test('online stats refresh updates persistent progress elements for empty-to-populated transitions', () => {
+    const template = fs.readFileSync(require.resolve('../templates/home.html'), 'utf8');
+    const refreshStart = template.indexOf('async refreshListStats()');
+    const refreshEnd = template.indexOf('async processOfflineQueue()', refreshStart);
+    const refresh = template.slice(refreshStart, refreshEnd);
+    assert.match(refresh, /bar\.style\.width = `\$\{pct\}%`/);
+    assert.match(refresh, /pctSpan\.textContent = `\$\{pct\}%`/);
+    assert.match(refresh, /data-progress-bar/);
+    assert.match(refresh, /data-progress-percent/);
 });

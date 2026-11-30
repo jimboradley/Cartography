@@ -1,0 +1,124 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { chromium } = require('playwright');
+
+const baseURL = process.env.BASE_URL || 'http://127.0.0.1:8080';
+
+async function createList(page, name) {
+    await page.goto(baseURL, { waitUntil: 'networkidle' });
+    await page.locator('[data-testid="create-list-button"]:visible').first().click();
+
+    const modal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
+    await modal.locator('input[type="text"]').fill(name);
+    await modal.locator('form button[type="submit"]').click();
+
+    const row = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name }).first();
+    await row.waitFor({ state: 'visible' });
+    return row;
+}
+
+function uniqueListName(prefix) {
+    return `CI ${prefix} ${process.pid} ${Date.now()}`;
+}
+
+test('a newly created list uses the compact row and remains navigable', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const pageErrors = [];
+        page.on('pageerror', error => pageErrors.push(error.message));
+
+        const name = uniqueListName('Desktop');
+        const row = await createList(page, name);
+        assert.equal((await row.locator('.home-list-icon').textContent()).trim(), '🛒');
+
+        const classes = await row.getAttribute('class');
+        assert.match(classes, /border-0/);
+        assert.match(classes, /shadow-none/);
+        assert.match(classes, /rounded-none/);
+
+        const listLink = row.locator('a[href^="/lists/"]').filter({ hasText: name });
+        const href = await listLink.getAttribute('href');
+        await listLink.click();
+        await page.waitForURL(`**${href}`);
+        assert.deepEqual(pageErrors, []);
+    } finally {
+        await browser.close();
+    }
+});
+
+test('existing lists are rendered with compact rows on a fresh server response', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const name = uniqueListName('Server Render');
+        await createList(page, name);
+
+        const createdRow = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name }).first();
+        const rowId = await createdRow.getAttribute('id');
+        const response = await page.reload({ waitUntil: 'networkidle' });
+        const serverHTML = await response.text();
+        assert.ok(serverHTML.includes(`id="${rowId}"`), 'the initial HTML response contains the existing list row');
+        assert.match(serverHTML, /data-progress-bar/);
+        assert.match(serverHTML, /data-progress-percent/);
+
+        const row = page.locator(`#${rowId}`);
+        await row.waitFor({ state: 'visible' });
+        assert.equal((await row.locator('.home-list-icon').textContent()).trim(), '🛒');
+        const classes = await row.getAttribute('class');
+        assert.match(classes, /border-0/);
+        assert.match(classes, /shadow-none/);
+        assert.match(classes, /rounded-none/);
+        assert.ok(await row.locator('[data-stats-count]').isVisible());
+        assert.ok(await row.locator('[data-progress-bar]').count());
+        assert.ok(await row.locator('[data-progress-percent]').count());
+    } finally {
+        await browser.close();
+    }
+});
+
+test('the action menu is not clipped by the shared card on a phone viewport', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+        const name = uniqueListName('Mobile');
+        await createList(page, name);
+
+        const rows = page.locator('#lists-container [id^="home-list-"]');
+        const row = rows.last();
+        await row.scrollIntoViewIfNeeded();
+        const menuButton = row.locator('div.relative > button');
+        await menuButton.click();
+
+        const menu = row.locator('[x-show="showActions"]').first();
+        await menu.waitFor({ state: 'visible' });
+        const menuBounds = await menu.boundingBox();
+        assert.ok(menuBounds, 'the list action menu should have a rendered bounding box');
+        assert.ok(menuBounds.x >= 0, 'the menu should not extend beyond the left edge');
+        assert.ok(menuBounds.x + menuBounds.width <= 390, 'the menu should fit within the phone viewport');
+
+        const container = page.locator('#lists-container');
+        const containerBounds = await container.boundingBox();
+        assert.ok(containerBounds);
+        assert.ok(menuBounds.y + menuBounds.height > containerBounds.y + containerBounds.height,
+            'the last row menu should extend beyond the shared card boundary');
+
+        const overflow = await container.evaluate(element => {
+            const style = getComputedStyle(element);
+            return { x: style.overflowX, y: style.overflowY };
+        });
+        assert.equal(overflow.x, 'visible');
+        assert.equal(overflow.y, 'visible');
+
+        const visibleAtBottom = await menu.evaluate(element => {
+            const rect = element.getBoundingClientRect();
+            const x = Math.min(window.innerWidth - 1, rect.right - 8);
+            const y = Math.min(window.innerHeight - 1, rect.bottom - 8);
+            const hit = document.elementFromPoint(x, y);
+            return !!hit && element.contains(hit);
+        });
+        assert.ok(visibleAtBottom, 'the menu remains hit-testable below the shared card boundary');
+    } finally {
+        await browser.close();
+    }
+});
