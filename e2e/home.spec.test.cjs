@@ -43,7 +43,7 @@ test('the compact list row and its action menu fit on a phone viewport', async (
 
         const row = page.locator('#home-list-1');
         await row.waitFor({ state: 'visible' });
-        const menuButton = row.locator('button').first();
+        const menuButton = row.locator('div.relative > button');
         await menuButton.click();
 
         const menu = row.locator('[x-show="showActions"]');
