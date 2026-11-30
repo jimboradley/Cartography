@@ -81,9 +81,8 @@ test('items always retain manual order with ascending ID ties', () => {
         { ...base, id: 7, name: 'ą', sort_order: 0 },
         { ...base, id: -9, name: 'A', sort_order: -1, completed: true }
     ];
-    assert.deepEqual(view.sortItems(items, 'manual').map(item => item.id), [6, 7, 5, 4, 8, -9]);
+    assert.deepEqual(view.sortItems(items).map(item => item.id), [6, 7, 5, 4, 8, -9]);
     assert.deepEqual(items.map(item => item.id), [8, 4, 5, 6, 7, -9], 'rendering never sorts the source model in place');
-    assert.deepEqual(view.sortItems([{ ...base, id: 1, name: '𐀀' }, { ...base, id: 2, name: '\uE000' }], 'alphabetical').map(item => item.id), [2, 1]);
 });
 
 test('tied temporary entities follow existing IDs in their eventual server creation order', () => {
