@@ -216,7 +216,7 @@ func UpdateList(id int64, name, icon string) (*List, error) {
 	return GetListByID(id)
 }
 
-// ToggleListShowCompleted toggles the show_completed flag on a list
+// UpdateListSortMode updates the sort mode shared by every section in a list.
 func UpdateListSortMode(id int64, sortMode string) (*List, error) {
 	if sortMode != "manual" && sortMode != "alphabetical" && sortMode != "alphabetical_desc" {
 		return nil, fmt.Errorf("invalid sort mode: %s", sortMode)
@@ -228,6 +228,7 @@ func UpdateListSortMode(id int64, sortMode string) (*List, error) {
 	return GetListByID(id)
 }
 
+// ToggleListShowCompleted toggles the show_completed flag on a list.
 func ToggleListShowCompleted(id int64) (*List, error) {
 	_, err := DB.Exec(`UPDATE lists SET show_completed = NOT COALESCE(show_completed, TRUE), updated_at = strftime('%s', 'now') WHERE id = ?`, id)
 	if err != nil {
@@ -500,7 +501,7 @@ func UpdateSection(id int64, name string) (*Section, error) {
 	return GetSectionByID(id)
 }
 
-// UpdateSectionSortMode updates the sort mode for a section
+// UpdateSectionSortMode is a compatibility alias that updates the parent list's sort mode.
 func UpdateSectionSortMode(id int64, sortMode string) (*Section, error) {
 	var listID int64
 	if err := DB.QueryRow(`SELECT list_id FROM sections WHERE id = ?`, id).Scan(&listID); err != nil {
