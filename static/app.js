@@ -285,6 +285,7 @@ function shoppingList() {
 
         // Show/hide completed items (shared state for both desktop + mobile toggle buttons)
         showCompleted: document.querySelector('[data-show-completed]')?.dataset?.showCompleted === 'true',
+        sortMode: 'manual',
 
         // Search
         searchQuery: '',
@@ -1074,22 +1075,18 @@ function shoppingList() {
             return this._refreshPromise;
         },
 
-        async cycleSortMode(sectionId, currentMode) {
+        async cycleSortMode(currentMode) {
+            const listId = Number(document.querySelector('[data-list-id]')?.dataset?.listId);
             const modes = ['manual', 'alphabetical', 'alphabetical_desc'];
-            const currentIndex = modes.indexOf(currentMode);
-            const nextMode = modes[(currentIndex + 1) % modes.length];
-
-            this.markLocalAction('section_sort_changed');
-
+            const nextMode = modes[(modes.indexOf(currentMode) + 1) % modes.length];
+            this.markLocalAction('list_sort_changed');
             try {
-                const response = await fetch(`/sections/${sectionId}/sort-mode`, {
+                const response = await fetch(`/lists/${listId}/sort-mode`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                     body: `sort_mode=${encodeURIComponent(nextMode)}`
                 });
-                if (response.ok) {
-                    await this.refreshSection(sectionId);
-                }
+                if (response.ok) await this.refreshList();
             } catch (error) {
                 console.error('[SortMode] Failed:', error);
             }
