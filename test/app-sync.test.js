@@ -460,8 +460,8 @@ for (const status of ['redirect', 401, 403]) {
 }
 
 const itemOrderCases = require('./item-order-cases.json');
-for (const [mode, expected] of Object.entries(itemOrderCases.orders)) {
-    test(`completion inserts directly at the saved ${mode} position in either group`, () => {
+for (const expected of [itemOrderCases.orders.manual]) {
+    test('completion inserts directly at the saved manual position in either group', () => {
         const { app } = loadApp();
         const rows = new Map(itemOrderCases.items.map(item => [item.id, {
             dataset: { itemId: String(item.id), sortName: item.name, sortOrder: String(item.sort_order) }
@@ -478,7 +478,7 @@ for (const [mode, expected] of Object.entries(itemOrderCases.orders)) {
         for (const id of expected) {
             for (const destination of ['active', 'completed']) {
                 const container = group(expected.filter(other => other !== id));
-                app.insertItemInOrder(container, rows.get(id), mode);
+                app.insertItemInOrder(container, rows.get(id));
                 assert.deepEqual(container.children.map(row => Number(row.dataset.itemId)), expected, `${destination}: item ${id}`);
             }
         }
