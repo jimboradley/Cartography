@@ -1090,6 +1090,7 @@ function shoppingList() {
                     this.sortMode = nextMode;
                     const root = document.querySelector('[data-list-id]');
                     if (root) root.dataset.sortMode = nextMode;
+                    document.querySelectorAll('[data-section-id][data-sort-mode]').forEach(section => { section.dataset.sortMode = nextMode; });
                     this.$nextTick(() => this.initMobileSortable());
                 }
             } catch (error) {
