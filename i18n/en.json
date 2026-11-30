@@ -29,7 +29,10 @@
     "bought": "Bought",
     "name_exists": "A list with this name already exists",
     "show_completed": "Show bought items",
-    "hide_completed": "Hide bought items"
+    "hide_completed": "Hide bought items",
+    "toggle_reordering": "Toggle drag to reorder",
+    "reordering_on": "Reordering on",
+    "reordering_off": "Reordering off"
   },
   "items": {
     "what_to_buy": "What to buy?",
