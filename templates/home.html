@@ -1215,6 +1215,7 @@ function homePage() {
             return `
             <div id="home-list-${id}"
                 class="relative border-0 shadow-none rounded-none px-2 py-1.5 flex items-center gap-2 transition-colors hover:bg-stone-50 dark:hover:bg-stone-700/40 group w-full"
+                :class="{ 'z-20': showActions }"
                 x-data="{ showActions: false }">
                 <a href="/lists/${id}" class="w-12 h-12 rounded-xl bg-pink-50 dark:bg-pink-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-pink-100 dark:group-hover:bg-pink-900/50 transition-colors text-lg">
                     <span style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);">${eIcon}</span>
