@@ -14,7 +14,7 @@ type Section struct {
 	ListID    int64     `json:"list_id"`
 	Name      string    `json:"name"`
 	SortOrder int       `json:"sort_order"`
-	SortMode  string    `json:"sort_mode"`
+	SortMode  string    `json:"-"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt int64     `json:"updated_at"`
 	Items     []Item    `json:"items"`
@@ -50,6 +50,7 @@ type List struct {
 	SortOrder     int       `json:"sort_order"`
 	IsActive      bool      `json:"is_active"`
 	ShowCompleted bool      `json:"show_completed"`
+	SortMode      string    `json:"sort_mode"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     int64     `json:"updated_at"`
 	Stats         Stats     `json:"stats,omitempty"`
@@ -82,7 +83,7 @@ type TemplateItem struct {
 // listSelectWithStats is a shared SELECT that joins lists with aggregated item stats in a single query.
 const listSelectWithStats = `
 	SELECT l.id, l.name, COALESCE(l.icon, '🛒'), l.sort_order, l.is_active,
-	       COALESCE(l.show_completed, TRUE), l.created_at, COALESCE(l.updated_at, 0),
+	       COALESCE(l.show_completed, TRUE), COALESCE(l.sort_mode, 'manual'), l.created_at, COALESCE(l.updated_at, 0),
 	       COALESCE(COUNT(i.id), 0) AS total_items,
 	       COALESCE(SUM(CASE WHEN i.completed = TRUE THEN 1 ELSE 0 END), 0) AS completed_items
 	FROM lists l
@@ -96,7 +97,7 @@ func scanListWithStats(scanner interface {
 }) (List, error) {
 	var l List
 	var total, completed int
-	if err := scanner.Scan(&l.ID, &l.Name, &l.Icon, &l.SortOrder, &l.IsActive, &l.ShowCompleted, &l.CreatedAt, &l.UpdatedAt, &total, &completed); err != nil {
+	if err := scanner.Scan(&l.ID, &l.Name, &l.Icon, &l.SortOrder, &l.IsActive, &l.ShowCompleted, &l.SortMode, &l.CreatedAt, &l.UpdatedAt, &total, &completed); err != nil {
 		return l, err
 	}
 	l.Stats.TotalItems = total
@@ -216,6 +217,17 @@ func UpdateList(id int64, name, icon string) (*List, error) {
 }
 
 // ToggleListShowCompleted toggles the show_completed flag on a list
+func UpdateListSortMode(id int64, sortMode string) (*List, error) {
+	if sortMode != "manual" && sortMode != "alphabetical" && sortMode != "alphabetical_desc" {
+		return nil, fmt.Errorf("invalid sort mode: %s", sortMode)
+	}
+	_, err := DB.Exec(`UPDATE lists SET sort_mode = ?, updated_at = strftime('%s', 'now') WHERE id = ?`, sortMode, id)
+	if err != nil {
+		return nil, err
+	}
+	return GetListByID(id)
+}
+
 func ToggleListShowCompleted(id int64) (*List, error) {
 	_, err := DB.Exec(`UPDATE lists SET show_completed = NOT COALESCE(show_completed, TRUE), updated_at = strftime('%s', 'now') WHERE id = ?`, id)
 	if err != nil {
@@ -389,10 +401,10 @@ func scanSectionRows(rows *sql.Rows) ([]Section, error) {
 // GetSectionsByList returns all sections for a specific list along with their items.
 func GetSectionsByList(listID int64) ([]Section, error) {
 	rows, err := DB.Query(`
-		SELECT id, list_id, name, sort_order, COALESCE(sort_mode, 'manual'), created_at, COALESCE(updated_at, 0)
-		FROM sections
-		WHERE list_id = ?
-		ORDER BY sort_order ASC
+		SELECT s.id, s.list_id, s.name, s.sort_order, COALESCE(l.sort_mode, 'manual'), s.created_at, COALESCE(s.updated_at, 0)
+		FROM sections s JOIN lists l ON l.id = s.list_id
+		WHERE s.list_id = ?
+		ORDER BY s.sort_order ASC
 	`, listID)
 	if err != nil {
 		return nil, err
@@ -416,7 +428,7 @@ func GetSectionsByList(listID int64) ([]Section, error) {
 // getAllSectionsInWorkspace returns all sections of a workspace (fallback when it has no active list).
 func getAllSectionsInWorkspace(workspaceID int64) ([]Section, error) {
 	rows, err := DB.Query(`
-		SELECT s.id, s.list_id, s.name, s.sort_order, COALESCE(s.sort_mode, 'manual'), s.created_at, COALESCE(s.updated_at, 0)
+		SELECT s.id, s.list_id, s.name, s.sort_order, COALESCE(l.sort_mode, 'manual'), s.created_at, COALESCE(s.updated_at, 0)
 		FROM sections s JOIN lists l ON l.id = s.list_id
 		WHERE l.workspace_id = ?
 		ORDER BY s.sort_order ASC
@@ -442,8 +454,8 @@ func getAllSectionsInWorkspace(workspaceID int64) ([]Section, error) {
 func GetSectionByID(id int64) (*Section, error) {
 	var s Section
 	err := DB.QueryRow(`
-		SELECT id, list_id, name, sort_order, COALESCE(sort_mode, 'manual'), created_at, COALESCE(updated_at, 0)
-		FROM sections WHERE id = ?
+		SELECT s.id, s.list_id, s.name, s.sort_order, COALESCE(l.sort_mode, 'manual'), s.created_at, COALESCE(s.updated_at, 0)
+		FROM sections s JOIN lists l ON l.id = s.list_id WHERE s.id = ?
 	`, id).Scan(&s.ID, &s.ListID, &s.Name, &s.SortOrder, &s.SortMode, &s.CreatedAt, &s.UpdatedAt)
 	if err != nil {
 		return nil, err
@@ -490,12 +502,11 @@ func UpdateSection(id int64, name string) (*Section, error) {
 
 // UpdateSectionSortMode updates the sort mode for a section
 func UpdateSectionSortMode(id int64, sortMode string) (*Section, error) {
-	// Validate sort mode
-	if sortMode != "manual" && sortMode != "alphabetical" && sortMode != "alphabetical_desc" {
-		return nil, fmt.Errorf("invalid sort mode: %s", sortMode)
+	var listID int64
+	if err := DB.QueryRow(`SELECT list_id FROM sections WHERE id = ?`, id).Scan(&listID); err != nil {
+		return nil, err
 	}
-	_, err := DB.Exec(`UPDATE sections SET sort_mode = ?, updated_at = strftime('%s', 'now') WHERE id = ?`, sortMode, id)
-	if err != nil {
+	if _, err := UpdateListSortMode(listID, sortMode); err != nil {
 		return nil, err
 	}
 	return GetSectionByID(id)
@@ -621,7 +632,7 @@ func ReactivateItem(id int64, description string, quantity int) (*Item, error) {
 func GetItemsBySection(sectionID int64) ([]Item, error) {
 	// Look up sort_mode and delegate. Prefer getItemsBySectionWithMode when sort_mode is already known.
 	var sortMode string
-	if err := DB.QueryRow("SELECT COALESCE(sort_mode, 'manual') FROM sections WHERE id = ?", sectionID).Scan(&sortMode); err != nil {
+	if err := DB.QueryRow(`SELECT COALESCE(l.sort_mode, 'manual') FROM sections s JOIN lists l ON l.id = s.list_id WHERE s.id = ?`, sectionID).Scan(&sortMode); err != nil {
 		sortMode = "manual"
 	}
 	return getItemsBySectionWithMode(sectionID, sortMode)
