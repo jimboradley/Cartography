@@ -90,8 +90,6 @@ jobs:
           exit 1
 
       - name: Run browser tests
-        env:
-          NODE_PATH: ${{ runner.tool_cache }}/../nonexistent
         run: |
           NODE_PATH="$(npm root --global)" node --test e2e/*.test.cjs
 
