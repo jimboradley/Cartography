@@ -192,7 +192,7 @@ func UpdateSectionSortMode(c *fiber.Ctx) error {
 		return sendError(c, 500, "error.update_failed")
 	}
 
-	BroadcastUpdate(c, "section_sort_changed", map[string]interface{}{"section_id": id, "sort_mode": sortMode})
+	BroadcastUpdate(c, "list_sort_changed", map[string]interface{}{"list_id": section.ListID, "sort_mode": sortMode})
 
 	return c.Render("partials/section", sectionRenderMap(c, section), "")
 }
