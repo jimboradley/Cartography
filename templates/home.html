@@ -49,7 +49,7 @@
                 <!-- Settings -->
                 <button
                     @click="showSettings = true"
-                    class="p-1.5 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors"
+                    class="p-1 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors"
                     :title="t('nav.settings')"
                 >
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -68,31 +68,32 @@
             <h2 class="text-lg font-semibold text-stone-800 dark:text-stone-100 mb-4" x-text="t('lists.title')"></h2>
 
             <!-- Lists grid -->
-            <div class="bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 divide-y divide-stone-100 dark:divide-stone-700" id="lists-container">
+            <div class="bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 divide-y divide-stone-100 dark:divide-stone-700 overflow-visible" id="lists-container">
                 {{range $list := .Lists}}
                 <div
                     id="home-list-{{$list.ID}}"
-                    class="relative border-0 shadow-none rounded-none px-3 py-2 flex items-center gap-3 transition-colors hover:bg-stone-50 dark:hover:bg-stone-700/40 group"
+                    class="relative border-0 shadow-none rounded-none px-2 py-1.5 flex items-center gap-2 transition-colors hover:bg-stone-50 dark:hover:bg-stone-700/40 group"
+                    :class="{ 'z-20': showActions }"
                     x-data="{ showActions: false, canMoveUp: true, canMoveDown: true }"
                 >
                     <!-- Icon -->
-                    <a href="/lists/{{$list.ID}}" class="w-9 h-9 rounded-lg bg-pink-50 dark:bg-pink-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-pink-100 dark:group-hover:bg-pink-900/50 transition-colors text-xl">
+                    <a href="/lists/{{$list.ID}}" class="w-8 h-8 rounded-md bg-pink-50 dark:bg-pink-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-pink-100 dark:group-hover:bg-pink-900/50 transition-colors text-lg">
                         <span style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);">{{$list.Icon}}</span>
                     </a>
 
                     <!-- Info (clickable) -->
                     <a href="/lists/{{$list.ID}}" class="flex-1 min-w-0">
-                        <p class="font-medium text-stone-800 dark:text-stone-100 truncate">{{$list.Name}}</p>
-                        <p class="text-sm text-stone-400 dark:text-stone-500" data-stats-count>{{$list.Stats.CompletedItems}}/{{$list.Stats.TotalItems}} <span x-text="t('list.completed')"></span></p>
+                        <p class="text-sm font-medium text-stone-800 dark:text-stone-100 truncate">{{$list.Name}}</p>
+                        <p class="text-xs text-stone-400 dark:text-stone-500" data-stats-count>{{$list.Stats.CompletedItems}}/{{$list.Stats.TotalItems}} <span x-text="t('list.completed')"></span></p>
                     </a>
 
                     <!-- Progress -->
-                    <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-2">
                         {{if gt $list.Stats.TotalItems 0}}
-                        <div class="w-16 h-2 bg-stone-100 dark:bg-stone-700 rounded-full overflow-hidden hidden sm:block">
+                        <div class="w-12 h-1.5 bg-stone-100 dark:bg-stone-700 rounded-full overflow-hidden hidden sm:block">
                             <div class="h-full bg-pink-400 rounded-full transition-[width]" style="width: {{$list.Stats.Percentage}}%"></div>
                         </div>
-                        <span class="text-sm text-stone-400 dark:text-stone-500 w-10 text-right hidden sm:block">{{$list.Stats.Percentage}}%</span>
+                        <span class="text-xs text-stone-400 dark:text-stone-500 w-9 text-right hidden sm:block">{{$list.Stats.Percentage}}%</span>
                         {{end}}
 
                         <!-- Actions button with dropdown -->
@@ -112,7 +113,7 @@
                                 x-cloak
                                 x-transition
                                 @click.outside="showActions = false"
-                                class="absolute right-0 top-full mt-1 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 shadow-lg py-2 z-10 min-w-40"
+                                class="absolute right-0 top-full mt-1 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 shadow-lg py-2 z-50 min-w-40"
                             >
                                 <button
                                     x-show="canMoveUp"
@@ -1185,7 +1186,7 @@ function homePage() {
         createOfflineListHtml(id, name, icon) {
             return `
             <div data-list-id="${id}" class="relative bg-white rounded-xl border border-stone-200 p-4 flex items-center gap-4 border-l-4 border-l-rose-400 bg-rose-50/30">
-                <div class="w-12 h-12 rounded-xl bg-pink-50 flex items-center justify-center flex-shrink-0 text-2xl opacity-60">
+                <div class="w-8 h-8 rounded-md bg-pink-50 flex items-center justify-center flex-shrink-0 text-2xl opacity-60">
                     <span style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);">${this.escapeHtml(icon)}</span>
                 </div>
                 <div class="flex-1 min-w-0">
@@ -1213,18 +1214,18 @@ function homePage() {
             const completedText = this.t('list.completed');
             return `
             <div id="home-list-${id}"
-                class="relative bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 p-4 flex items-center gap-4 hover:border-pink-200 dark:hover:border-pink-700 hover:shadow-md transition-all group w-full"
+                class="relative border-0 shadow-none rounded-none px-2 py-1.5 flex items-center gap-2 transition-colors hover:bg-stone-50 dark:hover:bg-stone-700/40 group w-full"
                 x-data="{ showActions: false }">
-                <a href="/lists/${id}" class="w-12 h-12 rounded-xl bg-pink-50 dark:bg-pink-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-pink-100 dark:group-hover:bg-pink-900/50 transition-colors text-2xl">
+                <a href="/lists/${id}" class="w-12 h-12 rounded-xl bg-pink-50 dark:bg-pink-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-pink-100 dark:group-hover:bg-pink-900/50 transition-colors text-lg">
                     <span style="filter: grayscale(100%) sepia(50%) hue-rotate(-30deg) saturate(300%);">${eIcon}</span>
                 </a>
                 <a href="/lists/${id}" class="flex-1 min-w-0">
                     <p class="font-medium text-stone-800 dark:text-stone-100 truncate">${eName}</p>
-                    <p class="text-sm text-stone-400 dark:text-stone-500" data-stats-count>0/0 ${completedText}</p>
+                    <p class="text-xs text-stone-400 dark:text-stone-500" data-stats-count>0/0 ${completedText}</p>
                 </a>
                 <div class="flex items-center gap-3">
                     <div class="relative">
-                        <button @click.stop="showActions = !showActions" class="p-2 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors">
+                        <button @click.stop="showActions = !showActions" class="p-1 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path>
                             </svg>
