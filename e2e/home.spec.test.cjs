@@ -84,8 +84,11 @@ test('the action menu is not clipped by the shared card on a phone viewport', as
         const name = uniqueListName('Mobile');
         await createList(page, name);
 
-        const rows = page.locator('#lists-container [id^="home-list-"]');
-        const row = rows.last();
+        // Creating a list triggers an asynchronous offline sync and home-page refresh.
+        // Reload after the mutation so this viewport test starts from a settled server render.
+        await page.reload({ waitUntil: 'networkidle' });
+        const row = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name }).first();
+        await row.waitFor({ state: 'visible' });
         await row.scrollIntoViewIfNeeded();
         const menuButton = row.locator('div.relative > button');
         await menuButton.click();
@@ -118,6 +121,54 @@ test('the action menu is not clipped by the shared card on a phone viewport', as
             return !!hit && element.contains(hit);
         });
         assert.ok(visibleAtBottom, 'the menu remains hit-testable below the shared card boundary');
+    } finally {
+        await browser.close();
+    }
+});
+
+test('the drag toggle appears exactly once and controls reordering on desktop and mobile', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const name = uniqueListName('Sort Toolbar');
+        const row = await createList(page, name);
+        const listLink = row.locator('a[href^="/lists/"]').filter({ hasText: name });
+        await listLink.click();
+        await page.waitForURL(/\/lists\/\d+/);
+        await page.locator('[data-list-id]').waitFor({ state: 'visible' });
+
+        const sectionResponse = await page.request.post(`${baseURL}/sections`, { form: { name: 'Groceries' } });
+        assert.equal(sectionResponse.status(), 200, 'a section can be created for the test list');
+        const sectionHTML = await sectionResponse.text();
+        const sectionID = sectionHTML.match(/data-section-id="([0-9]+)"/)?.[1];
+        assert.ok(sectionID, 'the created section has an ID');
+        const itemResponse = await page.request.post(`${baseURL}/items`, {
+            form: { section_id: sectionID, name: 'Milk', quantity: '1' }
+        });
+        assert.equal(itemResponse.status(), 200, 'a draggable item can be created');
+        await page.reload({ waitUntil: 'networkidle' });
+        await page.locator('.drag-handle').first().waitFor({ state: 'visible' });
+
+        const dragToggle = () => page.locator('button[aria-label="Toggle drag to reorder"]:visible');
+
+        assert.equal(await dragToggle().count(), 1, 'desktop should show one drag toggle');
+        assert.equal(await dragToggle().getAttribute('aria-pressed'), 'true');
+        await dragToggle().click();
+        await page.waitForFunction(() => document.querySelector('[data-list-id]')?.dataset.sortMode === 'disabled');
+        assert.equal(await dragToggle().getAttribute('aria-pressed'), 'false');
+        await page.waitForFunction(() => {
+            const handles = Array.from(document.querySelectorAll('.drag-handle'));
+            return handles.length > 0 && handles.every(handle => getComputedStyle(handle).display === 'none');
+        });
+        assert.equal(await page.locator('.drag-handle:visible').count(), 0, 'drag handles should be hidden when dragging is disabled');
+        await dragToggle().click();
+        await page.waitForFunction(() => document.querySelector('[data-list-id]')?.dataset.sortMode === 'manual');
+        assert.equal(await dragToggle().getAttribute('aria-pressed'), 'true');
+        await page.waitForFunction(() => Array.from(document.querySelectorAll('.drag-handle')).some(handle => getComputedStyle(handle).display !== 'none' && handle.getClientRects().length > 0));
+        assert.ok(await page.locator('.drag-handle:visible').count() > 0, 'drag handles should return when dragging is enabled');
+
+        await page.setViewportSize({ width: 390, height: 844 });
+        assert.equal(await dragToggle().count(), 1, 'mobile should show one drag toggle');
     } finally {
         await browser.close();
     }

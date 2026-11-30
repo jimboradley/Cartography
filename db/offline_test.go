@@ -52,7 +52,8 @@ func TestOfflineAtomicCRUDAndLostAcknowledgement(t *testing.T) {
 		offlineOperation("section", "create", -2, map[string]interface{}{"name": "Other", "list_id": -2}),
 		offlineOperation("item", "update", -1, map[string]interface{}{"name": "Oat milk", "description": "Unsweetened", "quantity": 2, "completed": true, "uncertain": true, "sort_order": 3}),
 		offlineOperation("item", "update", -1, map[string]interface{}{"section_id": -2}),
-		offlineOperation("section", "update", -2, map[string]interface{}{"name": "Vegan", "sort_mode": "alphabetical_desc", "sort_order": 2}),
+		offlineOperation("section", "update", -2, map[string]interface{}{"name": "Vegan", "sort_order": 2}),
+		offlineOperation("list", "update", -2, map[string]interface{}{"sort_mode": "disabled"}),
 		offlineOperation("list", "update", -2, map[string]interface{}{"name": "Weekend", "icon": "🥛", "show_completed": false, "sort_order": 2}),
 		offlineOperation("list", "delete", -1, nil),
 	)
@@ -68,10 +69,10 @@ func TestOfflineAtomicCRUDAndLostAcknowledgement(t *testing.T) {
 	if len(snapshot.Lists) != 1 || len(snapshot.Sections) != 1 || len(snapshot.Items) != 1 {
 		t.Fatalf("cascade or move failed: %#v", snapshot)
 	}
-	if list := snapshot.Lists[0]; list.Name != "Weekend" || list.Icon != "🥛" || list.ShowCompleted || list.SortOrder != 2 || list.Stats.TotalItems != 1 || list.Stats.CompletedItems != 1 {
+	if list := snapshot.Lists[0]; list.Name != "Weekend" || list.Icon != "🥛" || list.ShowCompleted || list.SortOrder != 2 || list.SortMode != "disabled" || list.Stats.TotalItems != 1 || list.Stats.CompletedItems != 1 {
 		t.Fatalf("list = %#v", list)
 	}
-	if section := snapshot.Sections[0]; section.Name != "Vegan" || section.SortMode != "alphabetical_desc" || section.SortOrder != 2 || section.ListID != snapshot.Lists[0].ID {
+	if section := snapshot.Sections[0]; section.Name != "Vegan" || section.SortOrder != 2 || section.ListID != snapshot.Lists[0].ID {
 		t.Fatalf("section = %#v", section)
 	}
 	item := snapshot.Items[0]
@@ -237,7 +238,7 @@ func TestOfflineValidationRejectsInvalidFieldsAndReferences(t *testing.T) {
 		{"reserved section name", "section", "name", "[HISTORY]", false},
 		{"long description", "item", "description", strings.Repeat("x", 501), false},
 		{"long icon", "list", "icon", strings.Repeat("x", 21), false},
-		{"invalid sort mode", "section", "sort_mode", "random", false},
+		{"invalid drag mode", "list", "sort_mode", "random", false},
 		{"negative quantity", "item", "quantity", -1, false},
 		{"fractional quantity", "item", "quantity", 1.5, false},
 		{"unsafe quantity", "item", "quantity", int64(9007199254740992), false},

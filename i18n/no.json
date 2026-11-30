@@ -29,7 +29,10 @@
     "bought": "Kjøpt",
     "name_exists": "En liste med dette navnet finnes allerede",
     "show_completed": "Vis kjøpte varer",
-    "hide_completed": "Skjul kjøpte varer"
+    "hide_completed": "Skjul kjøpte varer",
+    "toggle_reordering": "Slå dra for å endre rekkefølge av eller på",
+    "reordering_on": "Endring av rekkefølge på",
+    "reordering_off": "Endring av rekkefølge av"
   },
   "items": {
     "what_to_buy": "Hva skal kjøpes?",

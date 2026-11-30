@@ -175,7 +175,7 @@ func MoveSectionDown(c *fiber.Ctx) error {
 	return c.SendStatus(200)
 }
 
-// UpdateSectionSortMode updates the sort mode of a section
+// UpdateSectionSortMode preserves the legacy route while updating the parent list's sort mode.
 func UpdateSectionSortMode(c *fiber.Ctx) error {
 	id, err := strconv.ParseInt(c.Params("id"), 10, 64)
 	if err != nil {
@@ -192,7 +192,7 @@ func UpdateSectionSortMode(c *fiber.Ctx) error {
 		return sendError(c, 500, "error.update_failed")
 	}
 
-	BroadcastUpdate(c, "section_sort_changed", map[string]interface{}{"section_id": id, "sort_mode": sortMode})
+	BroadcastUpdate(c, "list_sort_changed", map[string]interface{}{"list_id": section.ListID, "sort_mode": sortMode})
 
 	return c.Render("partials/section", sectionRenderMap(c, section), "")
 }

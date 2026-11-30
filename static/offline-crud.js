@@ -5,8 +5,8 @@
     const KEY = 'offline_crud';
     const COLLECTION = { list: 'lists', section: 'sections', item: 'items' };
     const FIELDS = {
-        list: ['name', 'icon', 'sort_order', 'is_active', 'show_completed'],
-        section: ['name', 'list_id', 'sort_order', 'sort_mode'],
+        list: ['name', 'icon', 'sort_order', 'is_active', 'show_completed', 'sort_mode'],
+        section: ['name', 'list_id', 'sort_order'],
         item: ['name', 'description', 'section_id', 'quantity', 'completed', 'uncertain', 'sort_order']
     };
     const clone = value => JSON.parse(JSON.stringify(value));
@@ -82,7 +82,7 @@
             if (['list_id', 'section_id'].includes(field) && !validID(value)) throw error(`${field} must be a nonzero integer`);
             if (['sort_order', 'quantity'].includes(field) && (!Number.isSafeInteger(value) || value < 0)) throw error(`${field} must be a nonnegative integer`);
             if (['is_active', 'show_completed', 'completed', 'uncertain'].includes(field) && typeof value !== 'boolean') throw error(`${field} must be boolean`);
-            if (field === 'sort_mode' && !['manual', 'alphabetical', 'alphabetical_desc'].includes(value)) throw error('Invalid section sort mode');
+            if (field === 'sort_mode' && !['manual', 'disabled'].includes(value)) throw error('Invalid drag mode');
         }
         if (action === 'create' && !result.name) throw error('Name is required');
         if (action === 'delete' && Object.keys(result).length) throw error('Delete operations cannot update fields');
@@ -94,8 +94,8 @@
             (entity === 'section' ? value.list_id === values.list_id : value.section_id === values.section_id));
         const sort_order = Math.max(-1, ...siblings.map(value => value.sort_order || 0)) + 1;
         const common = { sort_order };
-        if (entity === 'list') return { ...common, icon: '🛒', is_active: state.lists.length === 0, show_completed: true, ...values };
-        if (entity === 'section') return { ...common, sort_mode: 'manual', ...values };
+        if (entity === 'list') return { ...common, icon: '🛒', is_active: state.lists.length === 0, show_completed: true, sort_mode: 'manual', ...values };
+        if (entity === 'section') return { ...common, ...values };
         return { ...common, description: '', quantity: 0, completed: false, uncertain: false, ...values };
     }
 

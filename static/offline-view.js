@@ -18,7 +18,6 @@
     const numeric = value => Number.isFinite(Number(value)) ? Number(value) : 0;
     const quantity = value => Math.max(0, Math.trunc(numeric(value)));
     const completed = value => value === true || value === 1 || value === 'true';
-    const sortMode = mode => ['alphabetical', 'alphabetical_desc'].includes(mode) ? mode : 'manual';
     const paths = {
         check: 'M5 13l4 4L19 7', close: 'M6 18L18 6M6 6l12 12',
         plus: 'M12 4v16m8-8H4', up: 'M5 15l7-7 7 7', down: 'M19 9l-7 7-7-7',
@@ -44,28 +43,10 @@
         return a < 0 ? b - a : a - b;
     }
 
-    // SQLite NOCASE folds only ASCII letters. localeCompare would reorder Polish
-    // names differently and make rows jump again when server snapshots arrive.
-    function compareNames(left, right) {
-        const fold = text => String(text ?? '').replace(/[A-Z]/g, letter => letter.toLowerCase());
-        const a = Array.from(fold(left));
-        const b = Array.from(fold(right));
-        for (let index = 0; index < Math.min(a.length, b.length); index++) {
-            const difference = a[index].codePointAt(0) - b[index].codePointAt(0);
-            if (difference) return difference;
-        }
-        return a.length - b.length;
-    }
-
-    function sortItems(items = [], mode = 'manual') {
-        const order = sortMode(mode);
+    function sortItems(items = []) {
         return [...items].sort((left, right) => {
             const state = Number(completed(left.completed)) - Number(completed(right.completed));
-            if (state) return state;
-            const comparison = order === 'manual'
-                ? numeric(left.sort_order) - numeric(right.sort_order)
-                : compareNames(left.name, right.name) * (order === 'alphabetical_desc' ? -1 : 1);
-            return comparison || compareIDs(left.id, right.id);
+            return state || numeric(left.sort_order) - numeric(right.sort_order) || compareIDs(left.id, right.id);
         });
     }
 
@@ -108,17 +89,17 @@
 </div>`;
     }
 
-    function section(value, items = [], sections = [], showCompleted = true) {
-        const sectionId = id(value.id), mode = sortMode(value.sort_mode);
-        const ordered = sortItems(items.filter(entry => id(entry.section_id) === sectionId), mode);
+    function section(value, items = [], sections = [], showCompleted = true, mode = 'manual') {
+        const sectionId = id(value.id), order = mode === 'disabled' ? 'disabled' : 'manual';
+        const ordered = sortItems(items.filter(entry => id(entry.section_id) === sectionId));
         const active = ordered.filter(entry => !completed(entry.completed));
         const done = ordered.filter(entry => completed(entry.completed));
-        return `<div id="section-${sectionId}" data-section-id="${sectionId}" data-sort-mode="${mode}" class="bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 mb-4${ordered.length ? '' : ' hidden'}" x-show="isSectionVisible(${sectionId})">
+        return `<div id="section-${sectionId}" data-section-id="${sectionId}" data-sort-mode="${order}" class="bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 mb-4${ordered.length ? '' : ' hidden'}" x-show="isSectionVisible(${sectionId})">
     <div data-name="${escape(value.name)}" x-data="{editing:false,editName:$el.dataset.name}" class="px-4 py-3 border-b border-stone-100 dark:border-stone-700 flex items-center justify-between">
         <div class="flex items-center gap-3 flex-1 min-w-0"><h3 x-show="!editing" @dblclick="editing=true; $nextTick(()=>$refs.sectionName.focus())" class="font-medium text-stone-800 dark:text-stone-100 truncate">${escape(value.name)}</h3>
         <form x-show="editing" x-cloak @submit.prevent="crudUpdateSection(${sectionId},editName); editing=false" class="flex-1 flex items-center gap-1"><input x-ref="sectionName" x-model="editName" name="name" required maxlength="100" @keydown.escape="editing=false" class="${fieldClass}"><button type="submit" class="${actionClass}" :aria-label="t('common.save')">${svg('check')}</button></form>
         <span x-show="!editing" class="text-xs text-stone-400 dark:text-stone-500 section-counter flex-shrink-0">${done.length}/${ordered.length}</span></div>
-        <div class="flex items-center gap-2 flex-shrink-0">${button(`toggleAllItems(${sectionId})`, active.length ? 'items.check_all' : 'items.uncheck_all', 'check', 'data-crud-toggle-all', false)}${button(`cycleSortMode(${sectionId},'${mode}')`, 'items.sort_mode', mode === 'manual' ? 'menu' : mode === 'alphabetical' ? 'down' : 'up')}${button('editing=true; $nextTick(()=>$refs.sectionName.focus())', 'common.edit', 'edit')}${button(`quickAddSectionId===${sectionId}?closeQuickAdd():openQuickAdd(${sectionId})`, 'items.quick_add', 'plus')}</div>
+        <div class="flex items-center gap-2 flex-shrink-0">${button(`toggleAllItems(${sectionId})`, active.length ? 'items.check_all' : 'items.uncheck_all', 'check', 'data-crud-toggle-all', false)}${button('editing=true; $nextTick(()=>$refs.sectionName.focus())', 'common.edit', 'edit')}${button(`quickAddSectionId===${sectionId}?closeQuickAdd():openQuickAdd(${sectionId})`, 'items.quick_add', 'plus')}</div>
     </div>
     <div x-show="quickAddSectionId===${sectionId}" x-cloak class="px-4 py-3 border-b border-stone-100 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/30"><form @submit.prevent="submitQuickAdd(${sectionId})" class="relative flex items-center gap-2"><div class="flex-1 relative"><input type="text" id="quick-add-input-${sectionId}" x-model="quickAddName" maxlength="200" autocomplete="off" :placeholder="t('items.what_to_buy')" @input.debounce.150ms="fetchQuickAddSuggestions($event.target.value)" @keydown="handleQuickAddKeydown($event,${sectionId})" @blur="hideQuickAddSuggestionsDelayed()" class="${fieldClass}"><div x-show="showQuickAddSuggestions && quickAddSuggestions.length" x-cloak class="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg shadow-lg z-50 max-h-48 overflow-y-auto"><template x-for="(suggestion,index) in quickAddSuggestions" :key="suggestion.name"><button type="button" @mousedown.prevent="selectQuickAddSuggestion(suggestion)" class="w-full text-left px-3 py-2 text-sm text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700" :class="index===selectedQuickAddSuggestionIndex && 'bg-pink-50'"><span x-text="suggestion.name"></span></button></template></div></div><button type="submit" class="w-8 h-8 flex items-center justify-center bg-pink-400 hover:bg-pink-500 text-white rounded-lg" :aria-label="t('common.add')">${svg('check')}</button>${button(`expandToFullModal(${sectionId})`, 'items.more_options', 'dots')}</form></div>
     <div class="divide-y divide-stone-100 dark:divide-stone-700 active-items items-sortable" data-section-id="${sectionId}">${active.map(entry => item(entry, sections)).join('')}</div>

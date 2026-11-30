@@ -1,5 +1,5 @@
 {{define "list"}}
-<div x-data="shoppingList()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak @refresh-list.window="refreshList()" class="min-h-screen pb-28 md:pb-8 bg-stone-50 dark:bg-stone-900 transition-colors" data-list-id="{{.List.ID}}" data-show-completed="{{.ShowCompleted}}">
+<div x-data="shoppingList()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak @refresh-list.window="refreshList()" class="min-h-screen pb-28 md:pb-8 bg-stone-50 dark:bg-stone-900 transition-colors" data-list-id="{{.List.ID}}" data-show-completed="{{.ShowCompleted}}" data-sort-mode="{{.List.SortMode}}">
     <div x-show="crudError" x-cloak role="alert" class="mx-auto max-w-4xl p-3 text-sm bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100">
         <span x-text="crudError"></span>
         <button @click="crudRetry()" class="underline ml-2" x-text="t('offline.retry')"></button>
@@ -72,6 +72,21 @@
                         </svg>
                     </button>
 
+                    <!-- Toggle item dragging -->
+                    <button
+                        @click="cycleSortMode(sortMode)"
+                        class="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg transition-colors"
+                        :class="sortMode === 'manual' ? 'text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300' : 'text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300'"
+                         :title="t('list.toggle_reordering')"
+                         :aria-label="t('list.toggle_reordering')"
+                        :aria-pressed="sortMode === 'manual'"
+                    >
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
+                        </svg>
+                        <span class="text-xs font-medium" x-text="sortMode === 'manual' ? t('list.reordering_on') : t('list.reordering_off')"></span>
+                    </button>
+
                     <!-- Settings -->
                     <button
                         @click="showSettings = true"
@@ -97,6 +112,20 @@
                     >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636a9 9 0 010 12.728m0 0l-2.829-2.829m2.829 2.829L21 21M15.536 8.464a5 5 0 010 7.072m0 0l-2.829-2.829m-4.243 2.829a4.978 4.978 0 01-1.414-2.83m-1.414 5.658a9 9 0 01-2.167-9.238m7.824 2.167a1 1 0 111.414 1.414m-1.414-1.414L3 3m8.293 8.293l1.414 1.414"></path>
+                        </svg>
+                    </button>
+
+                    <!-- Toggle item dragging -->
+                    <button
+                        @click="cycleSortMode(sortMode)"
+                        class="p-1.5 rounded-lg transition-colors"
+                        :class="sortMode === 'manual' ? 'text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300' : 'text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300'"
+                         :title="t('list.toggle_reordering')"
+                         :aria-label="t('list.toggle_reordering')"
+                        :aria-pressed="sortMode === 'manual'"
+                    >
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
                         </svg>
                     </button>
 

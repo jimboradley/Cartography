@@ -202,11 +202,11 @@ func runMigrations() {
 	// Migration: Add quantity to items
 	migrateItemQuantity()
 
-	// Migration: Add sort_mode to sections
-	migrateSectionSortMode()
-
 	// Migration: Add show_completed to lists
 	migrateListShowCompleted()
+
+	// Migration: Add list-wide item sort mode
+	migrateListSortMode()
 
 	// Migration: users, workspaces and per-workspace data
 	migrateWorkspaces()
@@ -363,29 +363,6 @@ func migrateItemQuantity() {
 	log.Println("Migration completed: Item quantity added")
 }
 
-func migrateSectionSortMode() {
-	var count int
-	err := DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('sections') WHERE name='sort_mode'").Scan(&count)
-	if err != nil {
-		log.Println("Migration check failed:", err)
-		return
-	}
-
-	if count > 0 {
-		return // Already migrated
-	}
-
-	log.Println("Running migration: Adding sort_mode to sections...")
-
-	_, err = DB.Exec("ALTER TABLE sections ADD COLUMN sort_mode TEXT DEFAULT 'manual'")
-	if err != nil {
-		log.Println("Migration failed - adding sort_mode to sections:", err)
-		return
-	}
-
-	log.Println("Migration completed: Section sort_mode added")
-}
-
 func migrateListShowCompleted() {
 	var count int
 	err := DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('lists') WHERE name='show_completed'").Scan(&count)
@@ -407,6 +384,26 @@ func migrateListShowCompleted() {
 	}
 
 	log.Println("Migration completed: List show_completed added")
+}
+
+func migrateListSortMode() {
+	var count int
+	err := DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('lists') WHERE name='sort_mode'").Scan(&count)
+	if err != nil {
+		log.Println("Migration check failed:", err)
+		return
+	}
+	if count == 0 {
+		log.Println("Running migration: Adding sort_mode to lists...")
+		if _, err = DB.Exec("ALTER TABLE lists ADD COLUMN sort_mode TEXT NOT NULL DEFAULT 'manual'"); err != nil {
+			log.Println("Migration failed - adding sort_mode to lists:", err)
+			return
+		}
+		log.Println("Migration completed: List sort_mode added")
+	}
+	if _, err = DB.Exec("UPDATE lists SET sort_mode = 'manual' WHERE sort_mode NOT IN ('manual', 'disabled')"); err != nil {
+		log.Println("Migration failed - normalizing legacy sort modes:", err)
+	}
 }
 
 func Close() {

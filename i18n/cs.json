@@ -29,7 +29,10 @@
     "bought": "Nakoupeno",
     "name_exists": "Seznam s tímto názvem již existuje",
     "show_completed": "Zobrazit koupené položky",
-    "hide_completed": "Skrýt koupené položky"
+    "hide_completed": "Skrýt koupené položky",
+    "toggle_reordering": "Přepnout přetahování pro změnu pořadí",
+    "reordering_on": "Změna pořadí zapnuta",
+    "reordering_off": "Změna pořadí vypnuta"
   },
   "items": {
     "what_to_buy": "Co koupit?",

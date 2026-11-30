@@ -29,7 +29,10 @@
     "bought": "Köpt",
     "name_exists": "En lista med detta namn finns redan",
     "show_completed": "Visa köpta varor",
-    "hide_completed": "Dölj köpta varor"
+    "hide_completed": "Dölj köpta varor",
+    "toggle_reordering": "Slå på eller av dra för att ändra ordning",
+    "reordering_on": "Ändra ordning är på",
+    "reordering_off": "Ändra ordning är av"
   },
   "items": {
     "what_to_buy": "Vad skall köpas?",

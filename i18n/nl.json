@@ -29,7 +29,10 @@
     "bought": "Gekocht",
     "name_exists": "Een lijst met deze naam bestaat al",
     "show_completed": "Gekochte items tonen",
-    "hide_completed": "Gekochte items verbergen"
+    "hide_completed": "Gekochte items verbergen",
+    "toggle_reordering": "Slepen om te sorteren in- of uitschakelen",
+    "reordering_on": "Sorteren ingeschakeld",
+    "reordering_off": "Sorteren uitgeschakeld"
   },
   "items": {
     "what_to_buy": "Wat kopen?",

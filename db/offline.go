@@ -409,8 +409,8 @@ func offlineFields(values map[string]interface{}) ([]string, []interface{}) {
 
 func validateOfflineValues(operation OfflineOperation) (map[string]interface{}, error) {
 	allowed := map[string]map[string]bool{
-		"list":    {"name": true, "icon": true, "show_completed": true, "sort_order": true, "is_active": true},
-		"section": {"name": true, "list_id": true, "sort_mode": true, "sort_order": true},
+		"list":    {"name": true, "icon": true, "show_completed": true, "sort_order": true, "is_active": true, "sort_mode": true},
+		"section": {"name": true, "list_id": true, "sort_order": true},
 		"item":    {"name": true, "description": true, "quantity": true, "completed": true, "uncertain": true, "section_id": true, "sort_order": true},
 	}[operation.Entity]
 	values := make(map[string]interface{}, len(operation.Values))
@@ -449,8 +449,8 @@ func validateOfflineValues(operation OfflineOperation) (map[string]interface{}, 
 			if field == "name" && operation.Entity != "item" && value == "[HISTORY]" {
 				return nil, offlineInvalid("This name is reserved")
 			}
-			if field == "sort_mode" && value != "manual" && value != "alphabetical" && value != "alphabetical_desc" {
-				return nil, offlineInvalid("Invalid section sort mode")
+			if field == "sort_mode" && value != "manual" && value != "disabled" {
+				return nil, offlineInvalid("Invalid drag mode")
 			}
 			values[field] = value
 		case "completed", "uncertain", "show_completed", "is_active":
@@ -522,7 +522,7 @@ func offlineSnapshotTx(tx *sql.Tx, workspaceID int64) (OfflineSnapshot, error) {
 	if err != nil {
 		return snapshot, err
 	}
-	rows, err = tx.Query(`SELECT s.id, s.list_id, s.name, s.sort_order, COALESCE(s.sort_mode, 'manual'), s.created_at, COALESCE(s.updated_at, 0)
+	rows, err = tx.Query(`SELECT s.id, s.list_id, s.name, s.sort_order, COALESCE(l.sort_mode, 'manual'), s.created_at, COALESCE(s.updated_at, 0)
 		FROM sections s JOIN lists l ON l.id = s.list_id
 		WHERE l.workspace_id = ? AND l.name != '[HISTORY]' AND s.name != '[HISTORY]' ORDER BY s.list_id, s.sort_order, s.id`, workspaceID)
 	if err != nil {

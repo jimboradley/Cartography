@@ -5,8 +5,8 @@ const vm = require('node:vm');
 const view = require('../static/offline-view.js');
 
 const sections = [
-    { id: -2, list_id: -1, name: 'Produce', sort_order: 0, sort_mode: 'manual' },
-    { id: 3, list_id: -1, name: 'Other', sort_order: 1, sort_mode: 'alphabetical' }
+    { id: -2, list_id: -1, name: 'Produce', sort_order: 0 },
+    { id: 3, list_id: -1, name: 'Other', sort_order: 1 }
 ];
 const base = { id: -7, section_id: -2, name: 'Milk', description: 'Whole milk', quantity: 2, completed: false, uncertain: false, sort_order: 3 };
 const decode = value => value.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -72,7 +72,7 @@ test('entity IDs reject JavaScript injection and unsafe numbers before rendering
     }
 });
 
-test('manual and alphabetical item order matches SQLite NOCASE with ascending ID ties', () => {
+test('items always retain manual order with ascending ID ties', () => {
     const items = [
         { ...base, id: 8, name: 'apple', sort_order: 2 },
         { ...base, id: 4, name: 'Apple', sort_order: 2 },
@@ -81,20 +81,17 @@ test('manual and alphabetical item order matches SQLite NOCASE with ascending ID
         { ...base, id: 7, name: 'ą', sort_order: 0 },
         { ...base, id: -9, name: 'A', sort_order: -1, completed: true }
     ];
-    assert.deepEqual(view.sortItems(items, 'manual').map(item => item.id), [6, 7, 5, 4, 8, -9]);
-    assert.deepEqual(view.sortItems(items, 'alphabetical').map(item => item.id), [4, 8, 5, 6, 7, -9]);
-    assert.deepEqual(view.sortItems(items, 'alphabetical_desc').map(item => item.id), [7, 6, 5, 4, 8, -9]);
+    assert.deepEqual(view.sortItems(items).map(item => item.id), [6, 7, 5, 4, 8, -9]);
     assert.deepEqual(items.map(item => item.id), [8, 4, 5, 6, 7, -9], 'rendering never sorts the source model in place');
-    assert.deepEqual(view.sortItems([{ ...base, id: 1, name: '𐀀' }, { ...base, id: 2, name: '\uE000' }], 'alphabetical').map(item => item.id), [2, 1]);
 });
 
 test('tied temporary entities follow existing IDs in their eventual server creation order', () => {
     const items = [-4, 9, -1, 3, -2].map(id => ({ ...base, id }));
-    for (const mode of ['manual', 'alphabetical', 'alphabetical_desc']) {
-        const beforeSync = view.sortItems(items, mode).map(item => item.id);
+    {
+        const beforeSync = view.sortItems(items).map(item => item.id);
         assert.deepEqual(beforeSync, [3, 9, -1, -2, -4]);
         const aliases = new Map([[-1, 10], [-2, 11], [-4, 12]]);
-        const afterSync = view.sortItems(items.map(item => ({ ...item, id: aliases.get(item.id) ?? item.id })), mode).map(item => item.id);
+        const afterSync = view.sortItems(items.map(item => ({ ...item, id: aliases.get(item.id) ?? item.id }))).map(item => item.id);
         assert.deepEqual(beforeSync.map(id => aliases.get(id) ?? id), afterSync);
     }
     assert.deepEqual(view.sortEntities(items).map(item => item.id), [3, 9, -1, -2, -4]);

@@ -59,27 +59,6 @@
                 </svg>
             </button>
             {{end}}
-            <!-- Sort mode button -->
-            <button
-                @click="cycleSortMode({{.Section.ID}}, '{{.Section.SortMode}}')"
-                x-show="!editingSection"
-                class="w-6 h-6 flex items-center justify-center text-stone-400 dark:text-stone-500 hover:text-pink-500 hover:bg-pink-50 dark:hover:bg-pink-900/30 rounded-full transition-colors {{if ne .Section.SortMode "manual"}}text-pink-500{{end}}"
-                :title="t('items.sort_mode')"
-            >
-                {{if eq .Section.SortMode "alphabetical"}}
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
-                </svg>
-                {{else if eq .Section.SortMode "alphabetical_desc"}}
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"></path>
-                </svg>
-                {{else}}
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
-                </svg>
-                {{end}}
-            </button>
             <!-- Edit section name button -->
             <button
                 @click="editingSection = true; editSectionName = '{{.Section.Name | js}}'; $nextTick(() => $refs.sectionInput{{.Section.ID}}.focus())"
