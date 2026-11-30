@@ -144,10 +144,15 @@ test('the drag toggle appears exactly once and controls reordering on desktop an
         await dragToggle().click();
         await page.waitForFunction(() => document.querySelector('[data-list-id]')?.dataset.sortMode === 'disabled');
         assert.equal(await dragToggle().getAttribute('aria-pressed'), 'false');
+        await page.waitForFunction(() => {
+            const handles = Array.from(document.querySelectorAll('.drag-handle'));
+            return handles.length > 0 && handles.every(handle => getComputedStyle(handle).display === 'none');
+        });
         assert.equal(await page.locator('.drag-handle:visible').count(), 0, 'drag handles should be hidden when dragging is disabled');
         await dragToggle().click();
         await page.waitForFunction(() => document.querySelector('[data-list-id]')?.dataset.sortMode === 'manual');
         assert.equal(await dragToggle().getAttribute('aria-pressed'), 'true');
+        await page.waitForFunction(() => Array.from(document.querySelectorAll('.drag-handle')).some(handle => getComputedStyle(handle).display !== 'none' && handle.getClientRects().length > 0));
         assert.ok(await page.locator('.drag-handle:visible').count() > 0, 'drag handles should return when dragging is enabled');
 
         await page.setViewportSize({ width: 390, height: 844 });
