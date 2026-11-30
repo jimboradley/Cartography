@@ -54,10 +54,16 @@ test('existing lists are rendered with compact rows on a fresh server response',
         const name = uniqueListName('Server Render');
         await createList(page, name);
 
-        await page.reload({ waitUntil: 'networkidle' });
-        const row = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name }).first();
-        await row.waitFor({ state: 'visible' });
+        const createdRow = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name }).first();
+        const rowId = await createdRow.getAttribute('id');
+        const response = await page.reload({ waitUntil: 'networkidle' });
+        const serverHTML = await response.text();
+        assert.ok(serverHTML.includes(`id="${rowId}"`), 'the initial HTML response contains the existing list row');
+        assert.match(serverHTML, /data-progress-bar/);
+        assert.match(serverHTML, /data-progress-percent/);
 
+        const row = page.locator(`#${rowId}`);
+        await row.waitFor({ state: 'visible' });
         assert.equal((await row.locator('.home-list-icon').textContent()).trim(), '🛒');
         const classes = await row.getAttribute('class');
         assert.match(classes, /border-0/);
