@@ -5,8 +5,8 @@ const OfflineCRUD = require('../static/offline-crud.js');
 const copy = value => structuredClone(value);
 const blank = () => ({ lists: [], sections: [], items: [] });
 const base = () => ({
-    lists: [{ id: 1, name: 'Shopping', show_completed: true }],
-    sections: [{ id: 2, list_id: 1, name: 'Food', sort_order: 0, sort_mode: 'manual' }],
+    lists: [{ id: 1, name: 'Shopping', show_completed: true, sort_mode: 'manual' }],
+    sections: [{ id: 2, list_id: 1, name: 'Food', sort_order: 0 }],
     items: [{ id: 3, section_id: 2, name: 'Milk', description: '', completed: false, quantity: 1, sort_order: 0 }]
 });
 function deferred() {
@@ -116,18 +116,19 @@ test('section and list deletions cascade locally without deleting another list',
     assert.deepEqual(client.getState().items, []);
 });
 
-test('item moves, quantity, uncertainty and section sort edits persist through reload', async () => {
+test('item moves, quantity, uncertainty and list sort mode persist through reload', async () => {
     const snapshot = base();
     snapshot.sections.push({ id: 4, list_id: 1, name: 'Second' });
     const { client, storage } = await model({ snapshot });
     await client.mutate({ entity: 'item', action: 'update', entity_id: 3, values: { section_id: 4, quantity: 5, uncertain: true, completed: true, sort_order: 8 } });
-    await client.mutate({ entity: 'section', action: 'update', entity_id: 4, values: { sort_mode: 'alphabetical', name: 'Produce' } });
+    await client.mutate({ entity: 'list', action: 'update', entity_id: 1, values: { sort_mode: 'alphabetical' } });
     const reloaded = new OfflineCRUD({ storage, request: async () => ok(base()) });
     await reloaded.init();
     assert.equal(reloaded.clientId, client.clientId);
     assert.deepEqual(reloaded.getPendingOperations(), client.getPendingOperations());
     assert.deepEqual(reloaded.getState(), client.getState());
     assert.equal(reloaded.getState().items[0].section_id, 4);
+    assert.equal(reloaded.getState().lists[0].sort_mode, 'alphabetical');
 });
 
 test('lost acknowledgement retries the same client, UUIDs and exact operation payload after reload', async () => {
@@ -243,7 +244,8 @@ test('invalid mutations do not enter durable storage', async () => {
         { entity: 'item', action: 'create', values: { name: 'Milk', section_id: 999 } },
         { entity: 'item', action: 'update', entity_id: 3, values: { quantity: -1 } },
         { entity: 'item', action: 'update', entity_id: 3, values: { completed: 'true' } },
-        { entity: 'section', action: 'update', entity_id: 2, values: { sort_mode: 'random' } }
+        { entity: 'section', action: 'update', entity_id: 2, values: { sort_mode: 'random' } },
+        { entity: 'list', action: 'update', entity_id: 1, values: { sort_mode: 'random' } }
     ]) await assert.rejects(client.mutate(input));
     assert.deepEqual(storage.read(), before);
 });
