@@ -31,6 +31,7 @@ func Register(app *fiber.App) {
 	v1.Get("/lists/:id", handlers.RequireList, GetList)
 	v1.Post("/lists", CreateList)
 	v1.Put("/lists/:id", handlers.RequireList, UpdateList)
+	v1.Post("/lists/:id/sort-mode", handlers.RequireList, UpdateListSortMode)
 	v1.Delete("/lists/:id", handlers.RequireList, DeleteList)
 	v1.Get("/lists/:id/sections", handlers.RequireList, GetListSections)
 	v1.Post("/lists/:id/move-up", handlers.RequireList, MoveListUp)
