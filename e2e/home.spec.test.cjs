@@ -84,8 +84,11 @@ test('the action menu is not clipped by the shared card on a phone viewport', as
         const name = uniqueListName('Mobile');
         await createList(page, name);
 
-        const rows = page.locator('#lists-container [id^="home-list-"]');
-        const row = rows.last();
+        // Creating a list triggers an asynchronous offline sync and home-page refresh.
+        // Reload after the mutation so this viewport test starts from a settled server render.
+        await page.reload({ waitUntil: 'networkidle' });
+        const row = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name }).first();
+        await row.waitFor({ state: 'visible' });
         await row.scrollIntoViewIfNeeded();
         const menuButton = row.locator('div.relative > button');
         await menuButton.click();
