@@ -100,3 +100,56 @@ jobs:
       - name: Stop application container
         if: always()
         run: docker rm --force cartography-e2e || true
+
+  home-assistant-package:
+    name: Home Assistant test add-on build and smoke test
+    runs-on: ubuntu-24.04
+    needs: unit
+    env:
+      CARTOGRAPHY_REPO: ${{ github.event.pull_request.head.repo.clone_url || 'https://github.com/jimboradley/Cartography.git' }}
+      CARTOGRAPHY_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Check out Home Assistant packaging
+        uses: actions/checkout@v4
+        with:
+          repository: jimboradley/cartography-home-assistant
+          ref: main
+          path: cartography-home-assistant
+
+      - name: Build Home Assistant test add-on with this application commit
+        run: |
+          docker build \
+            --file cartography-home-assistant/cartography-test/Dockerfile \
+            --build-arg CARTOGRAPHY_REPO="$CARTOGRAPHY_REPO" \
+            --build-arg CARTOGRAPHY_REF="$CARTOGRAPHY_REF" \
+            --tag cartography-test-ci \
+            cartography-home-assistant/cartography-test
+
+      - name: Start isolated Home Assistant test add-on
+        run: |
+          printf '%s\\n' '{"APP_PASSWORD":"ci-test-password-123","MULTI_USER":"true","ADMIN_USER":"admin","DEFAULT_LANG":"en"}' > "$RUNNER_TEMP/options.json"
+          docker run --detach --name cartography-test-ci \
+            --publish 8082:8080 \
+            --volume "$RUNNER_TEMP/options.json:/data/options.json:ro" \
+            cartography-test-ci
+
+      - name: Verify Home Assistant test add-on responds
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8082/login >/dev/null; then
+              echo "Home Assistant test add-on responded successfully."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs cartography-test-ci
+          echo "Home Assistant test add-on did not become ready." >&2
+          exit 1
+
+      - name: Show add-on logs on failure
+        if: failure()
+        run: docker logs cartography-test-ci || true
+
+      - name: Stop Home Assistant test add-on
+        if: always()
+        run: docker rm --force cartography-test-ci || true
