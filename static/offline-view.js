@@ -18,7 +18,6 @@
     const numeric = value => Number.isFinite(Number(value)) ? Number(value) : 0;
     const quantity = value => Math.max(0, Math.trunc(numeric(value)));
     const completed = value => value === true || value === 1 || value === 'true';
-    const sortMode = mode => ['alphabetical', 'alphabetical_desc'].includes(mode) ? mode : 'manual';
     const paths = {
         check: 'M5 13l4 4L19 7', close: 'M6 18L18 6M6 6l12 12',
         plus: 'M12 4v16m8-8H4', up: 'M5 15l7-7 7 7', down: 'M19 9l-7 7-7-7',
@@ -46,26 +45,10 @@
 
     // SQLite NOCASE folds only ASCII letters. localeCompare would reorder Polish
     // names differently and make rows jump again when server snapshots arrive.
-    function compareNames(left, right) {
-        const fold = text => String(text ?? '').replace(/[A-Z]/g, letter => letter.toLowerCase());
-        const a = Array.from(fold(left));
-        const b = Array.from(fold(right));
-        for (let index = 0; index < Math.min(a.length, b.length); index++) {
-            const difference = a[index].codePointAt(0) - b[index].codePointAt(0);
-            if (difference) return difference;
-        }
-        return a.length - b.length;
-    }
-
-    function sortItems(items = [], mode = 'manual') {
-        const order = sortMode(mode);
+    function sortItems(items = []) {
         return [...items].sort((left, right) => {
             const state = Number(completed(left.completed)) - Number(completed(right.completed));
-            if (state) return state;
-            const comparison = order === 'manual'
-                ? numeric(left.sort_order) - numeric(right.sort_order)
-                : compareNames(left.name, right.name) * (order === 'alphabetical_desc' ? -1 : 1);
-            return comparison || compareIDs(left.id, right.id);
+            return state || numeric(left.sort_order) - numeric(right.sort_order) || compareIDs(left.id, right.id);
         });
     }
 
@@ -109,7 +92,7 @@
     }
 
     function section(value, items = [], sections = [], showCompleted = true, mode = 'manual') {
-        const sectionId = id(value.id), order = sortMode(mode);
+        const sectionId = id(value.id), order = mode === 'disabled' ? 'disabled' : 'manual';
         const ordered = sortItems(items.filter(entry => id(entry.section_id) === sectionId), order);
         const active = ordered.filter(entry => !completed(entry.completed));
         const done = ordered.filter(entry => completed(entry.completed));
