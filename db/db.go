@@ -393,15 +393,17 @@ func migrateListSortMode() {
 		log.Println("Migration check failed:", err)
 		return
 	}
-	if count > 0 {
-		return
+	if count == 0 {
+		log.Println("Running migration: Adding sort_mode to lists...")
+		if _, err = DB.Exec("ALTER TABLE lists ADD COLUMN sort_mode TEXT NOT NULL DEFAULT 'manual'"); err != nil {
+			log.Println("Migration failed - adding sort_mode to lists:", err)
+			return
+		}
+		log.Println("Migration completed: List sort_mode added")
 	}
-	log.Println("Running migration: Adding sort_mode to lists...")
-	if _, err = DB.Exec("ALTER TABLE lists ADD COLUMN sort_mode TEXT NOT NULL DEFAULT 'manual'"); err != nil {
-		log.Println("Migration failed - adding sort_mode to lists:", err)
-		return
+	if _, err = DB.Exec("UPDATE lists SET sort_mode = 'manual' WHERE sort_mode NOT IN ('manual', 'disabled')"); err != nil {
+		log.Println("Migration failed - normalizing legacy sort modes:", err)
 	}
-	log.Println("Migration completed: List sort_mode added")
 }
 
 func Close() {
