@@ -449,8 +449,8 @@ func validateOfflineValues(operation OfflineOperation) (map[string]interface{}, 
 			if field == "name" && operation.Entity != "item" && value == "[HISTORY]" {
 				return nil, offlineInvalid("This name is reserved")
 			}
-			if field == "sort_mode" && value != "manual" && value != "alphabetical" && value != "alphabetical_desc" {
-				return nil, offlineInvalid("Invalid list sort mode")
+			if field == "sort_mode" && value != "manual" && value != "disabled" {
+				return nil, offlineInvalid("Invalid drag mode")
 			}
 			values[field] = value
 		case "completed", "uncertain", "show_completed", "is_active":
