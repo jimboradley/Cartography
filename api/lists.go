@@ -53,7 +53,7 @@ func GetList(c *fiber.Ctx) error {
 	return c.JSON(list)
 }
 
-// UpdateListSortMode changes the sort mode shared by every section in a list.
+// UpdateListSortMode changes whether items in a list can be reordered by dragging.
 func UpdateListSortMode(c *fiber.Ctx) error {
 	id, err := c.ParamsInt("id")
 	if err != nil {
@@ -67,7 +67,7 @@ func UpdateListSortMode(c *fiber.Ctx) error {
 	}
 	list, err := db.UpdateListSortMode(int64(id), req.SortMode)
 	if err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{Error: "update_failed", Message: "Invalid sort mode"})
+		return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{Error: "update_failed", Message: "Invalid drag mode"})
 	}
 	handlers.BroadcastUpdate(c, "list_sort_changed", map[string]interface{}{"list_id": int64(id), "sort_mode": req.SortMode})
 	return c.JSON(list)
