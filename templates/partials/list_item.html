@@ -1,7 +1,7 @@
 {{define "partials/list_item"}}
 <div
     id="list-{{.List.ID}}"
-    class="px-4 py-3.5 flex items-center gap-3 transition-colors hover:bg-stone-50/70 {{if .List.IsActive}}bg-pink-50/30{{end}}"
+    class="bg-white rounded-xl border border-stone-200 p-4 flex items-center gap-3 transition-colors {{if .List.IsActive}}border-pink-200 bg-pink-50/30{{end}}"
     x-data="{ editing: false, editName: '{{.List.Name}}' }"
 >
     <!-- Active indicator / Activate button -->
