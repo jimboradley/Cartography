@@ -90,12 +90,10 @@
 
                     <!-- Progress -->
                     <div class="flex items-center gap-2">
-                        {{if gt $list.Stats.TotalItems 0}}
                         <div class="w-12 h-1.5 bg-stone-100 dark:bg-stone-700 rounded-full overflow-hidden hidden sm:block">
                             <div class="h-full bg-blue-400 rounded-full transition-[width]" data-progress-bar style="width: {{$list.Stats.Percentage}}%"></div>
                         </div>
                         <span class="text-xs text-stone-400 dark:text-stone-500 w-9 text-right hidden sm:block" data-progress-percent>{{$list.Stats.Percentage}}%</span>
-                        {{end}}
 
                         <!-- Actions button with dropdown -->
                         <div class="relative">
@@ -1226,6 +1224,10 @@ function homePage() {
                     <p class="text-xs text-stone-400 dark:text-stone-500" data-stats-count>0/0 ${completedText}</p>
                 </a>
                 <div class="flex items-center gap-2">
+                    <div class="w-12 h-1.5 bg-stone-100 dark:bg-stone-700 rounded-full overflow-hidden hidden sm:block">
+                        <div class="h-full bg-blue-400 rounded-full transition-[width]" data-progress-bar style="width: 0%"></div>
+                    </div>
+                    <span class="text-xs text-stone-400 dark:text-stone-500 w-9 text-right hidden sm:block" data-progress-percent>0%</span>
                     <div class="relative">
                         <button @click.stop="const card = $el.closest('[id^=home-list-]'); canMoveUp = !!card.previousElementSibling; canMoveDown = !!card.nextElementSibling; showActions = !showActions" class="p-1.5 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
