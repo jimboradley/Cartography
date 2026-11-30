@@ -223,7 +223,7 @@ test('a completion-only render preserves its row and applies authoritative stats
     const item = { id: 7, section_id: 2, name: 'Milk', sort_order: 0, completed: true };
     const section = { id: 2, list_id: 1, name: 'Produce', sort_mode: 'manual', sort_order: 0 };
     app._crudReady = true;
-    app._crud = { getState: () => ({ lists: [{ id: 1, show_completed: true }], sections: [section], items: [item] }) };
+    app._crud = { getState: () => ({ lists: [{ id: 1, show_completed: true, sort_mode: 'manual' }], sections: [section], items: [item] }) };
     app._crudRenderedItems = new Map([[7, { ...item, completed: false }]]);
     const row = { dataset: { itemId: '7' }, nextElementSibling: null };
     const target = done => ({
