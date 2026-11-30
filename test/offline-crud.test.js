@@ -529,7 +529,7 @@ test('mutateMany persists and notifies once with the complete batch, which survi
         const snapshot = base();
         snapshot.items[0].completed = true;
         snapshot.items[0].quantity = 6;
-        snapshot.sections[0].sort_mode = 'alphabetical';
+        snapshot.lists[0].sort_mode = 'alphabetical';
         return ack(transmitted, snapshot);
     };
     const { client } = await model({ storage, request, onChange: state => changes.push(state) });
@@ -538,13 +538,13 @@ test('mutateMany persists and notifies once with the complete batch, which survi
     const operations = await client.mutateMany([
         { entity: 'item', action: 'update', entity_id: 3, values: { completed: true } },
         { entity: 'item', action: 'update', entity_id: 3, values: { quantity: 6 } },
-        { entity: 'section', action: 'update', entity_id: 2, values: { sort_mode: 'alphabetical' } }
+        { entity: 'list', action: 'update', entity_id: 1, values: { sort_mode: 'alphabetical' } }
     ]);
     assert.equal(writes, 1);
     assert.equal(changes.length, 1);
     assert.equal(changes[0].items[0].completed, true);
     assert.equal(changes[0].items[0].quantity, 6);
-    assert.equal(changes[0].sections[0].sort_mode, 'alphabetical');
+    assert.equal(changes[0].lists[0].sort_mode, 'alphabetical');
     assert.equal(operations.length, 3);
     const reloaded = new OfflineCRUD({ storage, request });
     await reloaded.init();
