@@ -185,7 +185,7 @@
         </div>
 
         {{else}}
-        <div id="lists-container" class="flex flex-wrap gap-3 mb-6"></div>
+        <div id="lists-container" class="mb-6 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 divide-y divide-stone-100 dark:divide-stone-700 overflow-visible"></div>
         <!-- No lists - Onboarding -->
         <button x-show="crudHasLists" @click="showNewListModal = true" class="w-full p-4 border border-dashed border-stone-300 dark:border-stone-700 rounded-xl text-stone-500" x-text="t('lists.new_list')"></button>
         <div x-show="!crudHasLists" class="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
@@ -888,7 +888,7 @@ function homePage() {
                             if (el) {
                                 const nameEl = el.querySelector('.font-medium');
                                 if (nameEl) nameEl.textContent = message.data.name;
-                                const iconEl = el.querySelector('.text-2xl span');
+                                const iconEl = el.querySelector('.home-list-icon');
                                 if (iconEl) iconEl.textContent = message.data.icon || '🛒';
                             }
                         }
@@ -1217,7 +1217,7 @@ function homePage() {
             <div id="home-list-${id}"
                 class="relative border-0 shadow-none rounded-none px-2 py-1.5 flex items-center gap-2 transition-colors hover:bg-stone-50 dark:hover:bg-stone-700/40 group"
                 :class="{ 'z-20': showActions }"
-                x-data="{ showActions: false }">
+                x-data="{ showActions: false, canMoveUp: true, canMoveDown: true }">
                 <a href="/lists/${id}" class="w-8 h-8 rounded-md bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50 transition-colors text-lg">
                     <span class="home-list-icon">${eIcon}</span>
                 </a>
@@ -1227,18 +1227,18 @@ function homePage() {
                 </a>
                 <div class="flex items-center gap-2">
                     <div class="relative">
-                        <button @click.stop="showActions = !showActions" class="p-1.5 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors">
+                        <button @click.stop="const card = $el.closest('[id^=home-list-]'); canMoveUp = !!card.previousElementSibling; canMoveDown = !!card.nextElementSibling; showActions = !showActions" class="p-1.5 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path>
                             </svg>
                         </button>
                         <div x-show="showActions" x-cloak x-transition @click.outside="showActions = false"
                             class="absolute right-0 top-full mt-1 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 shadow-lg py-2 z-50 min-w-40">
-                            <button @click="showActions = false; moveList(${id}, 'up')" class="w-full px-4 py-2.5 text-left text-sm text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700 flex items-center gap-3">
+                            <button x-show="canMoveUp" @click="showActions = false; moveList(${id}, 'up')" class="w-full px-4 py-2.5 text-left text-sm text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700 flex items-center gap-3">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"></path></svg>
                                 <span>${this.t('actions.move_up')}</span>
                             </button>
-                            <button @click="showActions = false; moveList(${id}, 'down')" class="w-full px-4 py-2.5 text-left text-sm text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700 flex items-center gap-3">
+                            <button x-show="canMoveDown" @click="showActions = false; moveList(${id}, 'down')" class="w-full px-4 py-2.5 text-left text-sm text-stone-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700 flex items-center gap-3">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                                 <span>${this.t('actions.move_down')}</span>
                             </button>
