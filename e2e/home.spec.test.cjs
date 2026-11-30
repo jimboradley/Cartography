@@ -27,7 +27,7 @@ test('a family can create a list and see the compact home-list row', async () =>
         assert.match(classes, /shadow-none/);
         assert.match(classes, /rounded-none/);
 
-        await page.getByRole('link', { name: /CI Groceries/ }).click();
+        await row.locator('a.flex-1').click();
         await page.waitForURL('**/lists/1');
         assert.deepEqual(pageErrors, []);
     } finally {
