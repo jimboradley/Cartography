@@ -6,7 +6,7 @@ const baseURL = process.env.BASE_URL || 'http://127.0.0.1:8080';
 
 async function createList(page, name) {
     await page.goto(baseURL, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Create shopping list' }).click();
+    await page.getByTestId('create-list-button').first().click();
 
     const modal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
     await modal.locator('input[type="text"]').fill(name);
