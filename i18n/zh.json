@@ -29,7 +29,10 @@
     "bought": "已购买",
     "name_exists": "已存在同名列表",
     "show_completed": "显示已购商品",
-    "hide_completed": "隐藏已购商品"
+    "hide_completed": "隐藏已购商品",
+    "toggle_reordering": "切换拖动排序",
+    "reordering_on": "排序已开启",
+    "reordering_off": "排序已关闭"
   },
   "items": {
     "what_to_buy": "想买什么？",
