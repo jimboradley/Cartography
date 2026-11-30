@@ -175,7 +175,7 @@ func MoveSectionDown(c *fiber.Ctx) error {
 	return c.SendStatus(200)
 }
 
-// UpdateSectionSortMode updates the sort mode of a section
+// UpdateSectionSortMode preserves the legacy route while updating the parent list's sort mode.
 func UpdateSectionSortMode(c *fiber.Ctx) error {
 	id, err := strconv.ParseInt(c.Params("id"), 10, 64)
 	if err != nil {
