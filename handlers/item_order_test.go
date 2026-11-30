@@ -46,7 +46,7 @@ func TestCompletionOrderMatchesClientFixtures(t *testing.T) {
 	}
 	for mode, expected := range fixtures.Orders {
 		t.Run(mode, func(t *testing.T) {
-			if _, err := db.UpdateSectionSortMode(section.ID, mode); err != nil {
+			if _, err := db.UpdateListSortMode(list.ID, mode); err != nil {
 				t.Fatal(err)
 			}
 			for _, completed := range []bool{true, false} {
