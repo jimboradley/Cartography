@@ -135,6 +135,7 @@ test('home list cards derive counts through section ownership and offer offline 
     const lists = [ { id: -1, name: 'Groceries', icon: '🛒', sort_order: 2 }, { id: 2, name: 'Hardware', sort_order: 0 } ];
     const html = view.lists(lists, [base, { ...base, id: 8, completed: true }, { ...base, id: 9, section_id: 999 }], sections);
     assert.ok(html.indexOf('id="home-list-2"') < html.indexOf('id="home-list--1"'));
+    for (const className of ['border-0', 'shadow-none', 'rounded-none']) assert.ok(html.includes(className), `compact list rows include ${className}`);
     assert.match(html, /data-stats-count>1\/2/);
     assert.match(html, /style="width:50%"/);
     for (const expression of ['crudNavigateList(-1)', 'crudUpdateList(-1,editName,editIcon)', 'crudDeleteList(-1)', 'crudMoveList(-1,']) assert.ok(html.includes(expression));
