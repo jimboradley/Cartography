@@ -981,10 +981,11 @@ function shoppingList() {
                         this.refreshList();
                         this.refreshStats();
                         break;
+                    case 'list_sort_changed':
+                        this.refreshList();
+                        break;
                     case 'section_sort_changed':
-                        {
-                            sectionId ? this.refreshSection(sectionId) : this.refreshList();
-                        }
+                        this.refreshList();
                         break;
                     case 'section_items_checked':
                         {
