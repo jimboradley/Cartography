@@ -116,19 +116,19 @@ test('section and list deletions cascade locally without deleting another list',
     assert.deepEqual(client.getState().items, []);
 });
 
-test('item moves, quantity, uncertainty and list sort mode persist through reload', async () => {
+test('item moves, quantity, uncertainty and list drag mode persist through reload', async () => {
     const snapshot = base();
     snapshot.sections.push({ id: 4, list_id: 1, name: 'Second' });
     const { client, storage } = await model({ snapshot });
     await client.mutate({ entity: 'item', action: 'update', entity_id: 3, values: { section_id: 4, quantity: 5, uncertain: true, completed: true, sort_order: 8 } });
-    await client.mutate({ entity: 'list', action: 'update', entity_id: 1, values: { sort_mode: 'alphabetical' } });
+    await client.mutate({ entity: 'list', action: 'update', entity_id: 1, values: { sort_mode: 'disabled' } });
     const reloaded = new OfflineCRUD({ storage, request: async () => ok(base()) });
     await reloaded.init();
     assert.equal(reloaded.clientId, client.clientId);
     assert.deepEqual(reloaded.getPendingOperations(), client.getPendingOperations());
     assert.deepEqual(reloaded.getState(), client.getState());
     assert.equal(reloaded.getState().items[0].section_id, 4);
-    assert.equal(reloaded.getState().lists[0].sort_mode, 'alphabetical');
+    assert.equal(reloaded.getState().lists[0].sort_mode, 'disabled');
 });
 
 test('lost acknowledgement retries the same client, UUIDs and exact operation payload after reload', async () => {
@@ -529,7 +529,7 @@ test('mutateMany persists and notifies once with the complete batch, which survi
         const snapshot = base();
         snapshot.items[0].completed = true;
         snapshot.items[0].quantity = 6;
-        snapshot.lists[0].sort_mode = 'alphabetical';
+        snapshot.lists[0].sort_mode = 'disabled';
         return ack(transmitted, snapshot);
     };
     const { client } = await model({ storage, request, onChange: state => changes.push(state) });
@@ -538,13 +538,13 @@ test('mutateMany persists and notifies once with the complete batch, which survi
     const operations = await client.mutateMany([
         { entity: 'item', action: 'update', entity_id: 3, values: { completed: true } },
         { entity: 'item', action: 'update', entity_id: 3, values: { quantity: 6 } },
-        { entity: 'list', action: 'update', entity_id: 1, values: { sort_mode: 'alphabetical' } }
+        { entity: 'list', action: 'update', entity_id: 1, values: { sort_mode: 'disabled' } }
     ]);
     assert.equal(writes, 1);
     assert.equal(changes.length, 1);
     assert.equal(changes[0].items[0].completed, true);
     assert.equal(changes[0].items[0].quantity, 6);
-    assert.equal(changes[0].lists[0].sort_mode, 'alphabetical');
+    assert.equal(changes[0].lists[0].sort_mode, 'disabled');
     assert.equal(operations.length, 3);
     const reloaded = new OfflineCRUD({ storage, request });
     await reloaded.init();
