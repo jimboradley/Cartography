@@ -1,10 +1,10 @@
 {
-  "name": "Koffan",
-  "description": "Open source shopping list app - lightweight, fast, self-hosted",
-  "logo": "https://raw.githubusercontent.com/PanSalut/Koffan/main/static/koffan-logo.webp",
+  "name": "Cartography",
+  "description": "A lightweight, self-hosted collaborative shopping list for families",
+  "logo": "https://raw.githubusercontent.com/jimboradley/cartography-home-assistant/main/cartography/branding/cartography-icon.svg",
   "keywords": ["go", "shopping-list", "self-hosted", "lightweight", "pwa"],
-  "website": "https://github.com/PanSalut/Koffan",
-  "repository": "https://github.com/PanSalut/Koffan",
+  "website": "https://github.com/jimboradley/Cartography",
+  "repository": "https://github.com/jimboradley/Cartography",
   "stack": "container",
   "env": {
     "APP_PASSWORD": {
