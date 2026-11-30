@@ -202,11 +202,11 @@ func runMigrations() {
 	// Migration: Add quantity to items
 	migrateItemQuantity()
 
-	// Migration: Add sort_mode to sections
-	migrateSectionSortMode()
-
 	// Migration: Add show_completed to lists
 	migrateListShowCompleted()
+
+	// Migration: Add list-wide item sort mode
+	migrateListSortMode()
 
 	// Migration: users, workspaces and per-workspace data
 	migrateWorkspaces()
@@ -407,6 +407,24 @@ func migrateListShowCompleted() {
 	}
 
 	log.Println("Migration completed: List show_completed added")
+}
+
+func migrateListSortMode() {
+	var count int
+	err := DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('lists') WHERE name='sort_mode'").Scan(&count)
+	if err != nil {
+		log.Println("Migration check failed:", err)
+		return
+	}
+	if count > 0 {
+		return
+	}
+	log.Println("Running migration: Adding sort_mode to lists...")
+	if _, err = DB.Exec("ALTER TABLE lists ADD COLUMN sort_mode TEXT NOT NULL DEFAULT 'manual'"); err != nil {
+		log.Println("Migration failed - adding sort_mode to lists:", err)
+		return
+	}
+	log.Println("Migration completed: List sort_mode added")
 }
 
 func Close() {
