@@ -631,26 +631,30 @@ func ReactivateItem(id int64, description string, quantity int) (*Item, error) {
 }
 
 func GetItemsBySection(sectionID int64) ([]Item, error) {
-    return getItemsBySectionWithMode(sectionID, "manual")
+	return getItemsBySectionWithMode(sectionID, "manual")
 }
 
 // getItemsBySectionWithMode always returns the persisted manual order.
 func getItemsBySectionWithMode(sectionID int64, _ string) ([]Item, error) {
-    rows, err := DB.Query(`
-        SELECT id, section_id, name, description, completed, uncertain, COALESCE(quantity, 0), sort_order, created_at, COALESCE(updated_at, 0)
-        FROM items
-        WHERE section_id = ?
-        ORDER BY completed ASC, sort_order ASC, id ASC
-    `, sectionID)
-    if err != nil { return nil, err }
-    defer rows.Close()
-    var items []Item
-    for rows.Next() {
-        var item Item
-        if err := rows.Scan(&item.ID, &item.SectionID, &item.Name, &item.Description, &item.Completed, &item.Uncertain, &item.Quantity, &item.SortOrder, &item.CreatedAt, &item.UpdatedAt); err != nil { return nil, err }
-        items = append(items, item)
-    }
-    return items, rows.Err()
+	rows, err := DB.Query(`
+		SELECT id, section_id, name, description, completed, uncertain, COALESCE(quantity, 0), sort_order, created_at, COALESCE(updated_at, 0)
+		FROM items
+		WHERE section_id = ?
+		ORDER BY completed ASC, sort_order ASC, id ASC
+	`, sectionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Item
+	for rows.Next() {
+		var item Item
+		if err := rows.Scan(&item.ID, &item.SectionID, &item.Name, &item.Description, &item.Completed, &item.Uncertain, &item.Quantity, &item.SortOrder, &item.CreatedAt, &item.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
 }
 
 
