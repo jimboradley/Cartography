@@ -170,6 +170,7 @@
         <!-- Add new list -->
         <div class="bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 border-dashed p-4">
             <button
+                data-testid="create-list-button"
                 @click="showNewListModal = true"
                 class="w-full flex items-center gap-3 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 transition-colors"
             >
@@ -185,7 +186,7 @@
         {{else}}
         <div id="lists-container" class="mb-6 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 divide-y divide-stone-100 dark:divide-stone-700 overflow-visible"></div>
         <!-- No lists - Onboarding -->
-        <button x-show="crudHasLists" @click="showNewListModal = true" class="w-full p-4 border border-dashed border-stone-300 dark:border-stone-700 rounded-xl text-stone-500" x-text="t('lists.new_list')"></button>
+        <button data-testid="create-list-button" x-show="crudHasLists" @click="showNewListModal = true" class="w-full p-4 border border-dashed border-stone-300 dark:border-stone-700 rounded-xl text-stone-500" x-text="t('lists.new_list')"></button>
         <div x-show="!crudHasLists" class="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
             <!-- Illustration -->
             <div class="w-32 h-32 mb-8 bg-gradient-to-br from-pink-100 to-pink-50 dark:from-pink-900/50 dark:to-pink-900/30 rounded-3xl flex items-center justify-center">
@@ -200,6 +201,7 @@
 
             <!-- Create first list button -->
             <button
+                data-testid="create-list-button"
                 @click="showNewListModal = true"
                 class="bg-pink-400 hover:bg-pink-500 text-white px-6 py-3 rounded-xl text-sm font-medium transition-colors"
                 x-text="t('onboarding.create_list')"
