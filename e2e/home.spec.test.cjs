@@ -137,6 +137,18 @@ test('the drag toggle appears exactly once and controls reordering on desktop an
         await page.waitForURL(/\/lists\/\d+/);
         await page.locator('[data-list-id]').waitFor({ state: 'visible' });
 
+        const sectionResponse = await page.request.post(`${baseURL}/sections`, { form: { name: 'Groceries' } });
+        assert.equal(sectionResponse.status(), 200, 'a section can be created for the test list');
+        const sectionHTML = await sectionResponse.text();
+        const sectionID = sectionHTML.match(/data-section-id="([0-9]+)"/)?.[1];
+        assert.ok(sectionID, 'the created section has an ID');
+        const itemResponse = await page.request.post(`${baseURL}/items`, {
+            form: { section_id: sectionID, name: 'Milk', quantity: '1' }
+        });
+        assert.equal(itemResponse.status(), 200, 'a draggable item can be created');
+        await page.reload({ waitUntil: 'networkidle' });
+        await page.locator('.drag-handle').first().waitFor({ state: 'visible' });
+
         const dragToggle = () => page.locator('button[aria-label="Toggle drag to reorder"]:visible');
 
         assert.equal(await dragToggle().count(), 1, 'desktop should show one drag toggle');
