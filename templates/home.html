@@ -390,7 +390,8 @@
                             class="px-4 py-3 rounded-lg border-2 text-sm font-medium transition-colors flex items-center justify-center gap-2"
                         >
                             <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>                            </svg>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                            </svg>
                             <span x-text="t('settings.theme_dark')"></span>
                         </button>
                         <button
@@ -789,6 +790,7 @@ function homePage() {
                     fetch(href, { priority: 'low' }).catch(() => {});
                 }
             });
+
             if (seen.size > 0) {
                 console.log('[Home] Pre-caching', seen.size, 'lists for offline use');
             }
@@ -1220,7 +1222,7 @@ function homePage() {
                     <span class="home-list-icon">${eIcon}</span>
                 </a>
                 <a href="/lists/${id}" class="flex-1 min-w-0">
-                    <p class="font-medium text-stone-800 dark:text-stone-100 truncate">${eName}</p>
+                    <p class="text-sm font-medium text-stone-800 dark:text-stone-100 truncate">${eName}</p>
                     <p class="text-xs text-stone-400 dark:text-stone-500" data-stats-count>0/0 ${completedText}</p>
                 </a>
                 <div class="flex items-center gap-2">
