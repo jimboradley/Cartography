@@ -138,7 +138,7 @@ test('the list sort control appears exactly once on desktop and mobile', async (
         await page.locator('[data-list-id]').waitFor({ state: 'visible' });
 
         const visibleSortButtons = () => page.locator('button:visible').filter({
-            has: page.locator('svg[x-show^="sortMode"]')
+            has: page.locator('button[aria-label="Toggle drag to reorder"]')
         });
 
         assert.equal(await visibleSortButtons().count(), 1, 'desktop should show one sort control');
