@@ -53,6 +53,26 @@ func GetList(c *fiber.Ctx) error {
 	return c.JSON(list)
 }
 
+// UpdateListSortMode changes the sort mode shared by every section in a list.
+func UpdateListSortMode(c *fiber.Ctx) error {
+	id, err := c.ParamsInt("id")
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{Error: "invalid_id", Message: "Invalid list ID"})
+	}
+	var req struct {
+		SortMode string `json:"sort_mode"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{Error: "invalid_json", Message: "Failed to parse request body"})
+	}
+	list, err := db.UpdateListSortMode(int64(id), req.SortMode)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(ErrorResponse{Error: "update_failed", Message: "Invalid sort mode"})
+	}
+	handlers.BroadcastUpdate(c, "list_sort_changed", map[string]interface{}{"list_id": int64(id), "sort_mode": req.SortMode})
+	return c.JSON(list)
+}
+
 // CreateList creates a new list
 func CreateList(c *fiber.Ctx) error {
 	var req CreateListRequest
