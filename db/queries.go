@@ -216,10 +216,10 @@ func UpdateList(id int64, name, icon string) (*List, error) {
 	return GetListByID(id)
 }
 
-// UpdateListSortMode updates the sort mode shared by every section in a list.
+// UpdateListSortMode toggles whether items in a list can be reordered by dragging.
 func UpdateListSortMode(id int64, sortMode string) (*List, error) {
-	if sortMode != "manual" && sortMode != "alphabetical" && sortMode != "alphabetical_desc" {
-		return nil, fmt.Errorf("invalid sort mode: %s", sortMode)
+	if sortMode != "manual" && sortMode != "disabled" {
+		return nil, fmt.Errorf("invalid drag mode: %s", sortMode)
 	}
 	_, err := DB.Exec(`UPDATE lists SET sort_mode = ?, updated_at = strftime('%s', 'now') WHERE id = ?`, sortMode, id)
 	if err != nil {
@@ -631,12 +631,26 @@ func ReactivateItem(id int64, description string, quantity int) (*Item, error) {
 }
 
 func GetItemsBySection(sectionID int64) ([]Item, error) {
-	// Look up the parent list's sort mode and delegate.
-	var sortMode string
-	if err := DB.QueryRow(`SELECT COALESCE(l.sort_mode, 'manual') FROM sections s JOIN lists l ON l.id = s.list_id WHERE s.id = ?`, sectionID).Scan(&sortMode); err != nil {
-		sortMode = "manual"
-	}
-	return getItemsBySectionWithMode(sectionID, sortMode)
+    return getItemsBySectionWithMode(sectionID, "manual")
+}
+
+// getItemsBySectionWithMode always returns the persisted manual order.
+func getItemsBySectionWithMode(sectionID int64, _ string) ([]Item, error) {
+    rows, err := DB.Query(`
+        SELECT id, section_id, name, description, completed, uncertain, COALESCE(quantity, 0), sort_order, created_at, COALESCE(updated_at, 0)
+        FROM items
+        WHERE section_id = ?
+        ORDER BY completed ASC, sort_order ASC, id ASC
+    `, sectionID)
+    if err != nil { return nil, err }
+    defer rows.Close()
+    var items []Item
+    for rows.Next() {
+        var item Item
+        if err := rows.Scan(&item.ID, &item.SectionID, &item.Name, &item.Description, &item.Completed, &item.Uncertain, &item.Quantity, &item.SortOrder, &item.CreatedAt, &item.UpdatedAt); err != nil { return nil, err }
+        items = append(items, item)
+    }
+    return items, rows.Err()
 }
 
 // getItemsBySectionWithMode returns items for a section using its parent list's sort mode,
