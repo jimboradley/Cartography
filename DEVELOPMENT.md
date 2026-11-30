@@ -19,7 +19,7 @@ Build the same Docker image used by the browser CI job:
 ```sh
 docker build --tag cartography-e2e .
 docker run --rm --name cartography-e2e \
-  --publish 8080:8080 \
+  --publish 127.0.0.1:8080:8080 \
   --env PORT=8080 \
   --env DISABLE_AUTH=true \
   --env DB_PATH=/data/shopping.db \
@@ -57,4 +57,4 @@ Keep the isolated application container running in another terminal. Set `BASE_U
 
 The Home Assistant add-on definitions and Dockerfiles are maintained in [cartography-home-assistant](https://github.com/jimboradley/cartography-home-assistant). The application CI now builds its test add-on against the exact application commit being checked, then verifies that the packaged container starts and serves its login page.
 
-The Home Assistant test add-on uses a pinned application commit for reproducibility. Update that pin deliberately when preparing a new test build; do not assume that changing the application repository's `main` branch automatically updates an already-built add-on.
+The Home Assistant test add-on CI pins both the application commit and the Home Assistant packaging commit, including the branding assets used during the build. Update the packaging revision deliberately when preparing a new test build.
