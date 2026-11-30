@@ -139,7 +139,7 @@ func CreateList(c *fiber.Ctx) error {
 	}, "")
 }
 
-// UpdateListSortMode updates the sort mode shared by every section in a list.
+// UpdateListSortMode toggles whether items in a list can be reordered by dragging.
 func UpdateListSortMode(c *fiber.Ctx) error {
 	id, err := strconv.ParseInt(c.Params("id"), 10, 64)
 	if err != nil {
@@ -147,7 +147,7 @@ func UpdateListSortMode(c *fiber.Ctx) error {
 	}
 	sortMode := c.FormValue("sort_mode")
 	if sortMode == "" {
-		return sendError(c, 400, "error.sort_mode_required")
+		return sendError(c, 400, "error.drag_mode_required")
 	}
 	list, err := db.UpdateListSortMode(id, sortMode)
 	if err != nil {
