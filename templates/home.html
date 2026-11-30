@@ -73,7 +73,7 @@
                 {{range $list := .Lists}}
                 <div
                     id="home-list-{{$list.ID}}"
-                    class="relative px-2 py-1.5 flex items-center gap-2 transition-colors hover:bg-stone-50 dark:hover:bg-stone-700/40 group"
+                    class="relative border-0 shadow-none rounded-none px-2 py-1.5 flex items-center gap-2 transition-colors hover:bg-stone-50 dark:hover:bg-stone-700/40 group"
                     :class="{ 'z-20': showActions }"
                     x-data="{ showActions: false, canMoveUp: true, canMoveDown: true }"
                 >
@@ -1215,7 +1215,7 @@ function homePage() {
             const completedText = this.t('list.completed');
             return `
             <div id="home-list-${id}"
-                class="relative px-2 py-1.5 flex items-center gap-2 transition-colors hover:bg-stone-50 dark:hover:bg-stone-700/40 group"
+                class="relative border-0 shadow-none rounded-none px-2 py-1.5 flex items-center gap-2 transition-colors hover:bg-stone-50 dark:hover:bg-stone-700/40 group"
                 :class="{ 'z-20': showActions }"
                 x-data="{ showActions: false }">
                 <a href="/lists/${id}" class="w-8 h-8 rounded-md bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50 transition-colors text-lg">
