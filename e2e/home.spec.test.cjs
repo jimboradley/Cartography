@@ -134,7 +134,7 @@ test('the list sort control appears exactly once on desktop and mobile', async (
         const row = await createList(page, name);
         const listLink = row.locator('a[href^="/lists/"]').filter({ hasText: name });
         await listLink.click();
-        await page.waitForURL(/\\/lists\\/\\d+/);
+        await page.waitForURL(/\/lists\/\d+/);
         await page.locator('[data-list-id]').waitFor({ state: 'visible' });
 
         const visibleSortButtons = () => page.locator('button:visible').filter({
