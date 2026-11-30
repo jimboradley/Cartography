@@ -25,6 +25,10 @@ func TestCompletionOrderMatchesClientFixtures(t *testing.T) {
 	if err := json.Unmarshal(data, &fixtures); err != nil {
 		t.Fatal(err)
 	}
+	expected := fixtures.Orders["manual"]
+	if len(expected) == 0 {
+		t.Fatal("manual item order fixture is missing")
+	}
 	list, err := db.CreateList(db.DefaultWorkspaceID, "Ordering", "cart")
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +48,7 @@ func TestCompletionOrderMatchesClientFixtures(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for mode, expected := range fixtures.Orders {
+	for _, mode := range []string{"manual", "disabled"} {
 		t.Run(mode, func(t *testing.T) {
 			if _, err := db.UpdateListSortMode(list.ID, mode); err != nil {
 				t.Fatal(err)
@@ -71,14 +75,13 @@ func TestCompletionOrderMatchesClientFixtures(t *testing.T) {
 	}
 }
 
-
-func TestListSortModeAppliesToEverySection(t *testing.T) {
+func TestListDragModeDoesNotChangeManualOrderAcrossSections(t *testing.T) {
 	initTestDatabase(t)
-	list, err := db.CreateList(db.DefaultWorkspaceID, "Global ordering", "cart")
+	list, err := db.CreateList(db.DefaultWorkspaceID, "Manual ordering", "cart")
 	if err != nil {
 		t.Fatal(err)
 	}
-	sections := make([]*db.Section, 0, 3)
+	sections := make([]*db.Section, 0, 2)
 	for _, name := range []string{"Produce", "Dairy"} {
 		section, err := db.CreateSectionForList(list.ID, name)
 		if err != nil {
@@ -87,15 +90,14 @@ func TestListSortModeAppliesToEverySection(t *testing.T) {
 		sections = append(sections, section)
 	}
 	for index, name := range []string{"Zucchini", "Apple", "Yogurt", "Banana"} {
-		section := sections[index/2]
-		if _, err := db.CreateItem(section.ID, name, "", 1); err != nil {
+		if _, err := db.CreateItem(sections[index/2].ID, name, "", 1); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.UpdateListSortMode(list.ID, "alphabetical"); err != nil {
+	if _, err := db.UpdateListSortMode(list.ID, "disabled"); err != nil {
 		t.Fatal(err)
 	}
-	for index, want := range [][]string{{"Apple", "Zucchini"}, {"Banana", "Yogurt"}} {
+	for index, want := range [][]string{{"Zucchini", "Apple"}, {"Yogurt", "Banana"}} {
 		items, err := db.GetItemsBySection(sections[index].ID)
 		if err != nil {
 			t.Fatal(err)
@@ -105,28 +107,27 @@ func TestListSortModeAppliesToEverySection(t *testing.T) {
 			got = append(got, item.Name)
 		}
 		if !reflect.DeepEqual(got, want) {
-			t.Errorf("section %q sorted as %v, want %v", sections[index].Name, got, want)
+			t.Errorf("section %q order = %v, want %v", sections[index].Name, got, want)
 		}
 	}
 	newSection, err := db.CreateSectionForList(list.ID, "Frozen")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if newSection.SortMode != "alphabetical" {
-		t.Fatalf("new section sort mode = %q, want inherited list mode", newSection.SortMode)
+	if newSection.SortMode != "disabled" {
+		t.Fatalf("new section drag mode = %q, want disabled", newSection.SortMode)
 	}
-	if _, err := db.CreateItem(newSection.ID, "Peas", "", 1); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.CreateItem(newSection.ID, "Corn", "", 1); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"Peas", "Corn"} {
+		if _, err := db.CreateItem(newSection.ID, name, "", 1); err != nil {
+			t.Fatal(err)
+		}
 	}
 	items, err := db.GetItemsBySection(newSection.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 2 || items[0].Name != "Corn" || items[1].Name != "Peas" {
-		t.Fatalf("new section did not use list sorting: %#v", items)
+	if len(items) != 2 || items[0].Name != "Peas" || items[1].Name != "Corn" {
+		t.Fatalf("disabled drag mode changed saved item order: %#v", items)
 	}
 	if _, err := db.UpdateListSortMode(list.ID, "manual"); err != nil {
 		t.Fatal(err)
@@ -136,7 +137,6 @@ func TestListSortModeAppliesToEverySection(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(items) != 2 || items[0].Name != "Zucchini" || items[1].Name != "Apple" {
-		t.Fatalf("manual mode did not restore saved order: %#v", items)
+		t.Fatalf("re-enabling drag changed saved item order: %#v", items)
 	}
 }
-

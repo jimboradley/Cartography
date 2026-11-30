@@ -5,8 +5,8 @@ const vm = require('node:vm');
 const view = require('../static/offline-view.js');
 
 const sections = [
-    { id: -2, list_id: -1, name: 'Produce', sort_order: 0, sort_mode: 'manual' },
-    { id: 3, list_id: -1, name: 'Other', sort_order: 1, sort_mode: 'alphabetical' }
+    { id: -2, list_id: -1, name: 'Produce', sort_order: 0 },
+    { id: 3, list_id: -1, name: 'Other', sort_order: 1 }
 ];
 const base = { id: -7, section_id: -2, name: 'Milk', description: 'Whole milk', quantity: 2, completed: false, uncertain: false, sort_order: 3 };
 const decode = value => value.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
