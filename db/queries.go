@@ -630,7 +630,7 @@ func ReactivateItem(id int64, description string, quantity int) (*Item, error) {
 }
 
 func GetItemsBySection(sectionID int64) ([]Item, error) {
-	// Look up sort_mode and delegate. Prefer getItemsBySectionWithMode when sort_mode is already known.
+	// Look up the parent list's sort mode and delegate.
 	var sortMode string
 	if err := DB.QueryRow(`SELECT COALESCE(l.sort_mode, 'manual') FROM sections s JOIN lists l ON l.id = s.list_id WHERE s.id = ?`, sectionID).Scan(&sortMode); err != nil {
 		sortMode = "manual"
@@ -638,7 +638,7 @@ func GetItemsBySection(sectionID int64) ([]Item, error) {
 	return getItemsBySectionWithMode(sectionID, sortMode)
 }
 
-// getItemsBySectionWithMode returns items for a section using an already-known sort_mode,
+// getItemsBySectionWithMode returns items for a section using its parent list's sort mode,
 // avoiding the extra QueryRow that GetItemsBySection performs.
 func getItemsBySectionWithMode(sectionID int64, sortMode string) ([]Item, error) {
 	var query string
@@ -1938,8 +1938,8 @@ func CreateSectionForListTx(tx *sql.Tx, listID int64, name string, sortOrder int
 
 	var s Section
 	err = tx.QueryRow(`
-		SELECT id, list_id, name, sort_order, COALESCE(sort_mode, 'manual'), created_at, COALESCE(updated_at, 0)
-		FROM sections WHERE id = ?
+		SELECT s.id, s.list_id, s.name, s.sort_order, COALESCE(l.sort_mode, 'manual'), s.created_at, COALESCE(s.updated_at, 0)
+		FROM sections s JOIN lists l ON l.id = s.list_id WHERE s.id = ?
 	`, id).Scan(&s.ID, &s.ListID, &s.Name, &s.SortOrder, &s.SortMode, &s.CreatedAt, &s.UpdatedAt)
 	if err != nil {
 		return nil, err
