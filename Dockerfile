@@ -39,9 +39,9 @@ RUN VERSION=$(cat VERSION | tr -d '\n') && \
 # Production stage
 FROM alpine:${ALPINE_VERSION}
 
-LABEL org.opencontainers.image.source=https://github.com/PanSalut/Koffan
+LABEL org.opencontainers.image.source=https://github.com/jimboradley/Cartography
 LABEL org.opencontainers.image.description="Open source self-hosted groceries list for families and shared households"
-LABEL org.opencontainers.image.licenses=MIT
+LABEL org.opencontainers.image.licenses="MIT with Commons Clause"
 
 WORKDIR /app
 
