@@ -182,8 +182,8 @@ func TestOfflineSyncWebhookOutboxIsAtomicAndDoesNotDuplicateOnReplay(t *testing.
 func TestOfflineSyncAcceptsBrowserDefaultsAndTemporaryChildChain(t *testing.T) {
 	app := newOfflineTestApp(t)
 	operations := []map[string]interface{}{
-		{"id": uuid.NewString(), "entity": "list", "action": "create", "entity_id": -1, "values": map[string]interface{}{"name": "Browser groceries", "icon": "🛒", "sort_order": 0, "is_active": false, "show_completed": true}},
-		{"id": uuid.NewString(), "entity": "section", "action": "create", "entity_id": -2, "values": map[string]interface{}{"name": "Dairy", "list_id": -1, "sort_order": 0, "sort_mode": "manual"}},
+		{"id": uuid.NewString(), "entity": "list", "action": "create", "entity_id": -1, "values": map[string]interface{}{"name": "Browser groceries", "icon": "🛒", "sort_order": 0, "is_active": false, "show_completed": true, "sort_mode": "manual"}},
+		{"id": uuid.NewString(), "entity": "section", "action": "create", "entity_id": -2, "values": map[string]interface{}{"name": "Dairy", "list_id": -1, "sort_order": 0}},
 		{"id": uuid.NewString(), "entity": "item", "action": "create", "entity_id": -3, "values": map[string]interface{}{"name": "Milk", "section_id": -2, "sort_order": 0, "description": "", "quantity": 0, "completed": false, "uncertain": false}},
 		{"id": uuid.NewString(), "entity": "item", "action": "update", "entity_id": -3, "values": map[string]interface{}{"name": "Oat milk", "quantity": 2, "description": "Unsweetened"}},
 		{"id": uuid.NewString(), "entity": "item", "action": "update", "entity_id": -3, "values": map[string]interface{}{"completed": true}},
