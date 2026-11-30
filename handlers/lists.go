@@ -139,6 +139,24 @@ func CreateList(c *fiber.Ctx) error {
 	}, "")
 }
 
+// UpdateListSortMode updates the sort mode shared by every section in a list.
+func UpdateListSortMode(c *fiber.Ctx) error {
+	id, err := strconv.ParseInt(c.Params("id"), 10, 64)
+	if err != nil {
+		return sendError(c, 400, "error.invalid_id")
+	}
+	sortMode := c.FormValue("sort_mode")
+	if sortMode == "" {
+		return sendError(c, 400, "error.sort_mode_required")
+	}
+	list, err := db.UpdateListSortMode(id, sortMode)
+	if err != nil {
+		return sendError(c, 400, "error.update_failed")
+	}
+	BroadcastUpdate(c, "list_sort_changed", fiber.Map{"list_id": id, "sort_mode": sortMode})
+	return c.JSON(list)
+}
+
 // UpdateList updates a list's name and icon
 func UpdateList(c *fiber.Ctx) error {
 	id, err := strconv.ParseInt(c.Params("id"), 10, 64)
