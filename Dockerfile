@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.7
 # Keep the build toolchain and runtime distribution explicit so security updates
 # are reviewable instead of depending on floating major-version tags.
 ARG GO_VERSION=1.26.6
@@ -33,8 +34,9 @@ COPY . .
 COPY --from=css /app/static/app.css ./static/app.css
 
 # Read version and build with ldflags
-RUN VERSION=$(cat VERSION | tr -d '\n') && \
-    CGO_ENABLED=1 go build -ldflags "-X shopping-list/handlers.AppVersion=$VERSION" -o shopping-list .
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    VERSION=$(cat VERSION | tr -d '\n') && \
+    GOCACHE=/root/.cache/go-build CGO_ENABLED=1 go build -ldflags "-X shopping-list/handlers.AppVersion=$VERSION" -o shopping-list .
 
 # Production stage
 FROM alpine:${ALPINE_VERSION}
