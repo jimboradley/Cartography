@@ -368,15 +368,15 @@
     "admin_about_first": "通过 ADMIN_USER 创建的第一个账户是管理员。"
   },
   "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
+    "type": "清单类型",
+    "sections": "分区",
+    "selected": "已选择 {{count}} 项",
+    "edit_later": "创建清单后，您可以随时更改分区。",
     "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
+      "grocery": "杂货",
+      "general": "综合购物",
+      "hardware": "五金店",
+      "blank": "空白"
     }
   }
 }
