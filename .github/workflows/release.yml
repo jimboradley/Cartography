@@ -18,13 +18,13 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
       - name: Read VERSION
         id: version
-        run: echo "version=$(cat VERSION | tr -d '\n')" >> $GITHUB_OUTPUT
+        run: echo "version=$(cat VERSION | tr -d '\\n')" >> $GITHUB_OUTPUT
 
       - name: Check if release exists
         id: check_release
@@ -65,7 +65,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup QEMU
         uses: docker/setup-qemu-action@v3
