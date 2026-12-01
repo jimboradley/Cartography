@@ -291,13 +291,13 @@ test('existing lists are rendered with compact rows on a fresh server response',
         for (let attempt = 0; attempt < 10; attempt++) {
             const response = await page.reload({ waitUntil: 'networkidle' });
             serverHTML = await response.text();
-            if (serverHTML.includes(name) && /id="home-list-\\d+"/.test(serverHTML)) break;
+            if (serverHTML.includes(name) && /id="home-list-\d+"/.test(serverHTML)) break;
             await page.waitForTimeout(250);
         }
         assert.ok(serverHTML.includes(name), 'the initial HTML response contains the persisted list');
         const row = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name }).first();
         const serverRowId = await row.getAttribute('id');
-        assert.match(serverRowId, /^home-list-\\d+$/, 'the persisted list has a server-assigned positive row ID');
+        assert.match(serverRowId, /^home-list-\d+$/, 'the persisted list has a server-assigned positive row ID');
         assert.ok(serverHTML.includes(`id="${serverRowId}"`), 'the initial HTML response contains the persisted list row');
         assert.match(serverHTML, /data-progress-bar/);
         assert.match(serverHTML, /data-progress-percent/);
