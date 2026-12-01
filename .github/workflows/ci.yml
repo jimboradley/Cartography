@@ -62,9 +62,21 @@ jobs:
           node-version: "22"
 
       - name: Install Playwright
-        run: |
-          npm install --global playwright@1.58.2
-          playwright install --with-deps chromium
+        run: npm install --global playwright@1.58.2
+
+      - name: Install Playwright system dependencies
+        run: playwright install-deps chromium
+
+      - name: Restore Playwright browser cache
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-1.58.2
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: playwright install chromium
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
