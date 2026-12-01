@@ -35,6 +35,7 @@ test('list setup presets create the selected hardware store sections', async () 
         await modal.locator('input[data-section-name="Clothing"]').check();
         await modal.locator('input[type="text"]').fill(name);
         await modal.locator('form button[type="submit"]').click();
+        await modal.waitFor({ state: 'hidden' });
 
         const row = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name }).first();
         await row.waitFor({ state: 'visible' });
