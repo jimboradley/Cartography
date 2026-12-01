@@ -69,6 +69,25 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Prepare Go compiler cache
+        run: mkdir -p go-build-cache
+
+      - name: Restore Go compiler cache
+        uses: actions/cache@v4
+        with:
+          path: go-build-cache
+          key: cartography-go-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            cartography-go-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+
+      - name: Mount Go compiler cache into BuildKit
+        uses: reproducible-containers/buildkit-cache-dance@v3
+        with:
+          cache-map: |
+            {
+              "go-build-cache": "/root/.cache/go-build"
+            }
+
       - name: Build production Docker image
         uses: docker/build-push-action@v6
         with:
