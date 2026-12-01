@@ -368,15 +368,15 @@
     "admin_about_first": "Первый аккаунт, созданный из ADMIN_USER, является администратором."
   },
   "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
+    "type": "Тип списка",
+    "sections": "Разделы",
+    "selected": "Выбрано: {{count}}",
+    "edit_later": "Вы можете изменить разделы в любое время после создания списка.",
     "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
+      "grocery": "Продукты",
+      "general": "Разные покупки",
+      "hardware": "Хозяйственный магазин",
+      "blank": "Пустой"
     }
   }
 }
