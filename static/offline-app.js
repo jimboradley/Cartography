@@ -554,7 +554,8 @@
                     container.dataset.crudSignature=signature;
                 },
                 async submitList() {
-                    if (!this.listName.trim()) return;
+                    if (this.isSubmittingList || !this.listName.trim()) return;
+                    this.isSubmittingList = true;
                     try {
                         if (this.editingList) {
                             await this.crudUpdateList(this.editingList.id,this.listName,this.selectedIcon);
@@ -563,20 +564,28 @@
                                 const listOperation = await this.crudMutate('list','create',undefined,{name:this.listName.trim(),icon:this.selectedIcon});
                                 this.pendingSetupListID = listOperation.entity_id;
                             }
-                            const listID = this.pendingSetupListID;
-                            const sections = [...new Set(this.selectedSections || [])];
+                            const listID = this._crud.resolveID('list', this.pendingSetupListID);
+                            const existingNames = new Set(this.crudState().sections
+                                .filter(section => this._crud.resolveID('list', section.list_id) === listID)
+                                .map(section => section.name.trim().toLocaleLowerCase()));
+                            const sections = [...new Set(this.selectedSections || [])]
+                                .filter(name => !existingNames.has(name.trim().toLocaleLowerCase()));
                             if (sections.length) {
                                 await this.crudBatch(sections.map((name,index) => ({
                                     entity:'section',
                                     action:'create',
-                                    values:{list_id:listID,name,sort_order:index}
+                                    values:{list_id:this.pendingSetupListID,name,sort_order:index}
                                 })));
                             }
                         }
                         this.showNewListModal=false;
                         this.editingList=null;
                         this.resetListSetup();
-                    } catch (_) { this.listNameError=t('error.update_failed'); }
+                    } catch (_) {
+                        this.listNameError=t('error.update_failed');
+                    } finally {
+                        this.isSubmittingList = false;
+                    }
                 },
                 deleteList(id) { return this.crudDeleteList(id); },
                 moveList(id,direction) { return this.crudMoveList(id,direction); }
