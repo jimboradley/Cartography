@@ -368,15 +368,15 @@
     "admin_about_first": "Le premier compte, créé à partir de ADMIN_USER, est un administrateur."
   },
   "list_setup": {
-    "type": "List type",
+    "type": "Type de liste",
     "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
+    "selected": "{{count}} sélectionnés",
+    "edit_later": "Vous pourrez modifier les sections à tout moment après la création de la liste.",
     "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
+      "grocery": "Courses",
+      "general": "Achats généraux",
+      "hardware": "Quincaillerie",
+      "blank": "Vide"
     }
   }
 }
