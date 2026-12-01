@@ -377,6 +377,34 @@
       "general": "Achats généraux",
       "hardware": "Quincaillerie",
       "blank": "Vide"
+    },
+    "section_names": {
+      "produce": "Fruits et légumes",
+      "dairy_eggs": "Produits laitiers et œufs",
+      "bakery": "Boulangerie",
+      "meat_seafood": "Viande et fruits de mer",
+      "pantry": "Épicerie",
+      "frozen": "Surgelés",
+      "beverages": "Boissons",
+      "snacks": "Snacks",
+      "household": "Maison",
+      "non_food": "Divers non alimentaires",
+      "personal_care": "Soins personnels",
+      "clothing": "Vêtements",
+      "electronics": "Électronique",
+      "pharmacy": "Pharmacie",
+      "pet_supplies": "Animaux",
+      "miscellaneous": "Divers",
+      "lumber": "Bois",
+      "tools": "Outils",
+      "fasteners": "Fixations",
+      "electrical": "Électricité",
+      "plumbing": "Plomberie",
+      "paint_supplies": "Peinture et fournitures",
+      "hardware": "Quincaillerie",
+      "garden_outdoor": "Jardin et extérieur",
+      "building_materials": "Matériaux de construction",
+      "automotive": "Automobile"
     }
   }
 }
