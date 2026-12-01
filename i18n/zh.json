@@ -366,17 +366,5 @@
     "admin_about_workspaces": "管理每个空间：添加和移除成员、修改名称和图标，或删除空间，即使自己不在其中。",
     "admin_about_privacy": "除非加入空间，否则看不到他人的列表。加入后会出现在该空间的成员列表中。",
     "admin_about_first": "通过 ADMIN_USER 创建的第一个账户是管理员。"
-  },
-  "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
-    "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
-    }
   }
 }
