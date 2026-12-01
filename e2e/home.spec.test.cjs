@@ -21,6 +21,18 @@ function uniqueListName(prefix) {
     return `CI ${prefix} ${process.pid} ${Date.now()}`;
 }
 
+async function getUniqueSectionNames(page) {
+    return page.locator('#sections-list [data-section-id]').evaluateAll(elements => {
+        const sections = new Map();
+        for (const element of elements) {
+            const id = element.dataset.sectionId;
+            const name = element.querySelector('h3')?.textContent.trim();
+            if (id && name) sections.set(id, name);
+        }
+        return [...sections.values()];
+    });
+}
+
 test('list setup presets create the selected hardware store sections', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
@@ -88,8 +100,8 @@ test('list setup cannot be dismissed while submission is in progress', async () 
         await row.waitFor({ state: 'visible' });
         await row.locator('a[href^="/lists/"]').filter({ hasText: name }).click();
         await page.waitForURL(/\/lists\/\d+/);
-        const sections = await page.locator('#sections-list [data-section-id]').count();
-        assert.equal(sections, 10, 'the selected hardware preset sections should be created despite the attempted dismissal');
+        const sectionNames = await getUniqueSectionNames(page);
+        assert.equal(sectionNames.length, 10, 'the selected hardware preset sections should be created despite the attempted dismissal');
     } finally {
         await browser.close();
     }
@@ -150,11 +162,11 @@ test('abandoning a failed list setup does not reuse its partially created list',
 
         await replacementRow.locator('a[href^="/lists/"]').filter({ hasText: replacementName }).click();
         await page.waitForURL(/\/lists\/\d+/);
-        const replacementSections = await page.locator('#sections-list [data-section-id]').count();
-        assert.equal(replacementSections, 10, 'the replacement list should receive its own selected sections');
+        const replacementSections = await getUniqueSectionNames(page);
+        assert.equal(replacementSections.length, 10, 'the replacement list should receive its own selected sections');
 
         await page.goto(new URL(abandonedHref, baseURL).toString(), { waitUntil: 'networkidle' });
-        assert.equal(await page.locator('#sections-list [data-section-id]').count(), 0,
+        assert.equal((await getUniqueSectionNames(page)).length, 0,
             'the abandoned partial list should not receive sections from the replacement setup');
     } finally {
         await browser.close();
