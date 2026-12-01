@@ -320,6 +320,7 @@
                 return await this._transact(record => {
                     record.importedLegacyIds ||= {};
                     let changed = false;
+                    const references = new Map();
                     const operations = inputs.map(input => {
                         const legacyID = input?.legacy_id === undefined ? null : String(input.legacy_id);
                         if (legacyID !== null && Object.prototype.hasOwnProperty.call(record.importedLegacyIds, legacyID)) {
@@ -328,12 +329,21 @@
                         const { entity, action } = input || {};
                         if (!COLLECTION[entity] || !['create', 'update', 'delete'].includes(action)) throw error('Invalid offline operation');
                         const values = validateValues(entity, action, input.values || {});
+                        if (input.list_ref) {
+                            const referencedListID = references.get(input.list_ref);
+                            if (!validID(referencedListID)) throw error('Offline operation references an unknown list');
+                            values.list_id = referencedListID;
+                        }
                         const id = action === 'create' ? record.next_temp_id-- : input.entity_id;
                         if (!validID(id)) throw error('Entity ID must be a nonzero integer');
                         const operation = remapOperation({ id: uuid(), entity, action, entity_id: id, values }, record.aliases);
                         if (action === 'create') operation.values = defaults(record.state, entity, operation.values);
                         apply(record.state, operation);
                         record.operations.push(operation);
+                        if (input.ref) {
+                            if (references.has(input.ref)) throw error('Duplicate offline operation reference');
+                            references.set(input.ref, id);
+                        }
                         if (legacyID !== null) record.importedLegacyIds[legacyID] = clone(operation);
                         changed = true;
                         return clone(operation);
