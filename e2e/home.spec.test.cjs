@@ -81,11 +81,12 @@ test('list setup cannot be dismissed while submission is in progress', async () 
         await modal.locator('[data-list-type="hardware"]').click();
         await modal.locator('input[type="text"]').fill(name);
         await page.evaluate(() => {
-            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
-            const mutate = component.crudMutate.bind(component);
-            component.crudMutate = async (...args) => {
-                await new Promise(resolve => setTimeout(resolve, 400));
-                return mutate(...args);
+            const originalFetch = window.fetch.bind(window);
+            window.fetch = async (input, init = {}) => {
+                if (input === '/lists' && init.method === 'POST') {
+                    await new Promise(resolve => setTimeout(resolve, 400));
+                }
+                return originalFetch(input, init);
             };
         });
 
