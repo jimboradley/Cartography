@@ -795,9 +795,10 @@ function homePage() {
             this.selectedSections = [...this.listTypes.find(type => type.id === 'grocery').sections];
         },
         closeListModal() {
+            if (this.isSubmittingList) return;
             this.showNewListModal = false;
             this.editingList = null;
-            if (!this.isSubmittingList) this.resetListSetup();
+            this.resetListSetup();
         },
         icons: ['🛒', '🏠', '🎁', '🎄', '🎂', '🍕', '🥗', '💊', '🐕', '🧹', '📦', '✈️', '🏋️', '📚', '🛠️', '💼'],
         isOnline: navigator.onLine,
