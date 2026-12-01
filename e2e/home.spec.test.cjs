@@ -295,12 +295,12 @@ test('existing lists are rendered with compact rows on a fresh server response',
             await page.waitForTimeout(250);
         }
         assert.ok(serverHTML.includes(name), 'the initial HTML response contains the persisted list');
-        const serverRowId = serverHTML.match(/id="(home-list-\\d+)"/)?.[1];
-        assert.ok(serverRowId, 'the persisted list has a server-assigned row ID');
+        const row = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name }).first();
+        const serverRowId = await row.getAttribute('id');
+        assert.match(serverRowId, /^home-list-\\d+$/, 'the persisted list has a server-assigned positive row ID');
+        assert.ok(serverHTML.includes(`id="${serverRowId}"`), 'the initial HTML response contains the persisted list row');
         assert.match(serverHTML, /data-progress-bar/);
         assert.match(serverHTML, /data-progress-percent/);
-
-        const row = page.locator(`#${serverRowId}`);
         await row.waitFor({ state: 'visible' });
         assert.equal((await row.locator('.home-list-icon').textContent()).trim(), '🛒');
         const classes = await row.getAttribute('class');
