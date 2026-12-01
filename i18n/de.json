@@ -368,15 +368,15 @@
     "admin_about_first": "Das erste Konto, angelegt aus ADMIN_USER, ist ein Administrator."
   },
   "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
+    "type": "Listentyp",
+    "sections": "Abschnitte",
+    "selected": "{{count}} ausgewählt",
+    "edit_later": "Du kannst die Abschnitte jederzeit nach dem Erstellen der Liste ändern.",
     "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
+      "grocery": "Lebensmittel",
+      "general": "Allgemeine Einkäufe",
+      "hardware": "Baumarkt",
+      "blank": "Leer"
     }
   }
 }
