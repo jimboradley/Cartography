@@ -152,22 +152,17 @@ test('abandoning a failed list setup does not reuse its partially created list',
         await replacementModal.locator('form button[type="submit"]').click();
         await replacementModal.waitFor({ state: 'hidden' });
 
-        const abandonedRow = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: abandonedName }).first();
-        const replacementRow = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: replacementName }).first();
-        await abandonedRow.waitFor({ state: 'visible' });
+        const abandonedRow = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: abandonedName });
+        const replacementRow = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: replacementName });
         await replacementRow.waitFor({ state: 'visible' });
-        const abandonedHref = await abandonedRow.locator('a[href^="/lists/"]').first().getAttribute('href');
-        const replacementHref = await replacementRow.locator('a[href^="/lists/"]').first().getAttribute('href');
-        assert.notEqual(replacementHref, abandonedHref, 'a fresh setup must create a distinct list');
+        await page.waitForFunction(name => !Array.from(document.querySelectorAll('#lists-container [id^="home-list-"]'))
+            .some(row => row.textContent.includes(name)), abandonedName);
+        assert.equal(await abandonedRow.count(), 0, 'canceling a failed setup should remove its partially created list');
 
         await replacementRow.locator('a[href^="/lists/"]').filter({ hasText: replacementName }).click();
         await page.waitForURL(/\/lists\/\d+/);
         const replacementSections = await getUniqueSectionNames(page);
         assert.equal(replacementSections.length, 10, 'the replacement list should receive its own selected sections');
-
-        await page.goto(new URL(abandonedHref, baseURL).toString(), { waitUntil: 'networkidle' });
-        assert.equal((await getUniqueSectionNames(page)).length, 0,
-            'the abandoned partial list should not receive sections from the replacement setup');
     } finally {
         await browser.close();
     }
