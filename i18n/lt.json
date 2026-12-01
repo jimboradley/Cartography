@@ -366,17 +366,5 @@
     "admin_about_workspaces": "Tvarko kiekvieną erdvę: prideda ir šalina žmones, keičia jos pavadinimą ir piktogramą arba ją ištrina, net jei patys jai nepriklauso.",
     "admin_about_privacy": "Nemato kitų žmonių sąrašų, kol neprisijungia prie erdvės. Prisijungę atsiranda jos narių sąraše.",
     "admin_about_first": "Pirmoji paskyra, sukurta pagal ADMIN_USER, turi administratoriaus teises."
-  },
-  "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
-    "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
-    }
   }
 }
