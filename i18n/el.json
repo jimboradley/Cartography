@@ -366,5 +366,17 @@
     "admin_about_workspaces": "Διαχειρίζονται κάθε χώρο: προσθέτουν και αφαιρούν άτομα, αλλάζουν το όνομα και το εικονίδιο ή τον διαγράφουν, ακόμη και όταν δεν ανήκουν σε αυτόν.",
     "admin_about_privacy": "Δεν βλέπουν τις λίστες των άλλων, εκτός αν συμμετάσχουν στον χώρο. Μετά τη συμμετοχή εμφανίζονται στη λίστα μελών του.",
     "admin_about_first": "Ο πρώτος λογαριασμός, που δημιουργείται από το ADMIN_USER, είναι διαχειριστής."
+  },
+  "list_setup": {
+    "type": "List type",
+    "sections": "Sections",
+    "selected": "{{count}} selected",
+    "edit_later": "You can change sections any time after creating the list.",
+    "types": {
+      "grocery": "Grocery",
+      "general": "General Shopping",
+      "hardware": "Hardware Store",
+      "blank": "Blank"
+    }
   }
 }

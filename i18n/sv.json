@@ -366,5 +366,17 @@
     "admin_about_workspaces": "Hanterar alla grupper: lägger till och tar bort personer, ändrar namn och ikon eller raderar gruppen, även om de själva inte tillhör den.",
     "admin_about_privacy": "Kan inte se andras listor om de inte går med i gruppen. När de har gått med syns de i gruppens medlemslista.",
     "admin_about_first": "Det första kontot, skapat från ADMIN_USER, är en administratör."
+  },
+  "list_setup": {
+    "type": "List type",
+    "sections": "Sections",
+    "selected": "{{count}} selected",
+    "edit_later": "You can change sections any time after creating the list.",
+    "types": {
+      "grocery": "Grocery",
+      "general": "General Shopping",
+      "hardware": "Hardware Store",
+      "blank": "Blank"
+    }
   }
 }

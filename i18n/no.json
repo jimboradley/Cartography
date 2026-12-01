@@ -366,5 +366,17 @@
     "admin_about_workspaces": "Administrerer alle grupper: legger til og fjerner personer, endrer navn og ikon eller sletter gruppen, selv om de ikke selv er med i den.",
     "admin_about_privacy": "Kan ikke se andres lister med mindre de blir med i gruppen. Etter at de har blitt med, vises de i medlemslisten.",
     "admin_about_first": "Den første kontoen, opprettet fra ADMIN_USER, er en administrator."
+  },
+  "list_setup": {
+    "type": "List type",
+    "sections": "Sections",
+    "selected": "{{count}} selected",
+    "edit_later": "You can change sections any time after creating the list.",
+    "types": {
+      "grocery": "Grocery",
+      "general": "General Shopping",
+      "hardware": "Hardware Store",
+      "blank": "Blank"
+    }
   }
 }
