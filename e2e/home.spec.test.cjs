@@ -33,6 +33,18 @@ async function getUniqueSectionNames(page) {
     });
 }
 
+async function getUniqueSectionNames(page) {
+    return page.locator('#sections-list [data-section-id]').evaluateAll(elements => {
+        const sections = new Map();
+        for (const element of elements) {
+            const id = element.dataset.sectionId;
+            const name = element.querySelector('h3')?.textContent.trim();
+            if (id && name) sections.set(id, name);
+        }
+        return [...sections.values()];
+    });
+}
+
 test('list setup presets create the selected hardware store sections', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
