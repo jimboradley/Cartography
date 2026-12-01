@@ -368,15 +368,15 @@
     "admin_about_first": "Het eerste account, aangemaakt vanuit ADMIN_USER, is een beheerder."
   },
   "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
+    "type": "Lijsttype",
+    "sections": "Secties",
+    "selected": "{{count}} geselecteerd",
+    "edit_later": "Je kunt de secties op elk moment na het aanmaken van de lijst wijzigen.",
     "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
+      "grocery": "Boodschappen",
+      "general": "Algemene boodschappen",
+      "hardware": "Bouwmarkt",
+      "blank": "Leeg"
     }
   }
 }
