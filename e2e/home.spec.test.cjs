@@ -286,8 +286,15 @@ test('existing lists are rendered with compact rows on a fresh server response',
 
         const createdRow = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name }).first();
         const rowId = await createdRow.getAttribute('id');
-        const response = await page.reload({ waitUntil: 'networkidle' });
-        const serverHTML = await response.text();
+        // Offline-first creation may still be syncing when the row first appears
+        // optimistically. Wait for the server-rendered page to include the persisted row.
+        let serverHTML = '';
+        for (let attempt = 0; attempt < 10; attempt++) {
+            const response = await page.reload({ waitUntil: 'networkidle' });
+            serverHTML = await response.text();
+            if (serverHTML.includes(`id="${rowId}"`)) break;
+            await page.waitForTimeout(250);
+        }
         assert.ok(serverHTML.includes(`id="${rowId}"`), 'the initial HTML response contains the existing list row');
         assert.match(serverHTML, /data-progress-bar/);
         assert.match(serverHTML, /data-progress-percent/);
