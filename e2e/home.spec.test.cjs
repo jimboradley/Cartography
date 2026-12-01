@@ -82,21 +82,26 @@ test('list setup cannot be dismissed while submission is in progress', async () 
         await modal.locator('input[type="text"]').fill(name);
         await page.evaluate(() => {
             const originalFetch = window.fetch.bind(window);
+            window.__listSubmissionPending = false;
+            let releaseSubmission;
+            window.__releaseListSubmission = () => releaseSubmission();
             window.fetch = async (input, init = {}) => {
                 if (input === '/lists' && init.method === 'POST') {
-                    await new Promise(resolve => setTimeout(resolve, 400));
+                    window.__listSubmissionPending = true;
+                    await new Promise(resolve => { releaseSubmission = resolve; });
                 }
                 return originalFetch(input, init);
             };
         });
 
         await modal.locator('form button[type="submit"]').click();
-        await page.waitForFunction(() => Alpine.$data(document.querySelector('[x-data="homePage()"]')).isSubmittingList);
+        await page.waitForFunction(() => window.__listSubmissionPending);
         await modal.getByRole('button', { name: /cancel/i }).evaluate(button => button.click());
         assert.equal(await page.evaluate(() => {
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
             return component.showNewListModal;
         }), true, 'the cancel action must not close the modal during submission');
+        await page.evaluate(() => window.__releaseListSubmission());
         await modal.waitFor({ state: 'visible' });
         assert.equal(await modal.locator('input[data-section-name]:checked').count(), 10);
 
