@@ -66,8 +66,17 @@ jobs:
           npm install --global playwright@1.58.2
           playwright install --with-deps chromium
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Build production Docker image
-        run: docker build --tag cartography-ci .
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: cartography-ci
+          cache-from: type=gha,scope=cartography-browser
+          cache-to: type=gha,scope=cartography-browser,mode=max
 
       - name: Start isolated application container
         run: |
@@ -116,15 +125,22 @@ jobs:
           ref: 47557dfbbf5c9e10da90ea993b1a1cf3413ed061
           path: cartography-home-assistant
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Build Home Assistant test add-on with this application commit
-        run: |
-          docker build \
-            --file cartography-home-assistant/cartography-test/Dockerfile \
-            --build-arg CARTOGRAPHY_REPO="$CARTOGRAPHY_REPO" \
-            --build-arg CARTOGRAPHY_REF="$CARTOGRAPHY_REF" \
-            --build-arg CARTOGRAPHY_HA_REF=47557dfbbf5c9e10da90ea993b1a1cf3413ed061 \
-            --tag cartography-test-ci \
-            cartography-home-assistant/cartography-test
+        uses: docker/build-push-action@v6
+        with:
+          context: cartography-home-assistant/cartography-test
+          file: cartography-home-assistant/cartography-test/Dockerfile
+          load: true
+          tags: cartography-test-ci
+          build-args: |
+            CARTOGRAPHY_REPO=${{ env.CARTOGRAPHY_REPO }}
+            CARTOGRAPHY_REF=${{ env.CARTOGRAPHY_REF }}
+            CARTOGRAPHY_HA_REF=47557dfbbf5c9e10da90ea993b1a1cf3413ed061
+          cache-from: type=gha,scope=cartography-home-assistant
+          cache-to: type=gha,scope=cartography-home-assistant,mode=max
 
       - name: Start isolated Home Assistant test add-on
         run: |
