@@ -556,9 +556,23 @@
                 async submitList() {
                     if (!this.listName.trim()) return;
                     try {
-                        if (this.editingList) await this.crudUpdateList(this.editingList.id,this.listName,this.selectedIcon);
-                        else await this.crudMutate('list','create',undefined,{name:this.listName.trim(),icon:this.selectedIcon});
-                        this.showNewListModal=false; this.editingList=null; this.listName=''; this.listNameError='';
+                        if (this.editingList) {
+                            await this.crudUpdateList(this.editingList.id,this.listName,this.selectedIcon);
+                        } else {
+                            const listOperation = await this.crudMutate('list','create',undefined,{name:this.listName.trim(),icon:this.selectedIcon});
+                            const listID = listOperation.entity_id;
+                            const sections = [...new Set(this.selectedSections || [])];
+                            if (sections.length) {
+                                await this.crudBatch(sections.map((name,index) => ({
+                                    entity:'section',
+                                    action:'create',
+                                    values:{list_id:listID,name,sort_order:index}
+                                })));
+                            }
+                        }
+                        this.showNewListModal=false;
+                        this.editingList=null;
+                        this.resetListSetup();
                     } catch (_) { this.listNameError=t('error.update_failed'); }
                 },
                 deleteList(id) { return this.crudDeleteList(id); },
