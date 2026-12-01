@@ -57,6 +57,44 @@ test('list setup presets create the selected hardware store sections', async () 
     }
 });
 
+test('list setup cannot be dismissed while submission is in progress', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+        const name = uniqueListName('Protected Setup');
+        await page.goto(baseURL, { waitUntil: 'networkidle' });
+        await page.locator('[data-testid="create-list-button"]:visible').first().click();
+
+        const modal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
+        await modal.locator('[data-list-type="hardware"]').click();
+        await modal.locator('input[type="text"]').fill(name);
+        await page.evaluate(() => {
+            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
+            const mutate = component.crudMutate.bind(component);
+            component.crudMutate = async (...args) => {
+                await new Promise(resolve => setTimeout(resolve, 400));
+                return mutate(...args);
+            };
+        });
+
+        await modal.locator('form button[type="submit"]').click();
+        await page.waitForFunction(() => Alpine.$data(document.querySelector('[x-data="homePage()"]')).isSubmittingList);
+        await modal.getByRole('button', { name: /cancel/i }).click();
+        await modal.waitFor({ state: 'visible' });
+        assert.equal(await modal.locator('input[data-section-name]:checked').count(), 10);
+
+        await modal.waitFor({ state: 'hidden' });
+        const row = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name }).first();
+        await row.waitFor({ state: 'visible' });
+        await row.locator('a[href^="/lists/"]').filter({ hasText: name }).click();
+        await page.waitForURL(/\\/lists\\/\\d+/);
+        const sections = await page.locator('#sections-list [data-section-id]').count();
+        assert.equal(sections, 10, 'the selected hardware preset sections should be created despite the attempted dismissal');
+    } finally {
+        await browser.close();
+    }
+});
+
 test('blank list setup creates no sections and ignores duplicate submissions', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
