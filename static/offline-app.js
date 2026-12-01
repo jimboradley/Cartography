@@ -523,8 +523,16 @@
             const page = originalHomePage();
             const closeListModal = page.closeListModal;
             return Object.assign(page, common, {
-                closeListModal() {
+                async closeListModal() {
                     if (this.isSubmittingList) return;
+                    if (this.pendingSetupListID) {
+                        try {
+                            await this.crudMutate('list', 'delete', this.pendingSetupListID);
+                        } catch (_) {
+                            this.listNameError = t('error.update_failed');
+                            return;
+                        }
+                    }
                     return closeListModal.call(this);
                 },
                 request: originalShoppingList().request,
