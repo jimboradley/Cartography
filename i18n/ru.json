@@ -366,17 +366,5 @@
     "admin_about_workspaces": "Управляют каждым пространством: добавляют и убирают людей, меняют название и значок или удаляют его, даже если сами в нём не состоят.",
     "admin_about_privacy": "Не видят чужие списки, пока не присоединятся к пространству. После присоединения они появляются в списке его участников.",
     "admin_about_first": "Первый аккаунт, созданный из ADMIN_USER, является администратором."
-  },
-  "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
-    "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
-    }
   }
 }
