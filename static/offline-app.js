@@ -523,6 +523,7 @@
             return Object.assign(originalHomePage(), common, {
                 request: originalShoppingList().request,
                 crudHasLists: false,
+                isSubmittingList: false,
                 async init() {
                     if (this._crudStarted) return;
                     this._crudStarted = true;
