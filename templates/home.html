@@ -772,6 +772,7 @@ function homePage() {
         ],
         sectionOptions: ['Produce', 'Dairy & Eggs', 'Bakery', 'Meat & Seafood', 'Pantry', 'Frozen', 'Beverages', 'Snacks', 'Household', 'Non-food', 'Personal Care', 'Clothing', 'Electronics', 'Pharmacy', 'Pet Supplies', 'Miscellaneous', 'Lumber', 'Tools', 'Fasteners', 'Electrical', 'Plumbing', 'Paint & Supplies', 'Hardware', 'Garden & Outdoor', 'Building Materials', 'Automotive'],
         selectedListType: 'grocery',
+        pendingSetupListID: null,
         selectedSections: ['Produce', 'Dairy & Eggs', 'Bakery', 'Meat & Seafood', 'Pantry', 'Frozen', 'Beverages', 'Snacks', 'Household', 'Non-food'],
         selectListType(typeID) {
             const type = this.listTypes.find(option => option.id === typeID);
@@ -783,6 +784,7 @@ function homePage() {
             this.listName = '';
             this.listNameError = '';
             this.selectedIcon = '🛒';
+            this.pendingSetupListID = null;
             this.selectedListType = 'grocery';
             this.selectedSections = [...this.listTypes.find(type => type.id === 'grocery').sections];
         },
