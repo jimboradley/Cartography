@@ -610,3 +610,32 @@ test('a newer page snapshot replaces an older stored copy and keeps pending chan
     assert.equal(await client.seed(blank()), false, 'a snapshot without a generation time never replaces stored data');
     assert.equal(client.getState().items.length, 2);
 });
+
+
+test('list setup parent and preset sections commit atomically with a batch reference', async () => {
+    const { client, storage } = await model({ snapshot: blank() });
+    const operations = await client.mutateMany([
+        { entity: 'list', action: 'create', ref: 'setup-list', values: { name: 'Hardware', icon: '🛠️' } },
+        { entity: 'section', action: 'create', list_ref: 'setup-list', values: { list_id: 1, name: 'Tools', sort_order: 0 } },
+        { entity: 'section', action: 'create', list_ref: 'setup-list', values: { list_id: 1, name: 'Plumbing', sort_order: 1 } }
+    ]);
+    const state = client.getState();
+    assert.equal(state.lists.length, 1);
+    assert.equal(state.sections.length, 2);
+    assert.ok(state.sections.every(section => section.list_id === state.lists[0].id));
+    assert.equal(client.pendingCount, 3);
+    assert.equal(storage.read().operations.length, 3);
+    assert.deepEqual(operations.map(operation => operation.entity), ['list', 'section', 'section']);
+});
+
+test('a failed parent-child setup batch leaves no partial list or sections', async () => {
+    const storage = storageFixture();
+    const { client } = await model({ snapshot: blank(), storage });
+    storage.fail();
+    await assert.rejects(client.mutateMany([
+        { entity: 'list', action: 'create', ref: 'setup-list', values: { name: 'Hardware', icon: '🛠️' } },
+        { entity: 'section', action: 'create', list_ref: 'setup-list', values: { list_id: 1, name: 'Tools', sort_order: 0 } }
+    ]), /quota/);
+    assert.deepEqual(client.getState(), blank());
+    assert.equal(client.pendingCount, 0);
+});
