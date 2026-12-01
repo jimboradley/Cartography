@@ -368,15 +368,15 @@
     "admin_about_first": "Pirmoji paskyra, sukurta pagal ADMIN_USER, turi administratoriaus teises."
   },
   "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
+    "type": "Sąrašo tipas",
+    "sections": "Skyriai",
+    "selected": "Pasirinkta: {{count}}",
+    "edit_later": "Sukūrę sąrašą, skyrius galėsite keisti bet kada.",
     "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
+      "grocery": "Maisto prekės",
+      "general": "Bendri pirkiniai",
+      "hardware": "Ūkinių prekių parduotuvė",
+      "blank": "Tuščias"
     }
   }
 }
