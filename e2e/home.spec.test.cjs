@@ -57,6 +57,40 @@ test('list setup presets create the selected hardware store sections', async () 
     }
 });
 
+test('blank list setup creates no sections and ignores duplicate submissions', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 560 }, isMobile: true });
+        const name = uniqueListName('Blank Setup');
+        await page.goto(baseURL, { waitUntil: 'networkidle' });
+        await page.locator('[data-testid="create-list-button"]:visible').first().click();
+
+        const modal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
+        const modalPanel = modal.locator('> div.relative').first();
+        const bounds = await modalPanel.boundingBox();
+        assert.ok(bounds && bounds.height <= 560, 'the setup panel should fit within a short phone viewport');
+        assert.ok(await modalPanel.evaluate(element => element.scrollHeight >= element.clientHeight));
+
+        await modal.locator('[data-list-type="blank"]').click();
+        assert.equal(await modal.locator('input[data-section-name]:checked').count(), 0);
+        await modal.locator('input[type="text"]').fill(name);
+        await modal.locator('form button[type="submit"]').evaluate(button => {
+            button.click();
+            button.click();
+        });
+
+        await modal.waitFor({ state: 'hidden' });
+        const row = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name });
+        await row.waitFor({ state: 'visible' });
+        assert.equal(await row.count(), 1, 'rapid duplicate submissions should create only one list');
+        await row.locator('a[href^="/lists/"]').filter({ hasText: name }).click();
+        await page.waitForURL(/\\/lists\\/\\d+/);
+        assert.equal(await page.locator('#sections-list [data-section-id]').count(), 0);
+    } finally {
+        await browser.close();
+    }
+});
+
 test('a newly created list uses the compact row and remains navigable', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
