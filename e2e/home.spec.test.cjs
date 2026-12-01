@@ -87,9 +87,73 @@ test('list setup cannot be dismissed while submission is in progress', async () 
         const row = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name }).first();
         await row.waitFor({ state: 'visible' });
         await row.locator('a[href^="/lists/"]').filter({ hasText: name }).click();
-        await page.waitForURL(/\\/lists\\/\\d+/);
+        await page.waitForURL(/\/lists\/\d+/);
         const sections = await page.locator('#sections-list [data-section-id]').count();
         assert.equal(sections, 10, 'the selected hardware preset sections should be created despite the attempted dismissal');
+    } finally {
+        await browser.close();
+    }
+});
+
+test('abandoning a failed list setup does not reuse its partially created list', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+        const abandonedName = uniqueListName('Abandoned Setup');
+        const replacementName = uniqueListName('Replacement Setup');
+        await page.goto(baseURL, { waitUntil: 'networkidle' });
+        await page.locator('[data-testid="create-list-button"]:visible').first().click();
+
+        const modal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
+        await modal.locator('[data-list-type="hardware"]').click();
+        await modal.locator('input[type="text"]').fill(abandonedName);
+        await page.evaluate(() => {
+            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
+            const batch = component.crudBatch.bind(component);
+            component.crudBatch = async operations => {
+                if (operations.some(operation => operation.entity === 'section')) {
+                    throw new Error('Simulated section creation failure');
+                }
+                return batch(operations);
+            };
+        });
+
+        await modal.locator('form button[type="submit"]').click();
+        await page.waitForFunction(() => {
+            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
+            return !component.isSubmittingList && !!component.listNameError;
+        });
+        await modal.getByRole('button', { name: /cancel/i }).click();
+        await modal.waitFor({ state: 'hidden' });
+
+        await page.locator('[data-testid="create-list-button"]:visible').first().click();
+        const replacementModal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
+        await replacementModal.locator('[data-list-type="hardware"]').click();
+        await replacementModal.locator('input[type="text"]').fill(replacementName);
+
+        await page.evaluate(() => {
+            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
+            component.crudBatch = component.crudBatch.bind(component);
+        });
+        await replacementModal.locator('form button[type="submit"]').click();
+        await replacementModal.waitFor({ state: 'hidden' });
+
+        const abandonedRow = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: abandonedName }).first();
+        const replacementRow = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: replacementName }).first();
+        await abandonedRow.waitFor({ state: 'visible' });
+        await replacementRow.waitFor({ state: 'visible' });
+        const abandonedHref = await abandonedRow.locator('a[href^="/lists/"]').first().getAttribute('href');
+        const replacementHref = await replacementRow.locator('a[href^="/lists/"]').first().getAttribute('href');
+        assert.notEqual(replacementHref, abandonedHref, 'a fresh setup must create a distinct list');
+
+        await replacementRow.locator('a[href^="/lists/"]').filter({ hasText: replacementName }).click();
+        await page.waitForURL(/\/lists\/\d+/);
+        const replacementSections = await page.locator('#sections-list [data-section-id]').count();
+        assert.equal(replacementSections, 10, 'the replacement list should receive its own selected sections');
+
+        await page.goto(new URL(abandonedHref, baseURL).toString(), { waitUntil: 'networkidle' });
+        assert.equal(await page.locator('#sections-list [data-section-id]').count(), 0,
+            'the abandoned partial list should not receive sections from the replacement setup');
     } finally {
         await browser.close();
     }
