@@ -21,6 +21,30 @@ function uniqueListName(prefix) {
     return `CI ${prefix} ${process.pid} ${Date.now()}`;
 }
 
+async function getUniqueSectionNames(page) {
+    return page.locator('#sections-list [data-section-id]').evaluateAll(elements => {
+        const sections = new Map();
+        for (const element of elements) {
+            const id = element.dataset.sectionId;
+            const name = element.querySelector('h3')?.textContent.trim();
+            if (id && name) sections.set(id, name);
+        }
+        return [...sections.values()];
+    });
+}
+
+async function getUniqueSectionNames(page) {
+    return page.locator('#sections-list [data-section-id]').evaluateAll(elements => {
+        const sections = new Map();
+        for (const element of elements) {
+            const id = element.dataset.sectionId;
+            const name = element.querySelector('h3')?.textContent.trim();
+            if (id && name) sections.set(id, name);
+        }
+        return [...sections.values()];
+    });
+}
+
 test('list setup presets create the selected hardware store sections', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
@@ -88,8 +112,8 @@ test('list setup cannot be dismissed while submission is in progress', async () 
         await row.waitFor({ state: 'visible' });
         await row.locator('a[href^="/lists/"]').filter({ hasText: name }).click();
         await page.waitForURL(/\/lists\/\d+/);
-        const sections = await page.locator('#sections-list [data-section-id]').count();
-        assert.equal(sections, 10, 'the selected hardware preset sections should be created despite the attempted dismissal');
+        const sectionNames = await getUniqueSectionNames(page);
+        assert.equal(sectionNames.length, 10, 'the selected hardware preset sections should be created despite the attempted dismissal');
     } finally {
         await browser.close();
     }
@@ -150,12 +174,61 @@ test('abandoning a failed list setup does not reuse its partially created list',
 
         await replacementRow.locator('a[href^="/lists/"]').filter({ hasText: replacementName }).click();
         await page.waitForURL(/\/lists\/\d+/);
-        const replacementSections = await page.locator('#sections-list [data-section-id]').count();
-        assert.equal(replacementSections, 10, 'the replacement list should receive its own selected sections');
+        const replacementSections = await getUniqueSectionNames(page);
+        assert.equal(replacementSections.length, 10, 'the replacement list should receive its own selected sections');
 
         await page.goto(new URL(abandonedHref, baseURL).toString(), { waitUntil: 'networkidle' });
-        assert.equal(await page.locator('#sections-list [data-section-id]').count(), 0,
+        assert.equal((await getUniqueSectionNames(page)).length, 0,
             'the abandoned partial list should not receive sections from the replacement setup');
+    } finally {
+        await browser.close();
+    }
+});
+
+test('retrying a failed setup applies the edited list name and icon', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+        const originalName = uniqueListName('Retry Original');
+        const updatedName = uniqueListName('Retry Updated');
+        await page.goto(baseURL, { waitUntil: 'networkidle' });
+        await page.locator('[data-testid="create-list-button"]:visible').first().click();
+
+        const modal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
+        await modal.locator('[data-list-type="hardware"]').click();
+        await modal.locator('input[type="text"]').fill(originalName);
+        await page.evaluate(() => {
+            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
+            const batch = component.crudBatch.bind(component);
+            component.__testOriginalCrudBatch = batch;
+            component.crudBatch = async operations => {
+                if (operations.some(operation => operation.entity === 'section')) {
+                    throw new Error('Simulated section creation failure');
+                }
+                return batch(operations);
+            };
+        });
+
+        await modal.locator('form button[type="submit"]').click();
+        await page.waitForFunction(() => {
+            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
+            return !component.isSubmittingList && !!component.listNameError;
+        });
+
+        await page.evaluate(name => {
+            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
+            component.listName = name;
+            component.selectedIcon = '🛠️';
+            component.crudBatch = component.__testOriginalCrudBatch;
+            delete component.__testOriginalCrudBatch;
+        }, updatedName);
+        await modal.locator('form button[type="submit"]').click();
+        await modal.waitFor({ state: 'hidden' });
+
+        const row = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: updatedName }).first();
+        await row.waitFor({ state: 'visible' });
+        assert.equal((await row.locator('.home-list-icon').textContent()).trim(), '🛠️');
+        assert.equal(await page.locator('#lists-container').getByText(originalName, { exact: true }).count(), 0);
     } finally {
         await browser.close();
     }

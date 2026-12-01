@@ -366,17 +366,5 @@
     "admin_about_workspaces": "Ze beheren elke groep: personen toevoegen en verwijderen, de naam en het symbool wijzigen of de groep verwijderen, ook als ze er zelf geen lid van zijn.",
     "admin_about_privacy": "Ze zien de lijsten van anderen pas als ze lid worden van de groep. Daarna staan ze in de ledenlijst van de groep.",
     "admin_about_first": "Het eerste account, aangemaakt vanuit ADMIN_USER, is een beheerder."
-  },
-  "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
-    "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
-    }
   }
 }

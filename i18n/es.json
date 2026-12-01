@@ -366,17 +366,5 @@
     "admin_about_workspaces": "Gestionan todos los espacios: añaden y quitan personas, cambian su nombre e icono o lo eliminan, incluso si no forman parte de él.",
     "admin_about_privacy": "No ven las listas de otras personas a menos que se unan al espacio. Al unirse, aparecen en su lista de miembros.",
     "admin_about_first": "La primera cuenta, creada a partir de ADMIN_USER, es administradora."
-  },
-  "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
-    "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
-    }
   }
 }

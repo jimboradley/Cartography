@@ -574,6 +574,8 @@
                             if (!this.pendingSetupListID) {
                                 const listOperation = await this.crudMutate('list','create',undefined,{name:listName,icon:selectedIcon});
                                 this.pendingSetupListID = listOperation.entity_id;
+                            } else {
+                                await this.crudUpdateList(this.pendingSetupListID,listName,selectedIcon);
                             }
                             const pendingSetupListID = this.pendingSetupListID;
                             const listID = this._crud.resolveID('list', pendingSetupListID);

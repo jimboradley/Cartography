@@ -366,17 +366,5 @@
     "admin_about_workspaces": "Керують кожним простором: додають і прибирають людей, змінюють назву та іконку або видаляють його, навіть якщо самі до нього не належать.",
     "admin_about_privacy": "Не бачать чужих списків, доки не приєднаються до простору. Після приєднання вони з'являються у списку його учасників.",
     "admin_about_first": "Перший обліковий запис, створений з ADMIN_USER, є адміністратором."
-  },
-  "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
-    "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
-    }
   }
 }
