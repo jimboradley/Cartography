@@ -520,7 +520,13 @@
     if (typeof window.homePage === 'function') {
         const originalHomePage = window.homePage;
         window.homePage = function () {
-            return Object.assign(originalHomePage(), common, {
+            const page = originalHomePage();
+            const closeListModal = page.closeListModal;
+            return Object.assign(page, common, {
+                closeListModal() {
+                    if (this.isSubmittingList) return;
+                    return closeListModal.call(this);
+                },
                 request: originalShoppingList().request,
                 crudHasLists: false,
                 isSubmittingList: false,
@@ -555,27 +561,32 @@
                     container.dataset.crudSignature=signature;
                 },
                 async submitList() {
-                    if (this.isSubmittingList || !this.listName.trim()) return;
+                    const listName = this.listName.trim();
+                    if (this.isSubmittingList || !listName) return;
+                    const selectedIcon = this.selectedIcon;
+                    const selectedSections = [...new Set(this.selectedSections || [])];
+                    const editingList = this.editingList;
                     this.isSubmittingList = true;
                     try {
-                        if (this.editingList) {
-                            await this.crudUpdateList(this.editingList.id,this.listName,this.selectedIcon);
+                        if (editingList) {
+                            await this.crudUpdateList(editingList.id,listName,selectedIcon);
                         } else {
                             if (!this.pendingSetupListID) {
-                                const listOperation = await this.crudMutate('list','create',undefined,{name:this.listName.trim(),icon:this.selectedIcon});
+                                const listOperation = await this.crudMutate('list','create',undefined,{name:listName,icon:selectedIcon});
                                 this.pendingSetupListID = listOperation.entity_id;
                             }
-                            const listID = this._crud.resolveID('list', this.pendingSetupListID);
+                            const pendingSetupListID = this.pendingSetupListID;
+                            const listID = this._crud.resolveID('list', pendingSetupListID);
                             const existingNames = new Set(this.crudState().sections
                                 .filter(section => this._crud.resolveID('list', section.list_id) === listID)
                                 .map(section => section.name.trim().toLocaleLowerCase()));
-                            const sections = [...new Set(this.selectedSections || [])]
+                            const sections = selectedSections
                                 .filter(name => !existingNames.has(name.trim().toLocaleLowerCase()));
                             if (sections.length) {
                                 await this.crudBatch(sections.map((name,index) => ({
                                     entity:'section',
                                     action:'create',
-                                    values:{list_id:this.pendingSetupListID,name,sort_order:index}
+                                    values:{list_id:pendingSetupListID,name,sort_order:index}
                                 })));
                             }
                         }
