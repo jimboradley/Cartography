@@ -572,7 +572,8 @@
                     const listName = this.listName.trim();
                     if (this.isSubmittingList || !listName) return;
                     const selectedIcon = this.selectedIcon;
-                    const selectedSections = [...new Set(this.selectedSections || [])];
+                    const selectedSections = [...new Set(this.selectedSections || [])]
+                        .map(name => this.sectionLabel ? this.sectionLabel(name) : name);
                     const editingList = this.editingList;
                     this.isSubmittingList = true;
                     try {
