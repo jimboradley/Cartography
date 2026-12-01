@@ -91,7 +91,7 @@ test('list setup cannot be dismissed while submission is in progress', async () 
 
         await modal.locator('form button[type="submit"]').click();
         await page.waitForFunction(() => Alpine.$data(document.querySelector('[x-data="homePage()"]')).isSubmittingList);
-        await modal.getByRole('button', { name: /cancel/i }).click();
+        await modal.locator('button[type="button"]').click();
         await modal.waitFor({ state: 'visible' });
         assert.equal(await modal.locator('input[data-section-name]:checked').count(), 10);
 
