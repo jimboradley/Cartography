@@ -84,7 +84,7 @@ test('blank list setup creates no sections and ignores duplicate submissions', a
         await row.waitFor({ state: 'visible' });
         assert.equal(await row.count(), 1, 'rapid duplicate submissions should create only one list');
         await row.locator('a[href^="/lists/"]').filter({ hasText: name }).click();
-        await page.waitForURL(/\\/lists\\/\\d+/);
+        await page.waitForURL(/\/lists\/\d+/);
         assert.equal(await page.locator('#sections-list [data-section-id]').count(), 0);
     } finally {
         await browser.close();
