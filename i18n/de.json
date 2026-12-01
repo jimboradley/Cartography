@@ -377,6 +377,34 @@
       "general": "Allgemeine Einkäufe",
       "hardware": "Baumarkt",
       "blank": "Leer"
+    },
+    "section_names": {
+      "produce": "Obst und Gemüse",
+      "dairy_eggs": "Milchprodukte und Eier",
+      "bakery": "Bäckerei",
+      "meat_seafood": "Fleisch und Meeresfrüchte",
+      "pantry": "Vorratskammer",
+      "frozen": "Tiefkühlkost",
+      "beverages": "Getränke",
+      "snacks": "Snacks",
+      "household": "Haushalt",
+      "non_food": "Sonstiges",
+      "personal_care": "Körperpflege",
+      "clothing": "Kleidung",
+      "electronics": "Elektronik",
+      "pharmacy": "Apotheke",
+      "pet_supplies": "Tierbedarf",
+      "miscellaneous": "Verschiedenes",
+      "lumber": "Holz",
+      "tools": "Werkzeuge",
+      "fasteners": "Befestigungsmaterial",
+      "electrical": "Elektrik",
+      "plumbing": "Sanitär",
+      "paint_supplies": "Farbe und Zubehör",
+      "hardware": "Eisenwaren",
+      "garden_outdoor": "Garten und Außenbereich",
+      "building_materials": "Baumaterialien",
+      "automotive": "Autozubehör"
     }
   }
 }
