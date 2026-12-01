@@ -368,15 +368,15 @@
     "admin_about_first": "Pierwsze konto, założone z ADMIN_USER, jest administratorem."
   },
   "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
+    "type": "Typ listy",
+    "sections": "Sekcje",
+    "selected": "Wybrano: {{count}}",
+    "edit_later": "Sekcje możesz zmienić w dowolnym momencie po utworzeniu listy.",
     "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
+      "grocery": "Zakupy spożywcze",
+      "general": "Zakupy ogólne",
+      "hardware": "Sklep z narzędziami",
+      "blank": "Pusta"
     }
   }
 }
