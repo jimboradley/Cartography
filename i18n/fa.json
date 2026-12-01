@@ -368,15 +368,15 @@
     "admin_about_first": "اولین اکانت که از ADMIN_USER ساخته می‌شود، مدیر است."
   },
   "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
+    "type": "نوع فهرست",
+    "sections": "بخش‌ها",
+    "selected": "{{count}} مورد انتخاب‌شده",
+    "edit_later": "پس از ایجاد فهرست، هر زمان می‌توانید بخش‌ها را تغییر دهید.",
     "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
+      "grocery": "خواربار",
+      "general": "خرید عمومی",
+      "hardware": "ابزارفروشی",
+      "blank": "خالی"
     }
   }
 }
