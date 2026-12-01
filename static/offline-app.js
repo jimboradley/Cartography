@@ -582,11 +582,12 @@
                             // Create the list and all its sections in one IndexedDB transaction.
                             // This prevents reloads or crashes from leaving an empty, half-configured list.
                             await this.crudBatch([
-                                {entity:'list',action:'create',values:{name:listName,icon:selectedIcon}},
+                                {entity:'list',action:'create',ref:'new-list',values:{name:listName,icon:selectedIcon}},
                                 ...selectedSections.map((name,index) => ({
                                     entity:'section',
                                     action:'create',
-                                    values:{list_id:-1,name,sort_order:index}
+                                    list_ref:'new-list',
+                                    values:{list_id:1,name,sort_order:index}
                                 }))
                             ]);
                         }
