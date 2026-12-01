@@ -559,8 +559,11 @@
                         if (this.editingList) {
                             await this.crudUpdateList(this.editingList.id,this.listName,this.selectedIcon);
                         } else {
-                            const listOperation = await this.crudMutate('list','create',undefined,{name:this.listName.trim(),icon:this.selectedIcon});
-                            const listID = listOperation.entity_id;
+                            if (!this.pendingSetupListID) {
+                                const listOperation = await this.crudMutate('list','create',undefined,{name:this.listName.trim(),icon:this.selectedIcon});
+                                this.pendingSetupListID = listOperation.entity_id;
+                            }
+                            const listID = this.pendingSetupListID;
                             const sections = [...new Set(this.selectedSections || [])];
                             if (sections.length) {
                                 await this.crudBatch(sections.map((name,index) => ({
