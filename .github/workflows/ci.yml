@@ -144,7 +144,7 @@ jobs:
 
       - name: Start isolated Home Assistant test add-on
         run: |
-          printf '%s\\n' '{"APP_PASSWORD":"ci-test-password-123","MULTI_USER":"true","ADMIN_USER":"admin","DEFAULT_LANG":"en"}' > "$RUNNER_TEMP/options.json"
+          printf '%s\n' '{"APP_PASSWORD":"ci-test-password-123","MULTI_USER":"true","ADMIN_USER":"admin","DEFAULT_LANG":"en"}' > "$RUNNER_TEMP/options.json"
           docker run --detach --name cartography-test-ci \
             --publish 127.0.0.1:8082:8080 \
             --volume "$RUNNER_TEMP/options.json:/data/options.json:ro" \
