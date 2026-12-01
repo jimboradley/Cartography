@@ -110,6 +110,7 @@ test('abandoning a failed list setup does not reuse its partially created list',
         await page.evaluate(() => {
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
             const batch = component.crudBatch.bind(component);
+            component.__testOriginalCrudBatch = batch;
             component.crudBatch = async operations => {
                 if (operations.some(operation => operation.entity === 'section')) {
                     throw new Error('Simulated section creation failure');
@@ -133,7 +134,8 @@ test('abandoning a failed list setup does not reuse its partially created list',
 
         await page.evaluate(() => {
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
-            component.crudBatch = component.crudBatch.bind(component);
+            component.crudBatch = component.__testOriginalCrudBatch;
+            delete component.__testOriginalCrudBatch;
         });
         await replacementModal.locator('form button[type="submit"]').click();
         await replacementModal.waitFor({ state: 'hidden' });
