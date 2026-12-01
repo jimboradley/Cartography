@@ -80,17 +80,16 @@ test('list setup cannot be dismissed while submission is in progress', async () 
         const modal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
         await modal.locator('[data-list-type="hardware"]').click();
         await modal.locator('input[type="text"]').fill(name);
-        const submissionStarted = new Promise(resolve => {
-            let release;
-            const gate = new Promise(unblock => { release = unblock; });
-            page.route('**/lists', async route => {
-                if (route.request().method() === 'POST') {
-                    resolve();
-                    await gate;
-                }
-                await route.continue();
-            });
-            page.__releaseListSubmission = release;
+        let releaseSubmission;
+        let markSubmissionStarted;
+        const submissionStarted = new Promise(resolve => { markSubmissionStarted = resolve; });
+        const submissionGate = new Promise(resolve => { releaseSubmission = resolve; });
+        await page.route('**/lists', async route => {
+            if (route.request().method() === 'POST') {
+                markSubmissionStarted();
+                await submissionGate;
+            }
+            await route.continue();
         });
         await page.evaluate(() => {
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
@@ -104,7 +103,7 @@ test('list setup cannot be dismissed while submission is in progress', async () 
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
             return component.showNewListModal;
         }), true, 'the cancel action must not close the modal during submission');
-        await page.__releaseListSubmission();
+        releaseSubmission();
         await modal.waitFor({ state: 'visible' });
         assert.equal(await modal.locator('input[data-section-name]:checked').count(), 10);
 
