@@ -284,22 +284,23 @@ test('existing lists are rendered with compact rows on a fresh server response',
         const name = uniqueListName('Server Render');
         await createList(page, name);
 
-        const createdRow = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name }).first();
-        const rowId = await createdRow.getAttribute('id');
-        // Offline-first creation may still be syncing when the row first appears
-        // optimistically. Wait for the server-rendered page to include the persisted row.
+        // The first visible row may use a temporary negative ID while its
+        // offline-first create operation is syncing. The server assigns the
+        // permanent positive ID, so identify the persisted row by its unique name.
         let serverHTML = '';
         for (let attempt = 0; attempt < 10; attempt++) {
             const response = await page.reload({ waitUntil: 'networkidle' });
             serverHTML = await response.text();
-            if (serverHTML.includes(`id="${rowId}"`)) break;
+            if (serverHTML.includes(name) && /id="home-list-\\d+"/.test(serverHTML)) break;
             await page.waitForTimeout(250);
         }
-        assert.ok(serverHTML.includes(`id="${rowId}"`), 'the initial HTML response contains the existing list row');
+        assert.ok(serverHTML.includes(name), 'the initial HTML response contains the persisted list');
+        const serverRowId = serverHTML.match(/id="(home-list-\\d+)"/)?.[1];
+        assert.ok(serverRowId, 'the persisted list has a server-assigned row ID');
         assert.match(serverHTML, /data-progress-bar/);
         assert.match(serverHTML, /data-progress-percent/);
 
-        const row = page.locator(`#${rowId}`);
+        const row = page.locator(`#${serverRowId}`);
         await row.waitFor({ state: 'visible' });
         assert.equal((await row.locator('.home-list-icon').textContent()).trim(), '🛒');
         const classes = await row.getAttribute('class');
