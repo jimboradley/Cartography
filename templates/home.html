@@ -759,6 +759,7 @@
 function homePage() {
     return {
         showNewListModal: false,
+        isSubmittingList: false,
         showSettings: false,
         editingList: null,
         listName: '',
@@ -1142,7 +1143,7 @@ function homePage() {
         },
 
         async submitList() {
-            if (!this.listName.trim()) return;
+            if (this.isSubmittingList || !this.listName.trim()) return;
 
             const name = this.listName.trim();
             const icon = this.selectedIcon;
@@ -1191,6 +1192,7 @@ function homePage() {
             }
 
             // Online flow
+            this.isSubmittingList = true;
             try {
                 const formData = new FormData();
                 formData.append('name', name);
@@ -1249,6 +1251,8 @@ function homePage() {
                 }
             } catch (error) {
                 console.error('Failed to save list:', error);
+            } finally {
+                this.isSubmittingList = false;
             }
         },
 
