@@ -366,5 +366,17 @@
     "admin_about_workspaces": "Manage every workspace: add and remove people, change its name and icon, or delete it, even one they are not in.",
     "admin_about_privacy": "Cannot see other people's lists unless they join the workspace. After joining they appear in its member list.",
     "admin_about_first": "The first account, created from ADMIN_USER, is an administrator."
+  },
+  "list_setup": {
+    "type": "List type",
+    "sections": "Sections",
+    "selected": "{{count}} selected",
+    "edit_later": "You can change sections any time after creating the list.",
+    "types": {
+      "grocery": "Grocery",
+      "general": "General Shopping",
+      "hardware": "Hardware Store",
+      "blank": "Blank"
+    }
   }
 }
