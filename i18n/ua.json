@@ -368,15 +368,15 @@
     "admin_about_first": "Перший обліковий запис, створений з ADMIN_USER, є адміністратором."
   },
   "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
+    "type": "Тип списку",
+    "sections": "Розділи",
+    "selected": "Вибрано: {{count}}",
+    "edit_later": "Ви можете змінити розділи будь-коли після створення списку.",
     "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
+      "grocery": "Продукти",
+      "general": "Загальні покупки",
+      "hardware": "Господарський магазин",
+      "blank": "Порожній"
     }
   }
 }
