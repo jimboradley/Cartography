@@ -366,5 +366,17 @@
     "admin_about_workspaces": "Spravují každý prostor: přidávají a odebírají lidi, mění jeho název a ikonu nebo ho mažou, i když v něm sami nejsou.",
     "admin_about_privacy": "Cizí seznamy nevidí, dokud se do prostoru nepřipojí. Po připojení se objeví v seznamu jeho členů.",
     "admin_about_first": "První účet, vytvořený z ADMIN_USER, je administrátor."
+  },
+  "list_setup": {
+    "type": "List type",
+    "sections": "Sections",
+    "selected": "{{count}} selected",
+    "edit_later": "You can change sections any time after creating the list.",
+    "types": {
+      "grocery": "Grocery",
+      "general": "General Shopping",
+      "hardware": "Hardware Store",
+      "blank": "Blank"
+    }
   }
 }
