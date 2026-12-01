@@ -66,7 +66,7 @@ test('blank list setup creates no sections and ignores duplicate submissions', a
         await page.locator('[data-testid="create-list-button"]:visible').first().click();
 
         const modal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
-        const modalPanel = modal.locator('> div.relative').first();
+        const modalPanel = modal.locator('div.relative.bg-white').first();
         const bounds = await modalPanel.boundingBox();
         assert.ok(bounds && bounds.height <= 560, 'the setup panel should fit within a short phone viewport');
         assert.ok(await modalPanel.evaluate(element => element.scrollHeight > element.clientHeight));
