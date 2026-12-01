@@ -185,6 +185,55 @@ test('abandoning a failed list setup does not reuse its partially created list',
     }
 });
 
+test('retrying a failed setup applies the edited list name and icon', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+        const originalName = uniqueListName('Retry Original');
+        const updatedName = uniqueListName('Retry Updated');
+        await page.goto(baseURL, { waitUntil: 'networkidle' });
+        await page.locator('[data-testid="create-list-button"]:visible').first().click();
+
+        const modal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
+        await modal.locator('[data-list-type="hardware"]').click();
+        await modal.locator('input[type="text"]').fill(originalName);
+        await page.evaluate(() => {
+            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
+            const batch = component.crudBatch.bind(component);
+            component.__testOriginalCrudBatch = batch;
+            component.crudBatch = async operations => {
+                if (operations.some(operation => operation.entity === 'section')) {
+                    throw new Error('Simulated section creation failure');
+                }
+                return batch(operations);
+            };
+        });
+
+        await modal.locator('form button[type="submit"]').click();
+        await page.waitForFunction(() => {
+            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
+            return !component.isSubmittingList && !!component.listNameError;
+        });
+
+        await page.evaluate(name => {
+            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
+            component.listName = name;
+            component.selectedIcon = '🛠️';
+            component.crudBatch = component.__testOriginalCrudBatch;
+            delete component.__testOriginalCrudBatch;
+        }, updatedName);
+        await modal.locator('form button[type="submit"]').click();
+        await modal.waitFor({ state: 'hidden' });
+
+        const row = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: updatedName }).first();
+        await row.waitFor({ state: 'visible' });
+        assert.equal((await row.locator('.home-list-icon').textContent()).trim(), '🛠️');
+        assert.equal(await page.locator('#lists-container').getByText(originalName, { exact: true }).count(), 0);
+    } finally {
+        await browser.close();
+    }
+});
+
 test('blank list setup creates no sections and ignores duplicate submissions', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
