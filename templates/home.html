@@ -774,6 +774,11 @@ function homePage() {
         selectedListType: 'grocery',
         pendingSetupListID: null,
         selectedSections: ['Produce', 'Dairy & Eggs', 'Bakery', 'Meat & Seafood', 'Pantry', 'Frozen', 'Beverages', 'Snacks', 'Household', 'Non-food'],
+        sectionLabel(section) {
+            const key = 'list_setup.section_names.' + section.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+            const translated = this.t(key);
+            return translated === key ? section : translated;
+        },
         selectListType(typeID) {
             const type = this.listTypes.find(option => option.id === typeID);
             if (!type) return;
