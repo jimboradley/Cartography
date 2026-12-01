@@ -377,6 +377,34 @@
       "general": "Allmän shopping",
       "hardware": "Järnhandel",
       "blank": "Tom"
+    },
+    "section_names": {
+      "produce": "Produce",
+      "dairy_eggs": "Dairy & Eggs",
+      "bakery": "Bakery",
+      "meat_seafood": "Meat & Seafood",
+      "pantry": "Pantry",
+      "frozen": "Frozen",
+      "beverages": "Beverages",
+      "snacks": "Snacks",
+      "household": "Household",
+      "non_food": "Non-food",
+      "personal_care": "Personal Care",
+      "clothing": "Clothing",
+      "electronics": "Electronics",
+      "pharmacy": "Pharmacy",
+      "pet_supplies": "Pet Supplies",
+      "miscellaneous": "Miscellaneous",
+      "lumber": "Lumber",
+      "tools": "Tools",
+      "fasteners": "Fasteners",
+      "electrical": "Electrical",
+      "plumbing": "Plumbing",
+      "paint_supplies": "Paint & Supplies",
+      "hardware": "Hardware",
+      "garden_outdoor": "Garden & Outdoor",
+      "building_materials": "Building Materials",
+      "automotive": "Automotive"
     }
   }
 }
