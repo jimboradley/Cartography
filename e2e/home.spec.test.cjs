@@ -41,10 +41,16 @@ test('list setup presets create the selected hardware store sections', async () 
         await row.locator('a[href^="/lists/"]').filter({ hasText: name }).click();
         await page.waitForURL(/\/lists\/\d+/);
         const sections = page.locator('#sections-list');
-        await sections.getByText('Tools', { exact: true }).waitFor({ state: 'visible' });
-        await sections.getByText('Plumbing', { exact: true }).waitFor({ state: 'visible' });
-        await sections.getByText('Clothing', { exact: true }).waitFor({ state: 'visible' });
-        assert.equal(await sections.getByText('Lumber', { exact: true }).count(), 0);
+        await page.waitForFunction(() => {
+            const names = Array.from(document.querySelectorAll('#sections-list [data-section-id]'))
+                .map(section => section.querySelector('h3')?.textContent.trim());
+            return names.includes('Tools') && names.includes('Plumbing') && names.includes('Clothing');
+        });
+        const sectionNames = await sections.locator('[data-section-id] h3').allTextContents();
+        assert.ok(sectionNames.includes('Tools'));
+        assert.ok(sectionNames.includes('Plumbing'));
+        assert.ok(sectionNames.includes('Clothing'));
+        assert.ok(!sectionNames.includes('Lumber'));
     } finally {
         await browser.close();
     }
