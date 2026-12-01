@@ -368,15 +368,15 @@
     "admin_about_first": "Ο πρώτος λογαριασμός, που δημιουργείται από το ADMIN_USER, είναι διαχειριστής."
   },
   "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
+    "type": "Τύπος λίστας",
+    "sections": "Ενότητες",
+    "selected": "Επιλέχθηκαν {{count}}",
+    "edit_later": "Μπορείτε να αλλάξετε τις ενότητες οποιαδήποτε στιγμή μετά τη δημιουργία της λίστας.",
     "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
+      "grocery": "Είδη παντοπωλείου",
+      "general": "Γενικές αγορές",
+      "hardware": "Κατάστημα εργαλείων",
+      "blank": "Κενή"
     }
   }
 }
