@@ -21,6 +21,35 @@ function uniqueListName(prefix) {
     return `CI ${prefix} ${process.pid} ${Date.now()}`;
 }
 
+test('list setup presets create the selected hardware store sections', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+        const name = uniqueListName('Hardware Setup');
+        await page.goto(baseURL, { waitUntil: 'networkidle' });
+        await page.locator('[data-testid="create-list-button"]:visible').first().click();
+
+        const modal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
+        await modal.locator('[data-list-type="hardware"]').click();
+        await modal.locator('input[data-section-name="Lumber"]').uncheck();
+        await modal.locator('input[data-section-name="Clothing"]').check();
+        await modal.locator('input[type="text"]').fill(name);
+        await modal.locator('form button[type="submit"]').click();
+
+        const row = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name }).first();
+        await row.waitFor({ state: 'visible' });
+        await row.locator('a[href^="/lists/"]').filter({ hasText: name }).click();
+        await page.waitForURL(/\/lists\/\d+/);
+        const sections = page.locator('#sections-list');
+        await sections.getByText('Tools', { exact: true }).waitFor({ state: 'visible' });
+        await sections.getByText('Plumbing', { exact: true }).waitFor({ state: 'visible' });
+        await sections.getByText('Clothing', { exact: true }).waitFor({ state: 'visible' });
+        assert.equal(await sections.getByText('Lumber', { exact: true }).count(), 0);
+    } finally {
+        await browser.close();
+    }
+});
+
 test('a newly created list uses the compact row and remains navigable', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
