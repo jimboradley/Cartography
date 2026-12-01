@@ -368,15 +368,15 @@
     "admin_about_first": "Det första kontot, skapat från ADMIN_USER, är en administratör."
   },
   "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
+    "type": "Listtyp",
+    "sections": "Avsnitt",
+    "selected": "{{count}} valda",
+    "edit_later": "Du kan ändra avsnitten när som helst efter att listan har skapats.",
     "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
+      "grocery": "Matvaror",
+      "general": "Allmän shopping",
+      "hardware": "Järnhandel",
+      "blank": "Tom"
     }
   }
 }
