@@ -790,7 +790,6 @@ function homePage() {
             this.selectedSections = [...this.listTypes.find(type => type.id === 'grocery').sections];
         },
         closeListModal() {
-            const wasEditing = !!this.editingList;
             this.showNewListModal = false;
             this.editingList = null;
             if (!this.isSubmittingList) this.resetListSetup();
