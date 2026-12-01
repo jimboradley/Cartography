@@ -19,16 +19,16 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version: "1.26.6"
           cache: true
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "22"
           cache: npm
@@ -54,10 +54,10 @@ jobs:
     needs: unit
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "22"
 
@@ -110,7 +110,7 @@ jobs:
       CARTOGRAPHY_REF: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - name: Check out Home Assistant packaging
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: jimboradley/cartography-home-assistant
           ref: 47557dfbbf5c9e10da90ea993b1a1cf3413ed061
@@ -128,7 +128,7 @@ jobs:
 
       - name: Start isolated Home Assistant test add-on
         run: |
-          printf '%s\n' '{"APP_PASSWORD":"ci-test-password-123","MULTI_USER":"true","ADMIN_USER":"admin","DEFAULT_LANG":"en"}' > "$RUNNER_TEMP/options.json"
+          printf '%s\\n' '{"APP_PASSWORD":"ci-test-password-123","MULTI_USER":"true","ADMIN_USER":"admin","DEFAULT_LANG":"en"}' > "$RUNNER_TEMP/options.json"
           docker run --detach --name cartography-test-ci \
             --publish 127.0.0.1:8082:8080 \
             --volume "$RUNNER_TEMP/options.json:/data/options.json:ro" \
