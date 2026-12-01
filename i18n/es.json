@@ -377,6 +377,34 @@
       "general": "Compras generales",
       "hardware": "Ferretería",
       "blank": "Vacía"
+    },
+    "section_names": {
+      "produce": "Frutas y verduras",
+      "dairy_eggs": "Lácteos y huevos",
+      "bakery": "Panadería",
+      "meat_seafood": "Carne y mariscos",
+      "pantry": "Despensa",
+      "frozen": "Congelados",
+      "beverages": "Bebidas",
+      "snacks": "Aperitivos",
+      "household": "Hogar",
+      "non_food": "Otros productos",
+      "personal_care": "Cuidado personal",
+      "clothing": "Ropa",
+      "electronics": "Electrónica",
+      "pharmacy": "Farmacia",
+      "pet_supplies": "Mascotas",
+      "miscellaneous": "Varios",
+      "lumber": "Madera",
+      "tools": "Herramientas",
+      "fasteners": "Sujetadores",
+      "electrical": "Electricidad",
+      "plumbing": "Fontanería",
+      "paint_supplies": "Pintura y suministros",
+      "hardware": "Ferretería",
+      "garden_outdoor": "Jardín y exterior",
+      "building_materials": "Materiales de construcción",
+      "automotive": "Automoción"
     }
   }
 }
