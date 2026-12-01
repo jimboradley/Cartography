@@ -69,7 +69,7 @@ test('blank list setup creates no sections and ignores duplicate submissions', a
         const modalPanel = modal.locator('> div.relative').first();
         const bounds = await modalPanel.boundingBox();
         assert.ok(bounds && bounds.height <= 560, 'the setup panel should fit within a short phone viewport');
-        assert.ok(await modalPanel.evaluate(element => element.scrollHeight >= element.clientHeight));
+        assert.ok(await modalPanel.evaluate(element => element.scrollHeight > element.clientHeight));
 
         await modal.locator('[data-list-type="blank"]').click();
         assert.equal(await modal.locator('input[data-section-name]:checked').count(), 0);
