@@ -778,6 +778,7 @@ function homePage() {
             const type = this.listTypes.find(option => option.id === typeID);
             if (!type) return;
             this.selectedListType = typeID;
+            this.selectedIcon = type.icon;
             this.selectedSections = [...type.sections];
         },
         resetListSetup() {
@@ -792,7 +793,7 @@ function homePage() {
             const wasEditing = !!this.editingList;
             this.showNewListModal = false;
             this.editingList = null;
-            if (wasEditing || !this.pendingSetupListID) this.resetListSetup();
+            if (!this.isSubmittingList) this.resetListSetup();
         },
         icons: ['🛒', '🏠', '🎁', '🎄', '🎂', '🍕', '🥗', '💊', '🐕', '🧹', '📦', '✈️', '🏋️', '📚', '🛠️', '💼'],
         isOnline: navigator.onLine,
