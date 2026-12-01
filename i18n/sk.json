@@ -368,15 +368,15 @@
     "admin_about_first": "Prvý účet, vytvorený z ADMIN_USER, je administrátor."
   },
   "list_setup": {
-    "type": "List type",
-    "sections": "Sections",
-    "selected": "{{count}} selected",
-    "edit_later": "You can change sections any time after creating the list.",
+    "type": "Typ zoznamu",
+    "sections": "Sekcie",
+    "selected": "Vybraté: {{count}}",
+    "edit_later": "Sekcie môžete zmeniť kedykoľvek po vytvorení zoznamu.",
     "types": {
-      "grocery": "Grocery",
-      "general": "General Shopping",
-      "hardware": "Hardware Store",
-      "blank": "Blank"
+      "grocery": "Potraviny",
+      "general": "Všeobecné nákupy",
+      "hardware": "Železiarstvo",
+      "blank": "Prázdny"
     }
   }
 }
