@@ -579,26 +579,16 @@
                         if (editingList) {
                             await this.crudUpdateList(editingList.id,listName,selectedIcon);
                         } else {
-                            if (!this.pendingSetupListID) {
-                                const listOperation = await this.crudMutate('list','create',undefined,{name:listName,icon:selectedIcon});
-                                this.pendingSetupListID = listOperation.entity_id;
-                            } else {
-                                await this.crudUpdateList(this.pendingSetupListID,listName,selectedIcon);
-                            }
-                            const pendingSetupListID = this.pendingSetupListID;
-                            const listID = this._crud.resolveID('list', pendingSetupListID);
-                            const existingNames = new Set(this.crudState().sections
-                                .filter(section => this._crud.resolveID('list', section.list_id) === listID)
-                                .map(section => section.name.trim().toLocaleLowerCase()));
-                            const sections = selectedSections
-                                .filter(name => !existingNames.has(name.trim().toLocaleLowerCase()));
-                            if (sections.length) {
-                                await this.crudBatch(sections.map((name,index) => ({
+                            // Create the list and all its sections in one IndexedDB transaction.
+                            // This prevents reloads or crashes from leaving an empty, half-configured list.
+                            await this.crudBatch([
+                                {entity:'list',action:'create',values:{name:listName,icon:selectedIcon}},
+                                ...selectedSections.map((name,index) => ({
                                     entity:'section',
                                     action:'create',
-                                    values:{list_id:pendingSetupListID,name,sort_order:index}
-                                })));
-                            }
+                                    values:{list_id:-1,name,sort_order:index}
+                                }))
+                            ]);
                         }
                         this.showNewListModal=false;
                         this.editingList=null;
