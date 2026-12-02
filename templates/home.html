@@ -73,12 +73,12 @@
                 {{range $list := .Lists}}
                 <div
                     id="home-list-{{$list.ID}}"
-                    class="relative border-0 shadow-none rounded-none px-2 py-1.5 flex items-center gap-2 transition-colors hover:bg-stone-50 dark:hover:bg-stone-700/40 group"
+                    class="relative border-0 shadow-none rounded-none px-2 py-2 flex items-center gap-2 transition-colors hover:bg-stone-50 dark:hover:bg-stone-700/40 group"
                     :class="{ 'z-20': showActions }"
                     x-data="{ showActions: false, canMoveUp: true, canMoveDown: true }"
                 >
                     <!-- Icon -->
-                    <a href="/lists/{{$list.ID}}" class="w-8 h-8 rounded-md bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50 transition-colors text-lg">
+                    <a href="/lists/{{$list.ID}}" class="w-11 h-11 rounded-md bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50 transition-colors text-lg">
                         <span class="home-list-icon">{{$list.Icon}}</span>
                     </a>
 
@@ -99,7 +99,7 @@
                         <div class="relative">
                             <button
                                 @click.stop="const card = $el.closest('[id^=&quot;home-list-&quot;]'); canMoveUp = !!card.previousElementSibling; canMoveDown = !!card.nextElementSibling; showActions = !showActions"
-                                class="p-1.5 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors"
+                                class="p-3 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors"
                             >
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path>
@@ -156,7 +156,7 @@
                         </div>
 
                         <!-- Arrow -->
-                        <a href="/lists/{{$list.ID}}" class="p-1">
+                        <a href="/lists/{{$list.ID}}" class="p-3">
                             <svg class="w-5 h-5 text-stone-300 dark:text-stone-600 group-hover:text-blue-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
                             </svg>
@@ -171,7 +171,7 @@
         <div class="bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 border-dashed p-4">
             <button
                 data-testid="create-list-button"
-                @click="showNewListModal = true"
+                @click="openNewListModal()"
                 class="w-full flex items-center gap-3 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 transition-colors"
             >
                 <div class="w-12 h-12 rounded-xl bg-stone-50 dark:bg-stone-700 flex items-center justify-center flex-shrink-0">
@@ -186,7 +186,7 @@
         {{else}}
         <div id="lists-container" class="mb-6 bg-white dark:bg-stone-800 rounded-xl border border-stone-200 dark:border-stone-700 divide-y divide-stone-100 dark:divide-stone-700 overflow-visible"></div>
         <!-- No lists - Onboarding -->
-        <button data-testid="create-list-button" x-show="crudHasLists" @click="showNewListModal = true" class="w-full p-4 border border-dashed border-stone-300 dark:border-stone-700 rounded-xl text-stone-500" x-text="t('lists.new_list')"></button>
+        <button data-testid="create-list-button" x-show="crudHasLists" @click="openNewListModal()" class="w-full p-4 border border-dashed border-stone-300 dark:border-stone-700 rounded-xl text-stone-500" x-text="t('lists.new_list')"></button>
         <div x-show="!crudHasLists" class="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
             <!-- Illustration -->
             <div class="w-32 h-32 mb-8 bg-gradient-to-br from-pink-100 to-pink-50 dark:from-pink-900/50 dark:to-pink-900/30 rounded-3xl flex items-center justify-center">
@@ -202,7 +202,7 @@
             <!-- Create first list button -->
             <button
                 data-testid="create-list-button"
-                @click="showNewListModal = true"
+                @click="openNewListModal()"
                 class="bg-pink-400 hover:bg-pink-500 text-white px-6 py-3 rounded-xl text-sm font-medium transition-colors"
                 x-text="t('onboarding.create_list')"
             >
@@ -276,9 +276,36 @@
              x-transition:enter="transition ease-out duration-200"
              x-transition:enter-start="translate-y-full md:translate-y-0 md:scale-95 opacity-0"
              x-transition:enter-end="translate-y-0 md:scale-100 opacity-100">
-            <h3 class="text-lg font-semibold text-stone-800 dark:text-stone-100 mb-4" x-text="editingList ? t('common.edit') : t('onboarding.list_name')"></h3>
+            <form x-ref="listNameForm" @submit.prevent="submitList()" class="space-y-4">
+            <div class="mb-4 min-h-9 flex items-center">
+                <button
+                    x-show="!editingListName"
+                    type="button"
+                    @click="beginListNameEdit()"
+                    class="text-lg font-semibold text-stone-800 dark:text-stone-100 text-left rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                    x-text="listName || t('onboarding.list_name')"
+                     :aria-label="t('common.edit')"
+                ></button>
+                <input
+                    x-show="editingListName"
+                    x-cloak
+                    x-ref="listNameInput"
+                    type="text"
+                    x-model="listName"
+                    @input="listNameError = ''"
+                    @keydown.enter.prevent="$refs.listNameForm.requestSubmit()"
+                    @keydown.escape.prevent="cancelListNameEdit()"
+                    
+                    :placeholder="t('onboarding.list_placeholder')"
+                    :aria-invalid="listNameError ? 'true' : 'false'"
+                    :aria-describedby="listNameError ? 'list-name-error' : null"
+                    :class="listNameError ? 'border-rose-400 dark:border-rose-500' : 'border-blue-500 dark:border-blue-400'"
+                    class="w-full text-lg font-semibold text-stone-800 dark:text-stone-100 bg-transparent border-b-2 px-0 py-1 focus:outline-none"
+                >
+            </div>
+            <p x-show="listNameError" x-cloak x-text="listNameError" id="list-name-error" role="alert" class="mt-1.5 mb-2 text-sm text-rose-500 dark:text-rose-400"></p>
 
-            <form @submit.prevent="submitList()" class="space-y-4">
+
                 <div x-show="!editingList" class="space-y-3">
                     <div>
                         <label class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-2" x-text="t('list_setup.type')"></label>
@@ -326,21 +353,6 @@
                             </button>
                         </template>
                     </div>
-                </div>
-
-                <!-- Name input -->
-                <div>
-                    <label class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-2" x-text="t('common.name')"></label>
-                    <input
-                        type="text"
-                        x-model="listName"
-                        @input="listNameError = ''"
-                        :placeholder="t('onboarding.list_placeholder')"
-                        required
-                        :class="listNameError ? 'border-rose-400 dark:border-rose-500' : 'border-stone-200 dark:border-stone-600'"
-                        class="w-full border dark:bg-stone-700 dark:text-stone-100 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent"
-                    >
-                    <p x-show="listNameError" x-cloak x-text="listNameError" class="mt-1.5 text-sm text-rose-500 dark:text-rose-400"></p>
                 </div>
 
                 <div class="sticky bottom-0 flex gap-3 pt-3 pb-1 bg-white dark:bg-stone-800">
@@ -763,6 +775,7 @@ function homePage() {
         showSettings: false,
         editingList: null,
         listName: '',
+        editingListName: false,
         listNameError: '',
         selectedIcon: '🛒',
         listTypes: [
@@ -795,10 +808,28 @@ function homePage() {
             this.selectedListType = 'grocery';
             this.selectedSections = [...this.listTypes.find(type => type.id === 'grocery').sections];
         },
+        openNewListModal() {
+            this.showNewListModal = true;
+            this.editingListName = true;
+            this.$nextTick(() => this.$refs.listNameInput?.focus());
+        },
+        beginListNameEdit() {
+            this.editingListName = true;
+            this.$nextTick(() => this.$refs.listNameInput?.focus());
+        },
+        finishListNameEdit() {
+            this.editingListName = false;
+        },
+        cancelListNameEdit() {
+            this.listName = this.editingList?.name || '';
+            this.listNameError = '';
+            this.editingListName = false;
+        },
         closeListModal() {
             if (this.isSubmittingList) return;
             this.showNewListModal = false;
             this.editingList = null;
+            this.editingListName = false;
             this.resetListSetup();
         },
         icons: ['🛒', '🏠', '🎁', '🎄', '🎂', '🍕', '🥗', '💊', '🐕', '🧹', '📦', '✈️', '🏋️', '📚', '🛠️', '💼'],
@@ -1062,6 +1093,8 @@ function homePage() {
             this.listName = name;
             this.listNameError = '';
             this.selectedIcon = icon || '🛒';
+            this.editingListName = true;
+            this.$nextTick(() => this.$refs.listNameInput?.focus());
         },
 
         async moveList(id, direction) {
@@ -1143,7 +1176,13 @@ function homePage() {
         },
 
         async submitList() {
-            if (this.isSubmittingList || !this.listName.trim()) return;
+            if (this.isSubmittingList) return;
+            if (!this.listName.trim()) {
+                this.listNameError = 'Please enter a list name.';
+                this.editingListName = true;
+                this.$nextTick(() => this.$refs.listNameInput?.focus());
+                return;
+            }
 
             const name = this.listName.trim();
             const icon = this.selectedIcon;
@@ -1248,9 +1287,14 @@ function homePage() {
                     } else {
                         this.listNameError = errorText;
                     }
+                    this.editingListName = true;
+                    this.$nextTick(() => this.$refs.listNameInput?.focus());
                 }
             } catch (error) {
                 console.error('Failed to save list:', error);
+                this.listNameError = 'Unable to save the list. Please check your connection and try again.';
+                this.editingListName = true;
+                this.$nextTick(() => this.$refs.listNameInput?.focus());
             } finally {
                 this.isSubmittingList = false;
             }
@@ -1287,10 +1331,10 @@ function homePage() {
             const completedText = this.t('list.completed');
             return `
             <div id="home-list-${id}"
-                class="relative border-0 shadow-none rounded-none px-2 py-1.5 flex items-center gap-2 transition-colors hover:bg-stone-50 dark:hover:bg-stone-700/40 group"
+                class="relative border-0 shadow-none rounded-none px-2 py-2 flex items-center gap-2 transition-colors hover:bg-stone-50 dark:hover:bg-stone-700/40 group"
                 :class="{ 'z-20': showActions }"
                 x-data="{ showActions: false, canMoveUp: true, canMoveDown: true }">
-                <a href="/lists/${id}" class="w-8 h-8 rounded-md bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50 transition-colors text-lg">
+                <a href="/lists/${id}" class="w-11 h-11 rounded-md bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50 transition-colors text-lg">
                     <span class="home-list-icon">${eIcon}</span>
                 </a>
                 <a href="/lists/${id}" class="flex-1 min-w-0">
@@ -1303,7 +1347,7 @@ function homePage() {
                     </div>
                     <span class="text-xs text-stone-400 dark:text-stone-500 w-9 text-right hidden sm:block" data-progress-percent>0%</span>
                     <div class="relative">
-                        <button @click.stop="const card = $el.closest('[id^=home-list-]'); canMoveUp = !!card.previousElementSibling; canMoveDown = !!card.nextElementSibling; showActions = !showActions" class="p-1.5 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors">
+                        <button @click.stop="const card = $el.closest('[id^=home-list-]'); canMoveUp = !!card.previousElementSibling; canMoveDown = !!card.nextElementSibling; showActions = !showActions" class="p-3 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path>
                             </svg>
@@ -1328,7 +1372,7 @@ function homePage() {
                             </button>
                         </div>
                     </div>
-                    <a href="/lists/${id}" class="p-1">
+                    <a href="/lists/${id}" class="p-3">
                         <svg class="w-5 h-5 text-stone-300 dark:text-stone-600 group-hover:text-pink-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
                         </svg>
