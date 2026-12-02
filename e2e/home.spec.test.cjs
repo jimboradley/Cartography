@@ -103,27 +103,32 @@ test('list setup cannot be dismissed while submission is in progress', async () 
         await browser.close();
     }
 });
-test('abandoning a failed list setup does not reuse its partially created list', async () => {
+test('a failed atomic preset write leaves no partial list and can be retried', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
         const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
-        const abandonedName = uniqueListName('Abandoned Setup');
-        const replacementName = uniqueListName('Replacement Setup');
+        const failedName = uniqueListName('Failed Atomic Setup');
+        const replacementName = uniqueListName('Recovered Atomic Setup');
         await page.goto(baseURL, { waitUntil: 'networkidle' });
+        await page.waitForFunction(() => {
+            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
+            return component._crudReady && component._crud?.storage?.compareAndSetMetadata;
+        });
         await page.locator('[data-testid="create-list-button"]:visible').first().click();
 
         const modal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
         await modal.locator('[data-list-type="hardware"]').click();
-        await modal.locator('input[type="text"]').fill(abandonedName);
+        await modal.locator('input[type="text"]').fill(failedName);
         await page.evaluate(() => {
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
-            const batch = component.crudBatch.bind(component);
-            component.__testOriginalCrudBatch = batch;
-            component.crudBatch = async operations => {
-                if (operations.some(operation => operation.entity === 'section')) {
-                    throw new Error('Simulated section creation failure');
+            const storage = component._crud.storage;
+            const compareAndSet = storage.compareAndSetMetadata.bind(storage);
+            component.__restoreCompareAndSet = () => { storage.compareAndSetMetadata = compareAndSet; };
+            storage.compareAndSetMetadata = async (key, expectedRevision, value) => {
+                if (value?.operations?.some(operation => operation.entity === 'section')) {
+                    throw new Error('Simulated IndexedDB transaction failure');
                 }
-                return batch(operations);
+                return compareAndSet(key, expectedRevision, value);
             };
         });
 
@@ -132,33 +137,29 @@ test('abandoning a failed list setup does not reuse its partially created list',
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
             return !component.isSubmittingList && !!component.listNameError;
         });
-        await modal.getByRole('button', { name: /cancel/i }).click();
+        const failedState = await page.evaluate(name => {
+            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
+            component.__restoreCompareAndSet();
+            delete component.__restoreCompareAndSet;
+            return {
+                lists: component.crudState().lists.filter(list => list.name === name),
+                sections: component.crudState().sections
+            };
+        }, failedName);
+        assert.equal(failedState.lists.length, 0, 'the failed write must not leave a parent list');
+        assert.equal(failedState.sections.length, 0, 'the failed write must not leave child sections');
+
+        await modal.locator('input[type="text"]').fill(replacementName);
+        await modal.locator('form button[type="submit"]').click();
         await modal.waitFor({ state: 'hidden' });
 
-        await page.locator('[data-testid="create-list-button"]:visible').first().click();
-        const replacementModal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
-        await replacementModal.locator('[data-list-type="hardware"]').click();
-        await replacementModal.locator('input[type="text"]').fill(replacementName);
-
-        await page.evaluate(() => {
-            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
-            component.crudBatch = component.__testOriginalCrudBatch;
-            delete component.__testOriginalCrudBatch;
-        });
-        await replacementModal.locator('form button[type="submit"]').click();
-        await replacementModal.waitFor({ state: 'hidden' });
-
-        const abandonedRow = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: abandonedName });
-        const replacementRow = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: replacementName });
-        await replacementRow.waitFor({ state: 'visible' });
-        await page.waitForFunction(name => !Array.from(document.querySelectorAll('#lists-container [id^="home-list-"]'))
-            .some(row => row.textContent.includes(name)), abandonedName);
-        assert.equal(await abandonedRow.count(), 0, 'canceling a failed setup should remove its partially created list');
-
-        await replacementRow.locator('a[href^="/lists/"]').filter({ hasText: replacementName }).click();
+        const row = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: replacementName }).first();
+        await row.waitFor({ state: 'visible' });
+        await row.locator('a[href^="/lists/"]').filter({ hasText: replacementName }).click();
         await page.waitForURL(/\/lists\/\d+/);
-        const replacementSections = await getUniqueSectionNames(page);
-        assert.equal(replacementSections.length, 10, 'the replacement list should receive its own selected sections');
+        const sectionNames = await getUniqueSectionNames(page);
+        assert.equal(sectionNames.length, 10, 'the successful retry should create every selected section');
+        assert.ok(!await page.locator('#lists-container').getByText(failedName, { exact: true }).count());
     } finally {
         await browser.close();
     }
