@@ -78,7 +78,7 @@
                     x-data="{ showActions: false, canMoveUp: true, canMoveDown: true }"
                 >
                     <!-- Icon -->
-                    <a href="/lists/{{$list.ID}}" class="w-10 h-10 rounded-md bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50 transition-colors text-lg">
+                    <a href="/lists/{{$list.ID}}" class="w-11 h-11 rounded-md bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50 transition-colors text-lg">
                         <span class="home-list-icon">{{$list.Icon}}</span>
                     </a>
 
@@ -99,7 +99,7 @@
                         <div class="relative">
                             <button
                                 @click.stop="const card = $el.closest('[id^=&quot;home-list-&quot;]'); canMoveUp = !!card.previousElementSibling; canMoveDown = !!card.nextElementSibling; showActions = !showActions"
-                                class="p-2 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors"
+                                class="p-3 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors"
                             >
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path>
@@ -156,7 +156,7 @@
                         </div>
 
                         <!-- Arrow -->
-                        <a href="/lists/{{$list.ID}}" class="p-2">
+                        <a href="/lists/{{$list.ID}}" class="p-3">
                             <svg class="w-5 h-5 text-stone-300 dark:text-stone-600 group-hover:text-blue-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
                             </svg>
@@ -1169,7 +1169,7 @@ function homePage() {
         async submitList() {
             if (this.isSubmittingList) return;
             if (!this.listName.trim()) {
-                this.listNameError = this.t('onboarding.list_placeholder');
+                this.listNameError = 'Please enter a list name.';
                 this.editingListName = true;
                 this.$nextTick(() => this.$refs.listNameInput?.focus());
                 return;
@@ -1322,7 +1322,7 @@ function homePage() {
                 class="relative border-0 shadow-none rounded-none px-2 py-2 flex items-center gap-2 transition-colors hover:bg-stone-50 dark:hover:bg-stone-700/40 group"
                 :class="{ 'z-20': showActions }"
                 x-data="{ showActions: false, canMoveUp: true, canMoveDown: true }">
-                <a href="/lists/${id}" class="w-10 h-10 rounded-md bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50 transition-colors text-lg">
+                <a href="/lists/${id}" class="w-11 h-11 rounded-md bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50 transition-colors text-lg">
                     <span class="home-list-icon">${eIcon}</span>
                 </a>
                 <a href="/lists/${id}" class="flex-1 min-w-0">
@@ -1335,7 +1335,7 @@ function homePage() {
                     </div>
                     <span class="text-xs text-stone-400 dark:text-stone-500 w-9 text-right hidden sm:block" data-progress-percent>0%</span>
                     <div class="relative">
-                        <button @click.stop="const card = $el.closest('[id^=home-list-]'); canMoveUp = !!card.previousElementSibling; canMoveDown = !!card.nextElementSibling; showActions = !showActions" class="p-2 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors">
+                        <button @click.stop="const card = $el.closest('[id^=home-list-]'); canMoveUp = !!card.previousElementSibling; canMoveDown = !!card.nextElementSibling; showActions = !showActions" class="p-3 text-stone-400 dark:text-stone-500 hover:text-stone-600 dark:hover:text-stone-300 rounded-lg transition-colors">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"></path>
                             </svg>
@@ -1360,7 +1360,7 @@ function homePage() {
                             </button>
                         </div>
                     </div>
-                    <a href="/lists/${id}" class="p-2">
+                    <a href="/lists/${id}" class="p-3">
                         <svg class="w-5 h-5 text-stone-300 dark:text-stone-600 group-hover:text-pink-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
                         </svg>
