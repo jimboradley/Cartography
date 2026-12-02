@@ -342,14 +342,19 @@
                             return clone(record.importedLegacyIds[legacyID]);
                         }
 
-                        const values = validateValues(entity, action, input.values || {});
+                        const rawValues = input.values || {};
+                        let values;
                         if (hasListRef) {
-                            if (Object.prototype.hasOwnProperty.call(values, 'list_id')) throw error('Do not supply list_id when using list_ref');
+                            if (!rawValues || typeof rawValues !== 'object' || Array.isArray(rawValues) || Object.prototype.hasOwnProperty.call(rawValues, 'list_id')) {
+                                throw error('Do not supply list_id when using list_ref');
+                            }
                             const referencedListID = references.get(input.list_ref);
                             if (!Number.isSafeInteger(referencedListID) || referencedListID >= 0) {
                                 throw error('List reference must name an earlier list creation operation');
                             }
-                            values.list_id = referencedListID;
+                            values = validateValues(entity, action, { ...rawValues, list_id: referencedListID });
+                        } else {
+                            values = validateValues(entity, action, rawValues);
                         }
                         const id = action === 'create' ? record.next_temp_id-- : input.entity_id;
                         if (!validID(id)) throw error('Entity ID must be a nonzero integer');
