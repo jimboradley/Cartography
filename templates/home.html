@@ -271,14 +271,46 @@
 
     <!-- New/Edit List Modal -->
     <div x-show="showNewListModal || editingList" x-cloak class="fixed inset-0 z-50 flex items-end md:items-center justify-center">
-        <div class="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm" @click="showNewListModal = false; editingList = null; listName = ''; selectedIcon = '🛒'; listNameError = ''"></div>
-        <div class="relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-md p-6"
+        <div class="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm" @click="closeListModal()"></div>
+        <div class="relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-md max-h-[60vh] md:max-h-[80vh] overflow-y-auto overscroll-contain p-6"
              x-transition:enter="transition ease-out duration-200"
              x-transition:enter-start="translate-y-full md:translate-y-0 md:scale-95 opacity-0"
              x-transition:enter-end="translate-y-0 md:scale-100 opacity-100">
             <h3 class="text-lg font-semibold text-stone-800 dark:text-stone-100 mb-4" x-text="editingList ? t('common.edit') : t('onboarding.list_name')"></h3>
 
             <form @submit.prevent="submitList()" class="space-y-4">
+                <div x-show="!editingList" class="space-y-3">
+                    <div>
+                        <label class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-2" x-text="t('list_setup.type')"></label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <template x-for="type in listTypes" :key="type.id">
+                                <button type="button" :data-list-type="type.id" @click="selectListType(type.id)"
+                                    :aria-pressed="selectedListType === type.id"
+                                    :class="selectedListType === type.id ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300' : 'border-stone-200 dark:border-stone-600 hover:border-blue-300 dark:hover:border-blue-700 text-stone-700 dark:text-stone-200'"
+                                    class="flex items-center gap-2 border rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors">
+                                    <span class="text-lg" x-text="type.icon"></span>
+                                    <span x-text="t('list_setup.types.' + type.id)"></span>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="block text-sm font-medium text-stone-600 dark:text-stone-400" x-text="t('list_setup.sections')"></label>
+                            <span class="text-xs text-stone-400 dark:text-stone-500" x-text="t('list_setup.selected', {count: selectedSections.length})"></span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-x-3 gap-y-2 max-h-48 overflow-y-auto rounded-lg border border-stone-200 dark:border-stone-700 p-3">
+                            <template x-for="section in sectionOptions" :key="section">
+                                <label class="flex items-center gap-2 min-w-0 text-sm text-stone-700 dark:text-stone-200">
+                                    <input type="checkbox" :data-section-name="section" :value="section" x-model="selectedSections"
+                                        class="rounded border-stone-300 text-blue-600 focus:ring-blue-500 dark:bg-stone-700 dark:border-stone-500">
+                                    <span class="truncate" x-text="sectionLabel(section)"></span>
+                                </label>
+                            </template>
+                        </div>
+                        <p class="mt-1.5 text-xs text-stone-400 dark:text-stone-500" x-text="t('list_setup.edit_later')"></p>
+                    </div>
+                </div>
                 <!-- Icon picker -->
                 <div>
                     <label class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-2" x-text="t('lists.icon')"></label>
@@ -311,13 +343,13 @@
                     <p x-show="listNameError" x-cloak x-text="listNameError" class="mt-1.5 text-sm text-rose-500 dark:text-rose-400"></p>
                 </div>
 
-                <div class="flex gap-3 pt-2">
-                    <button type="button" @click="showNewListModal = false; editingList = null; listName = ''; selectedIcon = '🛒'; listNameError = ''"
+                <div class="sticky bottom-0 flex gap-3 pt-3 pb-1 bg-white dark:bg-stone-800">
+                    <button type="button" @click="closeListModal()"
                         class="flex-1 border border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300 py-3 rounded-lg text-sm font-medium hover:bg-stone-50 dark:hover:bg-stone-700 transition-colors"
                         x-text="t('common.cancel')">
                     </button>
-                    <button type="submit"
-                        class="flex-1 bg-pink-400 hover:bg-pink-500 text-white py-3 rounded-lg text-sm font-medium transition-colors"
+                    <button type="submit" :disabled="isSubmittingList" :aria-busy="isSubmittingList"
+                        class="flex-1 disabled:opacity-60 disabled:cursor-wait bg-pink-400 hover:bg-pink-500 text-white py-3 rounded-lg text-sm font-medium transition-colors"
                         x-text="editingList ? t('common.save') : t('common.create')">
                     </button>
                 </div>
@@ -727,11 +759,48 @@
 function homePage() {
     return {
         showNewListModal: false,
+        isSubmittingList: false,
         showSettings: false,
         editingList: null,
         listName: '',
         listNameError: '',
         selectedIcon: '🛒',
+        listTypes: [
+            { id: 'grocery', name: 'Grocery', icon: '🛒', sections: ['Produce', 'Dairy & Eggs', 'Bakery', 'Meat & Seafood', 'Pantry', 'Frozen', 'Beverages', 'Snacks', 'Household', 'Non-food'] },
+            { id: 'general', name: 'General Shopping', icon: '🛍️', sections: ['Household', 'Personal Care', 'Clothing', 'Electronics', 'Pharmacy', 'Pet Supplies', 'Miscellaneous'] },
+            { id: 'hardware', name: 'Hardware Store', icon: '🛠️', sections: ['Lumber', 'Tools', 'Fasteners', 'Electrical', 'Plumbing', 'Paint & Supplies', 'Hardware', 'Garden & Outdoor', 'Building Materials', 'Automotive'] },
+            { id: 'blank', name: 'Blank', icon: '📝', sections: [] }
+        ],
+        sectionOptions: ['Produce', 'Dairy & Eggs', 'Bakery', 'Meat & Seafood', 'Pantry', 'Frozen', 'Beverages', 'Snacks', 'Household', 'Non-food', 'Personal Care', 'Clothing', 'Electronics', 'Pharmacy', 'Pet Supplies', 'Miscellaneous', 'Lumber', 'Tools', 'Fasteners', 'Electrical', 'Plumbing', 'Paint & Supplies', 'Hardware', 'Garden & Outdoor', 'Building Materials', 'Automotive'],
+        selectedListType: 'grocery',
+        pendingSetupListID: null,
+        selectedSections: ['Produce', 'Dairy & Eggs', 'Bakery', 'Meat & Seafood', 'Pantry', 'Frozen', 'Beverages', 'Snacks', 'Household', 'Non-food'],
+        sectionLabel(section) {
+            const key = 'list_setup.section_names.' + section.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+            const translated = this.t(key);
+            return translated === key ? section : translated;
+        },
+        selectListType(typeID) {
+            const type = this.listTypes.find(option => option.id === typeID);
+            if (!type) return;
+            this.selectedListType = typeID;
+            this.selectedIcon = type.icon;
+            this.selectedSections = [...type.sections];
+        },
+        resetListSetup() {
+            this.listName = '';
+            this.listNameError = '';
+            this.selectedIcon = '🛒';
+            this.pendingSetupListID = null;
+            this.selectedListType = 'grocery';
+            this.selectedSections = [...this.listTypes.find(type => type.id === 'grocery').sections];
+        },
+        closeListModal() {
+            if (this.isSubmittingList) return;
+            this.showNewListModal = false;
+            this.editingList = null;
+            this.resetListSetup();
+        },
         icons: ['🛒', '🏠', '🎁', '🎄', '🎂', '🍕', '🥗', '💊', '🐕', '🧹', '📦', '✈️', '🏋️', '📚', '🛠️', '💼'],
         isOnline: navigator.onLine,
         // WebSocket
@@ -1074,7 +1143,7 @@ function homePage() {
         },
 
         async submitList() {
-            if (!this.listName.trim()) return;
+            if (this.isSubmittingList || !this.listName.trim()) return;
 
             const name = this.listName.trim();
             const icon = this.selectedIcon;
@@ -1123,6 +1192,7 @@ function homePage() {
             }
 
             // Online flow
+            this.isSubmittingList = true;
             try {
                 const formData = new FormData();
                 formData.append('name', name);
@@ -1181,6 +1251,8 @@ function homePage() {
                 }
             } catch (error) {
                 console.error('Failed to save list:', error);
+            } finally {
+                this.isSubmittingList = false;
             }
         },
 

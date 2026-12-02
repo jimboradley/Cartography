@@ -62,6 +62,51 @@ test('a rejected atomic write does not change visible state, queue or notify obs
     assert.equal(client.pendingCount, 1, 'a failed write does not poison subsequent transactions');
 });
 
+test('preset list and sections commit atomically offline, then synchronize after reconnection', async () => {
+    const snapshot = {
+        lists: [{ id: 10, name: 'Hardware', icon: '🛠️', show_completed: true, sort_order: 0 }],
+        sections: [
+            { id: 20, list_id: 10, name: 'Tools', sort_order: 0 },
+            { id: 21, list_id: 10, name: 'Plumbing', sort_order: 1 }
+        ],
+        items: []
+    };
+    const storage = storageFixture();
+    const { client } = await model({
+        snapshot: blank(),
+        storage,
+        request: async (_url, options) => {
+            const body = JSON.parse(options.body);
+            return ack(body, snapshot, { '-1': 10, '-2': 20, '-3': 21 });
+        }
+    });
+    const operations = [
+        { entity: 'list', action: 'create', ref: 'preset-list', values: { name: 'Hardware', icon: '🛠️' } },
+        { entity: 'section', action: 'create', list_ref: 'preset-list', values: { name: 'Tools', sort_order: 0 } },
+        { entity: 'section', action: 'create', list_ref: 'preset-list', values: { name: 'Plumbing', sort_order: 1 } }
+    ];
+
+    const before = storage.read();
+    storage.fail();
+    await assert.rejects(client.mutateMany(operations), /quota/);
+    assert.deepEqual(client.getState(), before.state, 'a failed batch must not expose a partial list');
+    assert.deepEqual(storage.read(), before, 'a failed batch must not persist any parent or child operation');
+    assert.equal(client.pendingCount, 0);
+
+    storage.recover();
+    await client.mutateMany(operations);
+    assert.equal(client.getState().lists.length, 1);
+    assert.deepEqual(client.getState().sections.map(section => section.name), ['Tools', 'Plumbing']);
+    assert.equal(client.pendingCount, 3, 'the complete preset remains queued while offline');
+
+    await client.sync();
+    assert.deepEqual(client.getState(), snapshot, 'reconnection syncs the complete preset and resolves temporary IDs');
+    assert.equal(client.pendingCount, 0);
+    assert.equal(client.resolveID('list', -1), 10);
+    assert.equal(client.resolveID('section', -2), 20);
+    assert.equal(client.resolveID('section', -3), 21);
+});
+
 test('new parent and child chains remain usable offline and map to real IDs after sync', async () => {
     let transmitted;
     const snapshot = {
@@ -610,3 +655,72 @@ test('a newer page snapshot replaces an older stored copy and keeps pending chan
     assert.equal(await client.seed(blank()), false, 'a snapshot without a generation time never replaces stored data');
     assert.equal(client.getState().items.length, 2);
 });
+
+
+test('list setup parent and preset sections commit atomically with a batch reference', async () => {
+    const { client, storage } = await model({ snapshot: blank() });
+    const operations = await client.mutateMany([
+        { entity: 'list', action: 'create', ref: 'setup-list', values: { name: 'Hardware', icon: '🛠️' } },
+        { entity: 'section', action: 'create', list_ref: 'setup-list', values: { name: 'Tools', sort_order: 0 } },
+        { entity: 'section', action: 'create', list_ref: 'setup-list', values: { name: 'Plumbing', sort_order: 1 } }
+    ]);
+    const state = client.getState();
+    assert.equal(state.lists.length, 1);
+    assert.equal(state.sections.length, 2);
+    assert.ok(state.sections.every(section => section.list_id === state.lists[0].id));
+    assert.equal(client.pendingCount, 3);
+    assert.equal(storage.read().operations.length, 3);
+    assert.deepEqual(operations.map(operation => operation.entity), ['list', 'section', 'section']);
+});
+
+test('a failed parent-child setup batch leaves no partial list or sections', async () => {
+    const storage = storageFixture();
+    const { client } = await model({ snapshot: blank(), storage });
+    storage.fail();
+    await assert.rejects(client.mutateMany([
+        { entity: 'list', action: 'create', ref: 'setup-list', values: { name: 'Hardware', icon: '🛠️' } },
+        { entity: 'section', action: 'create', list_ref: 'setup-list', values: { name: 'Tools', sort_order: 0 } }
+    ]), /quota/);
+    assert.deepEqual(client.getState(), blank());
+    assert.equal(client.pendingCount, 0);
+});
+
+test('batch list references are restricted to earlier list creates and section creates', async () => {
+    const invalidBatches = [
+        [
+            { entity: 'section', action: 'create', list_ref: 'later-list', values: { name: 'Tools' } },
+            { entity: 'list', action: 'create', ref: 'later-list', values: { name: 'Hardware' } }
+        ],
+        [
+            { entity: 'list', action: 'create', ref: 'duplicate', values: { name: 'First' } },
+            { entity: 'list', action: 'create', ref: 'duplicate', values: { name: 'Second' } }
+        ],
+        [
+            { entity: 'item', action: 'create', ref: 'not-a-list', values: { name: 'Milk', section_id: 2 } }
+        ],
+        [
+            { entity: 'list', action: 'create', ref: 'bad ref', values: { name: 'Hardware' } }
+        ],
+        [
+            { entity: 'list', action: 'create', ref: 'parent', values: { name: 'Hardware' } },
+            { entity: 'item', action: 'create', list_ref: 'parent', values: { name: 'Milk', section_id: 2 } }
+        ],
+        [
+            { entity: 'list', action: 'create', ref: 'parent', values: { name: 'Hardware' } },
+            { entity: 'section', action: 'create', list_ref: 'parent', values: { name: 'Tools', list_id: 1 } }
+        ],
+        [
+            { entity: 'list', action: 'create', ref: 'parent', values: { name: 'Hardware' } },
+            { entity: 'section', action: 'create', list_ref: 'missing', values: { name: 'Tools' } }
+        ]
+    ];
+    for (const operations of invalidBatches) {
+        const { client, storage } = await model({ snapshot: blank() });
+        const before = storage.read();
+        await assert.rejects(client.mutateMany(operations));
+        assert.deepEqual(storage.read(), before, 'invalid references must not persist partial operations');
+        assert.deepEqual(client.getState(), blank(), 'invalid references must not expose partial state');
+        assert.equal(client.pendingCount, 0);
+    }
+});
+

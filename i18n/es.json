@@ -366,5 +366,45 @@
     "admin_about_workspaces": "Gestionan todos los espacios: añaden y quitan personas, cambian su nombre e icono o lo eliminan, incluso si no forman parte de él.",
     "admin_about_privacy": "No ven las listas de otras personas a menos que se unan al espacio. Al unirse, aparecen en su lista de miembros.",
     "admin_about_first": "La primera cuenta, creada a partir de ADMIN_USER, es administradora."
+  },
+  "list_setup": {
+    "type": "Tipo de lista",
+    "sections": "Secciones",
+    "selected": "{{count}} seleccionadas",
+    "edit_later": "Puedes cambiar las secciones en cualquier momento después de crear la lista.",
+    "types": {
+      "grocery": "Compra",
+      "general": "Compras generales",
+      "hardware": "Ferretería",
+      "blank": "Vacía"
+    },
+    "section_names": {
+      "produce": "Frutas y verduras",
+      "dairy_eggs": "Lácteos y huevos",
+      "bakery": "Panadería",
+      "meat_seafood": "Carne y mariscos",
+      "pantry": "Despensa",
+      "frozen": "Congelados",
+      "beverages": "Bebidas",
+      "snacks": "Aperitivos",
+      "household": "Hogar",
+      "non_food": "Otros productos",
+      "personal_care": "Cuidado personal",
+      "clothing": "Ropa",
+      "electronics": "Electrónica",
+      "pharmacy": "Farmacia",
+      "pet_supplies": "Mascotas",
+      "miscellaneous": "Varios",
+      "lumber": "Madera",
+      "tools": "Herramientas",
+      "fasteners": "Sujetadores",
+      "electrical": "Electricidad",
+      "plumbing": "Fontanería",
+      "paint_supplies": "Pintura y suministros",
+      "hardware": "Ferretería",
+      "garden_outdoor": "Jardín y exterior",
+      "building_materials": "Materiales de construcción",
+      "automotive": "Automoción"
+    }
   }
 }

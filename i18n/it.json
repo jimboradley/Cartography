@@ -366,5 +366,45 @@
     "admin_about_workspaces": "Gestiscono ogni spazio: aggiungono e rimuovono persone, ne cambiano il nome e l'icona oppure lo eliminano, anche se non ne fanno parte.",
     "admin_about_privacy": "Non vedono le liste delle altre persone a meno che non si uniscano allo spazio. Dopo essersi uniti compaiono nell'elenco dei suoi membri.",
     "admin_about_first": "Il primo account, creato da ADMIN_USER, è un amministratore."
+  },
+  "list_setup": {
+    "type": "Tipo di lista",
+    "sections": "Sezioni",
+    "selected": "{{count}} selezionate",
+    "edit_later": "Puoi modificare le sezioni in qualsiasi momento dopo aver creato la lista.",
+    "types": {
+      "grocery": "Spesa",
+      "general": "Acquisti generici",
+      "hardware": "Ferramenta",
+      "blank": "Vuota"
+    },
+    "section_names": {
+      "produce": "Produce",
+      "dairy_eggs": "Dairy & Eggs",
+      "bakery": "Bakery",
+      "meat_seafood": "Meat & Seafood",
+      "pantry": "Pantry",
+      "frozen": "Frozen",
+      "beverages": "Beverages",
+      "snacks": "Snacks",
+      "household": "Household",
+      "non_food": "Non-food",
+      "personal_care": "Personal Care",
+      "clothing": "Clothing",
+      "electronics": "Electronics",
+      "pharmacy": "Pharmacy",
+      "pet_supplies": "Pet Supplies",
+      "miscellaneous": "Miscellaneous",
+      "lumber": "Lumber",
+      "tools": "Tools",
+      "fasteners": "Fasteners",
+      "electrical": "Electrical",
+      "plumbing": "Plumbing",
+      "paint_supplies": "Paint & Supplies",
+      "hardware": "Hardware",
+      "garden_outdoor": "Garden & Outdoor",
+      "building_materials": "Building Materials",
+      "automotive": "Automotive"
+    }
   }
 }

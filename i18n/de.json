@@ -366,5 +366,45 @@
     "admin_about_workspaces": "Können alle Gruppen verwalten: Personen hinzufügen und entfernen, Name und Symbol ändern oder die Gruppe löschen, auch wenn sie selbst nicht dazugehören.",
     "admin_about_privacy": "Können die Listen anderer erst sehen, wenn sie der Gruppe beitreten. Nach dem Beitritt erscheinen sie in der Mitgliederliste.",
     "admin_about_first": "Das erste Konto, angelegt aus ADMIN_USER, ist ein Administrator."
+  },
+  "list_setup": {
+    "type": "Listentyp",
+    "sections": "Abschnitte",
+    "selected": "{{count}} ausgewählt",
+    "edit_later": "Du kannst die Abschnitte jederzeit nach dem Erstellen der Liste ändern.",
+    "types": {
+      "grocery": "Lebensmittel",
+      "general": "Allgemeine Einkäufe",
+      "hardware": "Baumarkt",
+      "blank": "Leer"
+    },
+    "section_names": {
+      "produce": "Obst und Gemüse",
+      "dairy_eggs": "Milchprodukte und Eier",
+      "bakery": "Bäckerei",
+      "meat_seafood": "Fleisch und Meeresfrüchte",
+      "pantry": "Vorratskammer",
+      "frozen": "Tiefkühlkost",
+      "beverages": "Getränke",
+      "snacks": "Snacks",
+      "household": "Haushalt",
+      "non_food": "Sonstiges",
+      "personal_care": "Körperpflege",
+      "clothing": "Kleidung",
+      "electronics": "Elektronik",
+      "pharmacy": "Apotheke",
+      "pet_supplies": "Tierbedarf",
+      "miscellaneous": "Verschiedenes",
+      "lumber": "Holz",
+      "tools": "Werkzeuge",
+      "fasteners": "Befestigungsmaterial",
+      "electrical": "Elektrik",
+      "plumbing": "Sanitär",
+      "paint_supplies": "Farbe und Zubehör",
+      "hardware": "Eisenwaren",
+      "garden_outdoor": "Garten und Außenbereich",
+      "building_materials": "Baumaterialien",
+      "automotive": "Autozubehör"
+    }
   }
 }

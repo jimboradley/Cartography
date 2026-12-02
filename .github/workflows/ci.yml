@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -51,6 +51,7 @@ jobs:
   browser:
     name: Docker and browser smoke tests
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     needs: unit
     steps:
       - name: Check out source
@@ -61,13 +62,67 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install Playwright
+      - name: Configure cached global npm packages
         run: |
-          npm install --global playwright@1.58.2
-          playwright install --with-deps chromium
+          npm config set prefix "$HOME/.npm-global"
+          echo "$HOME/.npm-global/bin" >> "$GITHUB_PATH"
+          echo "NODE_PATH=$HOME/.npm-global/lib/node_modules" >> "$GITHUB_ENV"
+
+      - name: Restore Playwright package cache
+        id: playwright-package-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.npm-global
+          key: ${{ runner.os }}-playwright-package-1.58.2
+
+      - name: Install Playwright
+        if: steps.playwright-package-cache.outputs.cache-hit != 'true'
+        run: npm install --global playwright@1.58.2
+
+      - name: Install Playwright system dependencies
+        run: playwright install-deps chromium
+
+      - name: Restore Playwright browser cache
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-1.58.2
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: playwright install chromium
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Prepare Go compiler cache
+        run: mkdir -p go-build-cache
+
+      - name: Restore Go compiler cache
+        uses: actions/cache@v6
+        with:
+          path: go-build-cache
+          key: cartography-go-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            cartography-go-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+
+      - name: Mount Go compiler cache into BuildKit
+        uses: reproducible-containers/buildkit-cache-dance@v3
+        with:
+          cache-map: |
+            {
+              "go-build-cache": "/root/.cache/go-build"
+            }
 
       - name: Build production Docker image
-        run: docker build --tag cartography-ci .
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: cartography-ci
+          cache-from: type=gha,scope=cartography-browser
+          cache-to: type=gha,scope=cartography-browser,mode=max
 
       - name: Start isolated application container
         run: |
@@ -91,7 +146,7 @@ jobs:
 
       - name: Run browser tests
         run: |
-          NODE_PATH="$(npm root --global)" node --test e2e/*.test.cjs
+          timeout 5m env NODE_PATH="$(npm root --global)" node --test e2e/*.test.cjs
 
       - name: Print application logs on failure
         if: failure()
@@ -116,15 +171,22 @@ jobs:
           ref: 47557dfbbf5c9e10da90ea993b1a1cf3413ed061
           path: cartography-home-assistant
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
       - name: Build Home Assistant test add-on with this application commit
-        run: |
-          docker build \
-            --file cartography-home-assistant/cartography-test/Dockerfile \
-            --build-arg CARTOGRAPHY_REPO="$CARTOGRAPHY_REPO" \
-            --build-arg CARTOGRAPHY_REF="$CARTOGRAPHY_REF" \
-            --build-arg CARTOGRAPHY_HA_REF=47557dfbbf5c9e10da90ea993b1a1cf3413ed061 \
-            --tag cartography-test-ci \
-            cartography-home-assistant/cartography-test
+        uses: docker/build-push-action@v7
+        with:
+          context: cartography-home-assistant/cartography-test
+          file: cartography-home-assistant/cartography-test/Dockerfile
+          load: true
+          tags: cartography-test-ci
+          build-args: |
+            CARTOGRAPHY_REPO=${{ env.CARTOGRAPHY_REPO }}
+            CARTOGRAPHY_REF=${{ env.CARTOGRAPHY_REF }}
+            CARTOGRAPHY_HA_REF=47557dfbbf5c9e10da90ea993b1a1cf3413ed061
+          cache-from: type=gha,scope=cartography-home-assistant
+          cache-to: type=gha,scope=cartography-home-assistant,mode=max
 
       - name: Start isolated Home Assistant test add-on
         run: |

@@ -366,5 +366,45 @@
     "admin_about_workspaces": "Ze beheren elke groep: personen toevoegen en verwijderen, de naam en het symbool wijzigen of de groep verwijderen, ook als ze er zelf geen lid van zijn.",
     "admin_about_privacy": "Ze zien de lijsten van anderen pas als ze lid worden van de groep. Daarna staan ze in de ledenlijst van de groep.",
     "admin_about_first": "Het eerste account, aangemaakt vanuit ADMIN_USER, is een beheerder."
+  },
+  "list_setup": {
+    "type": "Lijsttype",
+    "sections": "Secties",
+    "selected": "{{count}} geselecteerd",
+    "edit_later": "Je kunt de secties op elk moment na het aanmaken van de lijst wijzigen.",
+    "types": {
+      "grocery": "Boodschappen",
+      "general": "Algemene boodschappen",
+      "hardware": "Bouwmarkt",
+      "blank": "Leeg"
+    },
+    "section_names": {
+      "produce": "Produce",
+      "dairy_eggs": "Dairy & Eggs",
+      "bakery": "Bakery",
+      "meat_seafood": "Meat & Seafood",
+      "pantry": "Pantry",
+      "frozen": "Frozen",
+      "beverages": "Beverages",
+      "snacks": "Snacks",
+      "household": "Household",
+      "non_food": "Non-food",
+      "personal_care": "Personal Care",
+      "clothing": "Clothing",
+      "electronics": "Electronics",
+      "pharmacy": "Pharmacy",
+      "pet_supplies": "Pet Supplies",
+      "miscellaneous": "Miscellaneous",
+      "lumber": "Lumber",
+      "tools": "Tools",
+      "fasteners": "Fasteners",
+      "electrical": "Electrical",
+      "plumbing": "Plumbing",
+      "paint_supplies": "Paint & Supplies",
+      "hardware": "Hardware",
+      "garden_outdoor": "Garden & Outdoor",
+      "building_materials": "Building Materials",
+      "automotive": "Automotive"
+    }
   }
 }

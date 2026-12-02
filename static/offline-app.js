@@ -520,9 +520,11 @@
     if (typeof window.homePage === 'function') {
         const originalHomePage = window.homePage;
         window.homePage = function () {
-            return Object.assign(originalHomePage(), common, {
+            const page = originalHomePage();
+            return Object.assign(page, common, {
                 request: originalShoppingList().request,
                 crudHasLists: false,
+                isSubmittingList: false,
                 async init() {
                     if (this._crudStarted) return;
                     this._crudStarted = true;
@@ -554,12 +556,36 @@
                     container.dataset.crudSignature=signature;
                 },
                 async submitList() {
-                    if (!this.listName.trim()) return;
+                    const listName = this.listName.trim();
+                    if (this.isSubmittingList || !listName) return;
+                    const selectedIcon = this.selectedIcon;
+                    const selectedSections = [...new Set(this.selectedSections || [])];
+                    const editingList = this.editingList;
+                    this.isSubmittingList = true;
                     try {
-                        if (this.editingList) await this.crudUpdateList(this.editingList.id,this.listName,this.selectedIcon);
-                        else await this.crudMutate('list','create',undefined,{name:this.listName.trim(),icon:this.selectedIcon});
-                        this.showNewListModal=false; this.editingList=null; this.listName=''; this.listNameError='';
-                    } catch (_) { this.listNameError=t('error.update_failed'); }
+                        if (editingList) {
+                            await this.crudUpdateList(editingList.id,listName,selectedIcon);
+                        } else {
+                            // Create the list and all its sections in one IndexedDB transaction.
+                            // This prevents reloads or crashes from leaving an empty, half-configured list.
+                            await this.crudBatch([
+                                {entity:'list',action:'create',ref:'new-list',values:{name:listName,icon:selectedIcon}},
+                                ...selectedSections.map((name,index) => ({
+                                    entity:'section',
+                                    action:'create',
+                                    list_ref:'new-list',
+                                    values:{name,sort_order:index}
+                                }))
+                            ]);
+                        }
+                        this.showNewListModal=false;
+                        this.editingList=null;
+                        this.resetListSetup();
+                    } catch (_) {
+                        this.listNameError=t('error.update_failed');
+                    } finally {
+                        this.isSubmittingList = false;
+                    }
                 },
                 deleteList(id) { return this.crudDeleteList(id); },
                 moveList(id,direction) { return this.crudMoveList(id,direction); }

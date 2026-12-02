@@ -320,20 +320,49 @@
                 return await this._transact(record => {
                     record.importedLegacyIds ||= {};
                     let changed = false;
+                    const references = new Map();
                     const operations = inputs.map(input => {
-                        const legacyID = input?.legacy_id === undefined ? null : String(input.legacy_id);
+                        if (!input || typeof input !== 'object' || Array.isArray(input)) throw error('Invalid offline operation');
+                        const { entity, action } = input;
+                        if (!COLLECTION[entity] || !['create', 'update', 'delete'].includes(action)) throw error('Invalid offline operation');
+                        const hasRef = input.ref !== undefined;
+                        const hasListRef = input.list_ref !== undefined;
+                        if (hasRef && (entity !== 'list' || action !== 'create' || typeof input.ref !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(input.ref))) {
+                            throw error('References can only name list creation operations');
+                        }
+                        if (hasListRef && (entity !== 'section' || action !== 'create' || typeof input.list_ref !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(input.list_ref))) {
+                            throw error('List references can only be used by section creation operations');
+                        }
+                        if (hasRef && hasListRef) throw error('An operation cannot declare and consume a reference');
+                        if (hasRef && references.has(input.ref)) throw error('Duplicate offline operation reference');
+
+                        const legacyID = input.legacy_id === undefined ? null : String(input.legacy_id);
                         if (legacyID !== null && Object.prototype.hasOwnProperty.call(record.importedLegacyIds, legacyID)) {
+                            if (hasRef || hasListRef) throw error('Legacy imports cannot use batch references');
                             return clone(record.importedLegacyIds[legacyID]);
                         }
-                        const { entity, action } = input || {};
-                        if (!COLLECTION[entity] || !['create', 'update', 'delete'].includes(action)) throw error('Invalid offline operation');
-                        const values = validateValues(entity, action, input.values || {});
+
+                        const rawValues = input.values || {};
+                        let values;
+                        if (hasListRef) {
+                            if (!rawValues || typeof rawValues !== 'object' || Array.isArray(rawValues) || Object.prototype.hasOwnProperty.call(rawValues, 'list_id')) {
+                                throw error('Do not supply list_id when using list_ref');
+                            }
+                            const referencedListID = references.get(input.list_ref);
+                            if (!Number.isSafeInteger(referencedListID) || referencedListID >= 0) {
+                                throw error('List reference must name an earlier list creation operation');
+                            }
+                            values = validateValues(entity, action, { ...rawValues, list_id: referencedListID });
+                        } else {
+                            values = validateValues(entity, action, rawValues);
+                        }
                         const id = action === 'create' ? record.next_temp_id-- : input.entity_id;
                         if (!validID(id)) throw error('Entity ID must be a nonzero integer');
                         const operation = remapOperation({ id: uuid(), entity, action, entity_id: id, values }, record.aliases);
                         if (action === 'create') operation.values = defaults(record.state, entity, operation.values);
                         apply(record.state, operation);
                         record.operations.push(operation);
+                        if (hasRef) references.set(input.ref, id);
                         if (legacyID !== null) record.importedLegacyIds[legacyID] = clone(operation);
                         changed = true;
                         return clone(operation);

@@ -366,5 +366,45 @@
     "admin_about_workspaces": "Керують кожним простором: додають і прибирають людей, змінюють назву та іконку або видаляють його, навіть якщо самі до нього не належать.",
     "admin_about_privacy": "Не бачать чужих списків, доки не приєднаються до простору. Після приєднання вони з'являються у списку його учасників.",
     "admin_about_first": "Перший обліковий запис, створений з ADMIN_USER, є адміністратором."
+  },
+  "list_setup": {
+    "type": "Тип списку",
+    "sections": "Розділи",
+    "selected": "Вибрано: {{count}}",
+    "edit_later": "Ви можете змінити розділи будь-коли після створення списку.",
+    "types": {
+      "grocery": "Продукти",
+      "general": "Загальні покупки",
+      "hardware": "Господарський магазин",
+      "blank": "Порожній"
+    },
+    "section_names": {
+      "produce": "Produce",
+      "dairy_eggs": "Dairy & Eggs",
+      "bakery": "Bakery",
+      "meat_seafood": "Meat & Seafood",
+      "pantry": "Pantry",
+      "frozen": "Frozen",
+      "beverages": "Beverages",
+      "snacks": "Snacks",
+      "household": "Household",
+      "non_food": "Non-food",
+      "personal_care": "Personal Care",
+      "clothing": "Clothing",
+      "electronics": "Electronics",
+      "pharmacy": "Pharmacy",
+      "pet_supplies": "Pet Supplies",
+      "miscellaneous": "Miscellaneous",
+      "lumber": "Lumber",
+      "tools": "Tools",
+      "fasteners": "Fasteners",
+      "electrical": "Electrical",
+      "plumbing": "Plumbing",
+      "paint_supplies": "Paint & Supplies",
+      "hardware": "Hardware",
+      "garden_outdoor": "Garden & Outdoor",
+      "building_materials": "Building Materials",
+      "automotive": "Automotive"
+    }
   }
 }

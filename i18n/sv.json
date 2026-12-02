@@ -366,5 +366,45 @@
     "admin_about_workspaces": "Hanterar alla grupper: lägger till och tar bort personer, ändrar namn och ikon eller raderar gruppen, även om de själva inte tillhör den.",
     "admin_about_privacy": "Kan inte se andras listor om de inte går med i gruppen. När de har gått med syns de i gruppens medlemslista.",
     "admin_about_first": "Det första kontot, skapat från ADMIN_USER, är en administratör."
+  },
+  "list_setup": {
+    "type": "Listtyp",
+    "sections": "Avsnitt",
+    "selected": "{{count}} valda",
+    "edit_later": "Du kan ändra avsnitten när som helst efter att listan har skapats.",
+    "types": {
+      "grocery": "Matvaror",
+      "general": "Allmän shopping",
+      "hardware": "Järnhandel",
+      "blank": "Tom"
+    },
+    "section_names": {
+      "produce": "Produce",
+      "dairy_eggs": "Dairy & Eggs",
+      "bakery": "Bakery",
+      "meat_seafood": "Meat & Seafood",
+      "pantry": "Pantry",
+      "frozen": "Frozen",
+      "beverages": "Beverages",
+      "snacks": "Snacks",
+      "household": "Household",
+      "non_food": "Non-food",
+      "personal_care": "Personal Care",
+      "clothing": "Clothing",
+      "electronics": "Electronics",
+      "pharmacy": "Pharmacy",
+      "pet_supplies": "Pet Supplies",
+      "miscellaneous": "Miscellaneous",
+      "lumber": "Lumber",
+      "tools": "Tools",
+      "fasteners": "Fasteners",
+      "electrical": "Electrical",
+      "plumbing": "Plumbing",
+      "paint_supplies": "Paint & Supplies",
+      "hardware": "Hardware",
+      "garden_outdoor": "Garden & Outdoor",
+      "building_materials": "Building Materials",
+      "automotive": "Automotive"
+    }
   }
 }

@@ -366,5 +366,45 @@
     "admin_about_workspaces": "همه فضاها را مدیریت می‌کنند: افراد را اضافه و حذف می‌کنند، نام و آیکن را تغییر می‌دهند یا فضا را حذف می‌کنند، حتی اگر خودشان عضو آن نباشند.",
     "admin_about_privacy": "لیست‌های دیگران را نمی‌بینند، مگر اینکه به فضا بپیوندند. پس از پیوستن، در فهرست اعضای آن ظاهر می‌شوند.",
     "admin_about_first": "اولین اکانت که از ADMIN_USER ساخته می‌شود، مدیر است."
+  },
+  "list_setup": {
+    "type": "نوع فهرست",
+    "sections": "بخش‌ها",
+    "selected": "{{count}} مورد انتخاب‌شده",
+    "edit_later": "پس از ایجاد فهرست، هر زمان می‌توانید بخش‌ها را تغییر دهید.",
+    "types": {
+      "grocery": "خواربار",
+      "general": "خرید عمومی",
+      "hardware": "ابزارفروشی",
+      "blank": "خالی"
+    },
+    "section_names": {
+      "produce": "Produce",
+      "dairy_eggs": "Dairy & Eggs",
+      "bakery": "Bakery",
+      "meat_seafood": "Meat & Seafood",
+      "pantry": "Pantry",
+      "frozen": "Frozen",
+      "beverages": "Beverages",
+      "snacks": "Snacks",
+      "household": "Household",
+      "non_food": "Non-food",
+      "personal_care": "Personal Care",
+      "clothing": "Clothing",
+      "electronics": "Electronics",
+      "pharmacy": "Pharmacy",
+      "pet_supplies": "Pet Supplies",
+      "miscellaneous": "Miscellaneous",
+      "lumber": "Lumber",
+      "tools": "Tools",
+      "fasteners": "Fasteners",
+      "electrical": "Electrical",
+      "plumbing": "Plumbing",
+      "paint_supplies": "Paint & Supplies",
+      "hardware": "Hardware",
+      "garden_outdoor": "Garden & Outdoor",
+      "building_materials": "Building Materials",
+      "automotive": "Automotive"
+    }
   }
 }

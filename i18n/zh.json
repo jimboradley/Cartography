@@ -366,5 +366,45 @@
     "admin_about_workspaces": "管理每个空间：添加和移除成员、修改名称和图标，或删除空间，即使自己不在其中。",
     "admin_about_privacy": "除非加入空间，否则看不到他人的列表。加入后会出现在该空间的成员列表中。",
     "admin_about_first": "通过 ADMIN_USER 创建的第一个账户是管理员。"
+  },
+  "list_setup": {
+    "type": "清单类型",
+    "sections": "分区",
+    "selected": "已选择 {{count}} 项",
+    "edit_later": "创建清单后，您可以随时更改分区。",
+    "types": {
+      "grocery": "杂货",
+      "general": "综合购物",
+      "hardware": "五金店",
+      "blank": "空白"
+    },
+    "section_names": {
+      "produce": "Produce",
+      "dairy_eggs": "Dairy & Eggs",
+      "bakery": "Bakery",
+      "meat_seafood": "Meat & Seafood",
+      "pantry": "Pantry",
+      "frozen": "Frozen",
+      "beverages": "Beverages",
+      "snacks": "Snacks",
+      "household": "Household",
+      "non_food": "Non-food",
+      "personal_care": "Personal Care",
+      "clothing": "Clothing",
+      "electronics": "Electronics",
+      "pharmacy": "Pharmacy",
+      "pet_supplies": "Pet Supplies",
+      "miscellaneous": "Miscellaneous",
+      "lumber": "Lumber",
+      "tools": "Tools",
+      "fasteners": "Fasteners",
+      "electrical": "Electrical",
+      "plumbing": "Plumbing",
+      "paint_supplies": "Paint & Supplies",
+      "hardware": "Hardware",
+      "garden_outdoor": "Garden & Outdoor",
+      "building_materials": "Building Materials",
+      "automotive": "Automotive"
+    }
   }
 }
