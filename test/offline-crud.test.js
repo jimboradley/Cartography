@@ -661,8 +661,8 @@ test('list setup parent and preset sections commit atomically with a batch refer
     const { client, storage } = await model({ snapshot: blank() });
     const operations = await client.mutateMany([
         { entity: 'list', action: 'create', ref: 'setup-list', values: { name: 'Hardware', icon: '🛠️' } },
-        { entity: 'section', action: 'create', list_ref: 'setup-list', values: { list_id: 1, name: 'Tools', sort_order: 0 } },
-        { entity: 'section', action: 'create', list_ref: 'setup-list', values: { list_id: 1, name: 'Plumbing', sort_order: 1 } }
+        { entity: 'section', action: 'create', list_ref: 'setup-list', values: { name: 'Tools', sort_order: 0 } },
+        { entity: 'section', action: 'create', list_ref: 'setup-list', values: { name: 'Plumbing', sort_order: 1 } }
     ]);
     const state = client.getState();
     assert.equal(state.lists.length, 1);
@@ -679,8 +679,48 @@ test('a failed parent-child setup batch leaves no partial list or sections', asy
     storage.fail();
     await assert.rejects(client.mutateMany([
         { entity: 'list', action: 'create', ref: 'setup-list', values: { name: 'Hardware', icon: '🛠️' } },
-        { entity: 'section', action: 'create', list_ref: 'setup-list', values: { list_id: 1, name: 'Tools', sort_order: 0 } }
+        { entity: 'section', action: 'create', list_ref: 'setup-list', values: { name: 'Tools', sort_order: 0 } }
     ]), /quota/);
     assert.deepEqual(client.getState(), blank());
     assert.equal(client.pendingCount, 0);
 });
+
+test('batch list references are restricted to earlier list creates and section creates', async () => {
+    const invalidBatches = [
+        [
+            { entity: 'section', action: 'create', list_ref: 'later-list', values: { name: 'Tools' } },
+            { entity: 'list', action: 'create', ref: 'later-list', values: { name: 'Hardware' } }
+        ],
+        [
+            { entity: 'list', action: 'create', ref: 'duplicate', values: { name: 'First' } },
+            { entity: 'list', action: 'create', ref: 'duplicate', values: { name: 'Second' } }
+        ],
+        [
+            { entity: 'item', action: 'create', ref: 'not-a-list', values: { name: 'Milk', section_id: 2 } }
+        ],
+        [
+            { entity: 'list', action: 'create', ref: 'bad ref', values: { name: 'Hardware' } }
+        ],
+        [
+            { entity: 'list', action: 'create', ref: 'parent', values: { name: 'Hardware' } },
+            { entity: 'item', action: 'create', list_ref: 'parent', values: { name: 'Milk', section_id: 2 } }
+        ],
+        [
+            { entity: 'list', action: 'create', ref: 'parent', values: { name: 'Hardware' } },
+            { entity: 'section', action: 'create', list_ref: 'parent', values: { name: 'Tools', list_id: 1 } }
+        ],
+        [
+            { entity: 'list', action: 'create', ref: 'parent', values: { name: 'Hardware' } },
+            { entity: 'section', action: 'create', list_ref: 'missing', values: { name: 'Tools' } }
+        ]
+    ];
+    for (const operations of invalidBatches) {
+        const { client, storage } = await model({ snapshot: blank() });
+        const before = storage.read();
+        await assert.rejects(client.mutateMany(operations));
+        assert.deepEqual(storage.read(), before, 'invalid references must not persist partial operations');
+        assert.deepEqual(client.getState(), blank(), 'invalid references must not expose partial state');
+        assert.equal(client.pendingCount, 0);
+    }
+});
+
