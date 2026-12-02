@@ -574,7 +574,7 @@
                                     entity:'section',
                                     action:'create',
                                     list_ref:'new-list',
-                                    values:{list_id:1,name,sort_order:index}
+                                    values:{name,sort_order:index}
                                 }))
                             ]);
                         }
