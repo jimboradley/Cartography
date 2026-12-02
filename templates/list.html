@@ -210,10 +210,9 @@
                     @submit.prevent="$data.submitAddItemForm($el)"
                     class="flex items-center gap-3"
                 >
-                    <select name="section_id" x-ref="desktopSectionSelect" required
-                        class="w-40 border border-stone-200 dark:border-stone-600 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 focus:border-transparent bg-stone-50 dark:bg-stone-700 text-stone-700 dark:text-stone-200">
+                    <select name="section_id" x-ref="desktopSectionSelect" required class="hidden">
                         {{range $index, $section := .Sections}}
-                        <option value="{{$section.ID}}" {{if eq $index 0}}selected{{end}}>{{$section.Name}}</option>
+                        <option value="{{$section.ID}}" {{if eq $section.Name "Uncategorized"}}selected{{end}}>{{$section.Name}}</option>
                         {{end}}
                     </select>
                     <div class="flex-1 relative">
@@ -236,6 +235,7 @@
                                     :class="index === selectedSuggestionIndex ? 'bg-pink-50 dark:bg-pink-900/30' : 'hover:bg-stone-50 dark:hover:bg-stone-700'"
                                     class="w-full text-left px-4 py-2.5 text-sm flex items-center justify-between border-b border-stone-100 dark:border-stone-700 last:border-b-0">
                                     <span x-text="suggestion.name" class="text-stone-700 dark:text-stone-200"></span>
+                                    <span x-show="suggestion.last_section_name" x-text="suggestion.last_section_name" class="text-xs text-stone-400 dark:text-stone-500"></span>
                                     <span class="text-xs text-stone-400 dark:text-stone-500" x-text="suggestion.usage_count + 'x'"></span>
                                 </button>
                             </template>
@@ -385,14 +385,13 @@
                 @submit.prevent="$data.submitAddItemFormMobile($el)"
                 class="space-y-4"
             >
-                <select name="section_id" x-ref="mobileSectionSelect" required
-                    class="w-full border border-stone-200 dark:border-stone-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400 bg-stone-50 dark:bg-stone-700 text-stone-800 dark:text-stone-100">
+                <select name="section_id" x-ref="mobileSectionSelect" required class="hidden">
                     {{range $index, $section := .Sections}}
-                    <option value="{{$section.ID}}" {{if eq $index 0}}selected{{end}}>{{$section.Name}}</option>
+                    <option value="{{$section.ID}}" {{if eq $section.Name "Uncategorized"}}selected{{end}}>{{$section.Name}}</option>
                     {{end}}
                 </select>
                 <div class="relative">
-                    <input type="text" name="name" x-ref="itemNameInput" :placeholder="t('items.what_to_buy')" maxlength="200" required
+                    <input type="text" name="name" x-ref="itemNameInput" x-effect="if (showAddItem) $nextTick(() => $el.focus())" :placeholder="t('items.what_to_buy')" maxlength="200" required
                         @input="fetchSuggestions($event.target.value)"
                         @keydown="handleSuggestionKeydown($event)"
                         @blur="hideSuggestionsDelayed()"
@@ -411,6 +410,7 @@
                                 :class="index === selectedSuggestionIndex ? 'bg-pink-50 dark:bg-pink-900/30' : 'hover:bg-stone-50 dark:hover:bg-stone-700'"
                                 class="w-full text-left px-4 py-2.5 flex items-center justify-between border-b border-stone-100 dark:border-stone-700 last:border-0">
                                 <span class="text-sm text-stone-700 dark:text-stone-200" x-text="suggestion.name"></span>
+                                <span x-show="suggestion.last_section_name" x-text="suggestion.last_section_name" class="text-xs text-stone-400 dark:text-stone-500"></span>
                                 <span class="text-xs text-stone-400 dark:text-stone-500" x-text="suggestion.usage_count + 'x'"></span>
                             </button>
                         </template>

@@ -2,7 +2,7 @@
 class OfflineStorage {
     constructor() {
         this.dbName = 'koffan-offline';
-        this.dbVersion = 5;  // Must be >= existing version in browser
+        this.dbVersion = 6;  // Must be >= existing version in browser
         this.db = null;
         this.initPromise = null;
     }
@@ -58,10 +58,16 @@ class OfflineStorage {
                     db.createObjectStore('sync_metadata', { keyPath: 'key' });
                 }
 
-                // Suggestions store for auto-completion
+                // Workspace-wide suggestions retained for legacy callers.
                 if (!db.objectStoreNames.contains('suggestions')) {
                     const suggestionsStore = db.createObjectStore('suggestions', { keyPath: 'name' });
                     suggestionsStore.createIndex('usage_count', 'usage_count');
+                }
+
+                // List-specific suggestions keep each list's learned section assignment.
+                if (!db.objectStoreNames.contains('list_suggestions')) {
+                    const listSuggestionsStore = db.createObjectStore('list_suggestions', { keyPath: 'key' });
+                    listSuggestionsStore.createIndex('list_id', 'list_id');
                 }
             };
         }).finally(() => {
@@ -260,25 +266,34 @@ class OfflineStorage {
 
     // ===== SUGGESTIONS CACHE METHODS =====
 
-    async saveSuggestions(suggestions) {
+    async saveSuggestions(suggestions, listId = null) {
         if (!this.db) await this.init();
 
+        const storeName = listId === null || listId === undefined ? 'suggestions' : 'list_suggestions';
         return new Promise((resolve, reject) => {
-            const tx = this.db.transaction('suggestions', 'readwrite');
-            const store = tx.objectStore('suggestions');
+            const tx = this.db.transaction(storeName, 'readwrite');
+            const store = tx.objectStore(storeName);
 
-            // Clear existing data
-            store.clear();
-
-            // Add new data
-            for (const suggestion of suggestions) {
-                store.add(suggestion);
+            if (storeName === 'suggestions') {
+                store.clear();
+                for (const suggestion of suggestions) store.put(suggestion);
+            } else {
+                const index = store.index('list_id');
+                const request = index.getAllKeys(String(listId));
+                request.onsuccess = () => {
+                    for (const key of request.result || []) store.delete(key);
+                    for (const suggestion of suggestions) {
+                        store.put({
+                            ...suggestion,
+                            key: `${listId}:${String(suggestion.name).trim().toLowerCase()}`,
+                            list_id: String(listId)
+                        });
+                    }
+                };
+                request.onerror = () => reject(request.error);
             }
 
-            tx.oncomplete = () => {
-                console.log('[OfflineStorage] Suggestions cached:', suggestions.length);
-                resolve();
-            };
+            tx.oncomplete = () => resolve();
             tx.onerror = () => reject(tx.error);
             tx.onabort = () => reject(tx.error || new Error('Offline suggestions write aborted'));
         });
@@ -359,42 +374,68 @@ class OfflineStorage {
         return 0; // No match
     }
 
-    async getSuggestions(query) {
+    async getSuggestions(query, listId = null) {
         if (!this.db) await this.init();
 
         return new Promise((resolve, reject) => {
-            const tx = this.db.transaction('suggestions', 'readonly');
-            const store = tx.objectStore('suggestions');
+            const hasList = listId !== null && listId !== undefined;
+            const storeNames = hasList ? ['suggestions', 'list_suggestions'] : ['suggestions'];
+            const tx = this.db.transaction(storeNames, 'readonly');
+            const globalRequest = tx.objectStore('suggestions').getAll();
+            let globalResults = [];
+            let listResults = [];
+            let completed = 0;
+            const expected = hasList ? 2 : 1;
 
-            const request = store.getAll();
-            request.onsuccess = () => {
-                let results = request.result || [];
+            const finish = () => {
+                completed++;
+                if (completed !== expected) return;
 
-                // Score and filter suggestions
-                if (query && query.length > 0) {
+                // Global history supplies cross-list matches; the current list's
+                // cache overrides it wherever a local assignment has been learned.
+                const byName = new Map();
+                const keyFor = suggestion => String(suggestion.name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+                for (const suggestion of globalResults) byName.set(keyFor(suggestion), suggestion);
+                for (const suggestion of listResults) byName.set(keyFor(suggestion), suggestion);
+
+                const normalizedQuery = String(query || '').trim().replace(/\s+/g, ' ');
+                let results = Array.from(byName.values());
+                if (normalizedQuery.length > 0) {
                     const scored = results
-                        .map(s => ({
-                            suggestion: s,
-                            score: this._scoreSuggestion(s.name, query) + Math.floor(s.usage_count / 10)
+                        .map(suggestion => ({
+                            suggestion,
+                            score: this._scoreSuggestion(suggestion.name, normalizedQuery) + Math.floor((suggestion.usage_count || 0) / 10)
                         }))
                         .filter(item => item.score > 0);
-
-                    // Sort by score descending, then by usage_count descending
                     scored.sort((a, b) => {
                         if (a.score !== b.score) return b.score - a.score;
-                        return b.suggestion.usage_count - a.suggestion.usage_count;
+                        return (b.suggestion.usage_count || 0) - (a.suggestion.usage_count || 0);
                     });
-
                     results = scored.slice(0, 10).map(item => item.suggestion);
                 } else {
-                    // No query - just sort by usage_count
-                    results.sort((a, b) => b.usage_count - a.usage_count);
+                    results.sort((a, b) => (b.usage_count || 0) - (a.usage_count || 0));
                     results = results.slice(0, 10);
                 }
-
                 resolve(results);
             };
-            request.onerror = () => reject(request.error);
+
+            globalRequest.onsuccess = () => {
+                globalResults = globalRequest.result || [];
+                finish();
+            };
+            globalRequest.onerror = () => reject(globalRequest.error);
+
+            if (hasList) {
+                const listRequest = tx.objectStore('list_suggestions').index('list_id').getAll(String(listId));
+                listRequest.onsuccess = () => {
+                    listResults = listRequest.result || [];
+                    finish();
+                };
+                listRequest.onerror = () => reject(listRequest.error);
+            }
+
+            tx.onerror = () => reject(tx.error);
+            tx.onabort = () => reject(tx.error || new Error('Offline suggestions read aborted'));
         });
     }
 

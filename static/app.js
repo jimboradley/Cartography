@@ -327,6 +327,24 @@ function shoppingList() {
 
         async init() {
             await this.initOffline();
+
+            // Populate the hidden section fields before either add form can submit.
+            // The offline cache is scoped to the current list; online refresh is
+            // authoritative and also refreshes the move menus.
+            if (this.isOnline) {
+                await this.refreshSectionSelectsFromServer();
+            } else {
+                try {
+                    const listId = this.currentListId();
+                    const cachedSections = this.crudState().sections.filter(section =>
+                        String(section.list_id) === String(listId)
+                    );
+                    this.updateSectionSelects(cachedSections);
+                } catch (error) {
+                    console.warn('[App] Could not restore section choices from offline cache:', error);
+                }
+            }
+
             this.initWebSocket();
             this.initCompletedSectionsStore();
             this.initLocalActionTracking();
@@ -1296,7 +1314,8 @@ function shoppingList() {
                 // Clear all options
                 select.innerHTML = '';
 
-                // Add new options (first will be selected by default by browser)
+                // Add new options, preferring Uncategorized until an item suggestion
+                // supplies a learned section for this list.
                 sections.forEach((section) => {
                     const opt = document.createElement('option');
                     opt.value = section.id;
@@ -1304,9 +1323,12 @@ function shoppingList() {
                     select.appendChild(opt);
                 });
 
-                // Restore previous value if still exists
+                // Restore a valid current value, otherwise use the fallback section.
                 if (currentValue && sections.some(s => s.id == currentValue)) {
                     select.value = currentValue;
+                } else {
+                    const fallback = sections.find(section => section.name?.trim().toLowerCase() === 'uncategorized');
+                    if (fallback) select.value = fallback.id;
                 }
             });
         },
@@ -1967,10 +1989,18 @@ function shoppingList() {
             // Cache suggestions for offline use (run in background)
             if (this.isOnline) {
                 try {
-                    const response = await fetch('/api/suggestions?limit=100');
-                    if (response.ok) {
-                        const suggestions = await response.json();
-                        await window.offlineStorage.saveSuggestions(suggestions);
+                    const listId = this.currentListId();
+                    const globalResponse = await fetch('/api/suggestions?limit=100');
+                    if (globalResponse.ok) {
+                        const globalSuggestions = await globalResponse.json();
+                        await window.offlineStorage.saveSuggestions(globalSuggestions);
+                    }
+                    if (listId) {
+                        const listResponse = await fetch(`/api/suggestions?limit=100&list_id=${encodeURIComponent(listId)}`);
+                        if (listResponse.ok) {
+                            const listSuggestions = await listResponse.json();
+                            await window.offlineStorage.saveSuggestions(listSuggestions, listId);
+                        }
                     }
                 } catch (error) {
                     console.error('[App] Failed to cache suggestions:', error);
@@ -1995,13 +2025,13 @@ function shoppingList() {
             this._suggestionTimer = setTimeout(async () => {
                 try {
                     if (this.isOnline) {
-                        const response = await fetch(`/api/suggestions?q=${encodeURIComponent(query)}&limit=8`);
+                        const response = await fetch(`/api/suggestions?q=${encodeURIComponent(query)}&limit=8&list_id=${encodeURIComponent(this.currentListId() || '')}`);
                         if (response.ok) {
                             this.suggestions = await response.json();
                         }
                     } else {
                         // Offline: search in cached suggestions
-                        this.suggestions = await window.offlineStorage.getSuggestions(query);
+                        this.suggestions = await window.offlineStorage.getSuggestions(query, this.currentListId());
                     }
                     this.showSuggestions = this.suggestions && this.suggestions.length > 0;
                     this.selectedSuggestionIndex = -1;
@@ -2014,121 +2044,54 @@ function shoppingList() {
         },
 
         async selectSuggestion(suggestion, inputRef = null, selectRef = null) {
-            // Fill the input with suggestion name
             this.itemNameInput = suggestion.name;
 
-            // Update the input - prefer passed ref, fallback to selectors
             if (inputRef) {
                 inputRef.value = suggestion.name;
             } else {
                 const desktopInput = document.getElementById('item-name-input');
-                if (desktopInput) {
-                    desktopInput.value = suggestion.name;
-                }
-                const mobileInput = this.$refs.itemNameInput;
-                if (mobileInput) {
-                    mobileInput.value = suggestion.name;
-                }
+                if (desktopInput) desktopInput.value = suggestion.name;
+                if (this.$refs.itemNameInput) this.$refs.itemNameInput.value = suggestion.name;
             }
 
-            // Get the target select element
+            const mobileInput = inputRef === this.$refs.itemNameInput ||
+                document.activeElement === this.$refs.itemNameInput;
             const targetSelect = selectRef ||
-                document.querySelector('#add-item-form select[name="section_id"]') ||
-                this.$refs.mobileSectionSelect;
+                (mobileInput ? this.$refs.mobileSectionSelect : this.$refs.desktopSectionSelect) ||
+                document.querySelector('#add-item-form select[name="section_id"]');
 
-            if (!targetSelect) {
-                this.showSuggestions = false;
-                this.suggestions = [];
-                this.selectedSuggestionIndex = -1;
-                return;
-            }
-
-            // Auto-select section with smart mapping
-            if (suggestion.last_section_id) {
+            if (targetSelect) {
                 const options = Array.from(targetSelect.options);
+                const normalizedName = value => (value || '').trim().toLocaleLowerCase();
+                let selected = false;
 
-                // 1. Try exact ID match (same section)
-                const exactMatch = options.find(opt => opt.value == suggestion.last_section_id);
-                if (exactMatch) {
-                    targetSelect.value = suggestion.last_section_id;
-                    this.showSuggestions = false;
-                    this.suggestions = [];
-                    this.selectedSuggestionIndex = -1;
-                    return;
+                // Exact section IDs identify a section in this same list. Otherwise,
+                // map the cross-list preference by section name when possible.
+                if (suggestion.last_section_id) {
+                    const exactMatch = options.find(option => option.value == suggestion.last_section_id);
+                    if (exactMatch) {
+                        targetSelect.value = exactMatch.value;
+                        selected = true;
+                    }
                 }
 
-                // 2. Try matching by section name (for cross-list suggestions)
-                if (suggestion.last_section_name) {
-                    const nameMatch = options.find(opt =>
-                        opt.textContent.toLowerCase().trim() === suggestion.last_section_name.toLowerCase().trim()
+                if (!selected && suggestion.last_section_name) {
+                    const nameMatch = options.find(option =>
+                        normalizedName(option.textContent) === normalizedName(suggestion.last_section_name)
                     );
                     if (nameMatch) {
                         targetSelect.value = nameMatch.value;
-                        this.showSuggestions = false;
-                        this.suggestions = [];
-                        this.selectedSuggestionIndex = -1;
-                        return;
+                        selected = true;
                     }
                 }
 
-                // 3. Section not found - apply user preference
-                const mode = this.historySectionMode || 'use_first_section';
-
-                if (mode === 'auto_create_section' && suggestion.last_section_name && this.isOnline) {
-                    // Create new section with the same name (only when online)
-                    try {
-                        const createResponse = await fetch('/sections', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                            body: `name=${encodeURIComponent(suggestion.last_section_name)}`
-                        });
-
-                        if (createResponse.ok) {
-                            // Fetch updated sections list to get the new ID
-                            const listId = this.currentListId();
-                            const sectionsListUrl = listId ? `/sections/list?format=json&list_id=${listId}` : '/sections/list?format=json';
-                            const listResponse = await fetch(sectionsListUrl);
-                            if (listResponse.ok) {
-                                const sections = await listResponse.json();
-                                // Find the newly created section by name
-                                const newSection = sections.find(s =>
-                                    s.name.toLowerCase().trim() === suggestion.last_section_name.toLowerCase().trim()
-                                );
-
-                                if (newSection) {
-                                    // Update all section dropdowns on the page
-                                    document.querySelectorAll('select[name="section_id"]').forEach(select => {
-                                        // Check if option already exists
-                                        const exists = Array.from(select.options).some(opt => opt.value == newSection.id);
-                                        if (!exists) {
-                                            const option = document.createElement('option');
-                                            option.value = newSection.id;
-                                            option.textContent = newSection.name;
-                                            select.appendChild(option);
-                                        }
-                                    });
-
-                                    // Select the new section in target dropdown
-                                    targetSelect.value = newSection.id;
-
-                                    // Also update the main sections list if visible (trigger HTMX refresh)
-                                    const sectionsList = document.getElementById('sections-list');
-                                    if (sectionsList) {
-                                        htmx.trigger(sectionsList, 'refresh');
-                                    }
-                                }
-                            }
-
-                            this.showSuggestions = false;
-                            this.suggestions = [];
-                            this.selectedSuggestionIndex = -1;
-                            return;
-                        }
-                    } catch (e) {
-                        console.error('[App] Failed to create section:', e);
-                    }
+                // New or unmapped items always start in the built-in fallback section.
+                if (!selected) {
+                    const fallback = options.find(option =>
+                        normalizedName(option.textContent) === 'uncategorized'
+                    ) || options[0];
+                    if (fallback) targetSelect.value = fallback.value;
                 }
-                // else: use_first_section - keep default selection (first option)
             }
 
             this.showSuggestions = false;
@@ -2608,11 +2571,12 @@ function shoppingList() {
 
         // Clear the desktop add form after a submit, keeping the section selected.
         _resetDesktopAddForm(form) {
-            const sectionValue = form.querySelector('select[name="section_id"]').value;
+            const sectionSelect = form.querySelector('select[name="section_id"]');
+            const fallback = Array.from(sectionSelect.options).find(option => option.textContent.trim().toLowerCase() === 'uncategorized');
+            if (fallback) sectionSelect.value = fallback.value;
             form.querySelector('input[name="name"]').value = '';
             const descInput = form.querySelector('input[name="description"]');
             if (descInput) descInput.value = '';
-            form.querySelector('select[name="section_id"]').value = sectionValue;
             this.addItemQuantity = 0;
             setTimeout(() => form.querySelector('input[name="name"]')?.focus(), 50);
         },
@@ -2693,9 +2657,15 @@ function shoppingList() {
             this.addItemQuantity = 0;
             if (!this.addMore) {
                 form.reset();
+                const sectionSelect = form.querySelector('[name=section_id]');
+                const fallback = Array.from(sectionSelect.options).find(option => option.textContent.trim().toLowerCase() === 'uncategorized');
+                if (fallback) sectionSelect.value = fallback.value;
                 this.showAddItem = false;
             } else {
                 form.querySelector('[name=name]').value = '';
+                const sectionSelect = form.querySelector('[name=section_id]');
+                const fallback = Array.from(sectionSelect.options).find(option => option.textContent.trim().toLowerCase() === 'uncategorized');
+                if (fallback) sectionSelect.value = fallback.value;
                 const descInput = form.querySelector('[name=description]');
                 if (descInput) descInput.value = '';
                 setTimeout(() => form.querySelector('[name=name]')?.focus(), 150);
@@ -2716,12 +2686,12 @@ function shoppingList() {
             this._quickAddSuggestionTimer = setTimeout(async () => {
                 try {
                     if (this.isOnline) {
-                        const response = await fetch(`/api/suggestions?q=${encodeURIComponent(query)}&limit=8`);
+                        const response = await fetch(`/api/suggestions?q=${encodeURIComponent(query)}&limit=8&list_id=${encodeURIComponent(this.currentListId() || '')}`);
                         if (response.ok) {
                             this.quickAddSuggestions = await response.json();
                         }
                     } else {
-                        this.quickAddSuggestions = await window.offlineStorage.getSuggestions(query);
+                        this.quickAddSuggestions = await window.offlineStorage.getSuggestions(query, this.currentListId());
                     }
                     this.showQuickAddSuggestions = this.quickAddSuggestions && this.quickAddSuggestions.length > 0;
                     this.selectedQuickAddSuggestionIndex = -1;

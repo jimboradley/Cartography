@@ -153,7 +153,10 @@
         },
         async crudCreateList(form) {
             const values = Object.fromEntries(new FormData(form));
-            await this.crudMutate('list', 'create', undefined, { name: values.name.trim(), icon: values.icon || '🛒' });
+            await this.crudBatch([
+                { entity: 'list', action: 'create', values: { name: values.name.trim(), icon: values.icon || '🛒' }, ref: 'new-list' },
+                { entity: 'section', action: 'create', values: { name: 'Uncategorized' }, list_ref: 'new-list' }
+            ]);
             form.reset();
         },
         async crudUpdateList(id, name, icon) {
@@ -221,7 +224,20 @@
                     operation = {entity:'item',action:'update',entity_id:id,values:{section_id:Number(body.get('section_id')),sort_order:Number(body.get('position') || 0)}};
                 }
                 if (!operation) throw new Error('Unsupported pending legacy action: ' + action.type);
-                await this._crud.mutate({...operation, legacy_id:String(action.id)});
+                const migrated = await this._crud.mutate({...operation, legacy_id:String(action.id)});
+                if (entity === 'list' && operation.action === 'create') {
+                    const listId = migrated.entity_id;
+                    const hasFallback = this._crud.getState().sections.some(section =>
+                        section.list_id === listId && section.name?.trim().toLowerCase() === 'uncategorized'
+                    );
+                    if (!hasFallback) {
+                        await this._crud.mutate({
+                            entity: 'section',
+                            action: 'create',
+                            values: { list_id: listId, name: 'Uncategorized' }
+                        });
+                    }
+                }
                 await window.offlineStorage.clearAction(action.id);
             }
         }

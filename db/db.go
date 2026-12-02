@@ -98,6 +98,22 @@ func createTables() {
 		UNIQUE(name COLLATE NOCASE)
 	);
 
+	CREATE TABLE IF NOT EXISTS item_list_history (
+		workspace_id INTEGER NOT NULL,
+		list_id INTEGER NOT NULL,
+		name TEXT NOT NULL COLLATE NOCASE,
+		last_section_id INTEGER NOT NULL,
+		last_used_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
+		PRIMARY KEY (workspace_id, list_id, name COLLATE NOCASE),
+		FOREIGN KEY (list_id) REFERENCES lists(id) ON DELETE CASCADE,
+		FOREIGN KEY (last_section_id) REFERENCES sections(id) ON DELETE CASCADE
+	);
+
+	CREATE TABLE IF NOT EXISTS item_list_history_migrations (
+		name TEXT PRIMARY KEY,
+		applied_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
+	);
+
 	CREATE TABLE IF NOT EXISTS offline_operations (
 		client_id TEXT NOT NULL,
 		operation_id TEXT NOT NULL,
@@ -129,6 +145,7 @@ func createTables() {
 	CREATE INDEX IF NOT EXISTS idx_items_section_completed ON items(section_id, completed, sort_order);
 	CREATE INDEX IF NOT EXISTS idx_sections_order ON sections(sort_order);
 	CREATE INDEX IF NOT EXISTS idx_item_history_name ON item_history(name COLLATE NOCASE);
+	CREATE INDEX IF NOT EXISTS idx_item_list_history_list ON item_list_history(workspace_id, list_id, last_used_at DESC);
 	CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
 	CREATE INDEX IF NOT EXISTS idx_webhook_outbox_delivery ON webhook_outbox(id, available_at);
 	`
@@ -210,6 +227,39 @@ func runMigrations() {
 
 	// Migration: users, workspaces and per-workspace data
 	migrateWorkspaces()
+
+	// Ensure every list has an Uncategorized fallback. Empty sections are
+	// rendered hidden, so this only becomes visible when an item lands there.
+	if _, err := DB.Exec(`
+		INSERT INTO sections (name, sort_order, list_id)
+		SELECT 'Uncategorized', COALESCE((SELECT MAX(s2.sort_order) + 1 FROM sections s2 WHERE s2.list_id = l.id), 0), l.id FROM lists l
+		WHERE NOT EXISTS (
+			SELECT 1 FROM sections s
+			WHERE s.list_id = l.id AND s.name = 'Uncategorized' COLLATE NOCASE
+		)
+	`); err != nil {
+		log.Printf("Migration warning - ensuring Uncategorized sections: %v", err)
+	}
+
+	// Seed per-list assignments from existing items once. ORDER BY ensures
+	// duplicate names in one list retain the most recently updated section.
+	var historyBackfillApplied int
+	if err := DB.QueryRow("SELECT COUNT(*) FROM item_list_history_migrations WHERE name = 'item_list_history_backfill_v1'").Scan(&historyBackfillApplied); err == nil && historyBackfillApplied == 0 {
+		if _, err := DB.Exec(`
+			INSERT OR IGNORE INTO item_list_history (workspace_id, list_id, name, last_section_id, last_used_at)
+			SELECT l.workspace_id, s.list_id, i.name, s.id, COALESCE(i.updated_at, strftime('%s', 'now'))
+			FROM items i
+			JOIN sections s ON s.id = i.section_id
+			JOIN lists l ON l.id = s.list_id
+			JOIN item_history h ON h.workspace_id = l.workspace_id AND h.name = i.name COLLATE NOCASE
+			WHERE s.list_id IS NOT NULL
+			ORDER BY COALESCE(i.updated_at, 0) DESC, i.id DESC
+		`); err != nil {
+			log.Printf("Migration warning - seeding per-list item history: %v", err)
+		} else if _, err := DB.Exec("INSERT OR IGNORE INTO item_list_history_migrations (name) VALUES ('item_list_history_backfill_v1')"); err != nil {
+			log.Printf("Migration warning - recording per-list history backfill: %v", err)
+		}
+	}
 }
 
 func migrateToMultipleLists() {

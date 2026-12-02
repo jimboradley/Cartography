@@ -85,7 +85,7 @@ func RegisterRoutes(app *fiber.App) {
 	// Offline data API
 	app.Get("/api/data", RequireQueryList("list_id"), GetAllData)
 	app.Get("/api/item/:id/version", RequireItem, GetItemVersion)
-	app.Get("/api/suggestions", GetSuggestions)
+	app.Get("/api/suggestions", RequireQueryList("list_id"), GetSuggestions)
 
 	// History management API
 	app.Get("/api/history", GetHistory)

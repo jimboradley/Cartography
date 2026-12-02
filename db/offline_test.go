@@ -580,3 +580,36 @@ func TestOfflineMoveToAnotherListStaysInsideTheWorkspace(t *testing.T) {
 		t.Fatalf("item left its workspace: section %d, err %v", sectionID, err)
 	}
 }
+
+
+func TestOfflineListCreateIncludesFallbackAndListSpecificHistory(t *testing.T) {
+	initOfflineDatabase(t)
+	clientID := uuid.NewString()
+	operations := []OfflineOperation{
+		offlineOperation("list", "create", -1, map[string]interface{}{"name": "Offline list"}),
+		offlineOperation("section", "create", -1, map[string]interface{}{"name": "Uncategorized", "list_id": -1}),
+		offlineOperation("item", "create", -1, map[string]interface{}{"name": "Milk", "section_id": -1}),
+	}
+
+	response, err := ApplyOfflineSync(DefaultWorkspaceID, OfflineSyncRequest{ClientID: clientID, Operations: operations}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(response.Snapshot.Lists) != 1 || len(response.Snapshot.Sections) != 1 || len(response.Snapshot.Items) != 1 {
+		t.Fatalf("unexpected offline snapshot: %#v", response.Snapshot)
+	}
+	list := response.Snapshot.Lists[0]
+	section := response.Snapshot.Sections[0]
+	item := response.Snapshot.Items[0]
+	if section.Name != "Uncategorized" || section.ListID != list.ID || item.SectionID != section.ID {
+		t.Fatalf("offline fallback relationship is incorrect: list=%#v section=%#v item=%#v", list, section, item)
+	}
+
+	suggestions, err := GetItemSuggestionsForList(DefaultWorkspaceID, list.ID, "Milk", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(suggestions) != 1 || suggestions[0].LastSectionID != section.ID || !suggestions[0].HasListAssignment {
+		t.Fatalf("offline item did not teach its list assignment: %#v", suggestions)
+	}
+}

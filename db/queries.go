@@ -175,6 +175,9 @@ func CreateList(workspaceID int64, name, icon string) (*List, error) {
 	}
 
 	id, _ := result.LastInsertId()
+	if _, err := CreateSectionForList(id, "Uncategorized"); err != nil {
+		return nil, err
+	}
 	return GetListByID(id)
 }
 
@@ -1213,14 +1216,20 @@ func DeleteSections(ids []int64) error {
 // ==================== ITEM HISTORY (Auto-completion) ====================
 
 type ItemSuggestion struct {
-	Name            string `json:"name"`
-	LastSectionID   int64  `json:"last_section_id"`
-	LastSectionName string `json:"last_section_name"`
-	UsageCount      int    `json:"usage_count"`
+	Name              string `json:"name"`
+	LastSectionID     int64  `json:"last_section_id"`
+	LastSectionName   string `json:"last_section_name"`
+	UsageCount        int    `json:"usage_count"`
+	HasListAssignment bool   `json:"has_list_assignment,omitempty"`
+}
+
+func normalizeItemHistoryName(name string) string {
+	return strings.Join(strings.Fields(name), " ")
 }
 
 // SaveItemHistory saves or updates item name in history for auto-completion
 func SaveItemHistory(workspaceID int64, name string, sectionID int64) error {
+	name = normalizeItemHistoryName(name)
 	_, err := DB.Exec(`
 		INSERT INTO item_history (workspace_id, name, last_section_id, usage_count, last_used_at)
 		VALUES (?, ?, ?, 1, strftime('%s', 'now'))
@@ -1234,6 +1243,7 @@ func SaveItemHistory(workspaceID int64, name string, sectionID int64) error {
 
 // SaveItemHistoryWithCount saves item history with a specific usage count (used for import)
 func SaveItemHistoryWithCount(workspaceID int64, name string, sectionID int64, usageCount int) error {
+	name = normalizeItemHistoryName(name)
 	_, err := DB.Exec(`
 		INSERT INTO item_history (workspace_id, name, last_section_id, usage_count, last_used_at)
 		VALUES (?, ?, ?, ?, strftime('%s', 'now'))
@@ -1247,6 +1257,7 @@ func SaveItemHistoryWithCount(workspaceID int64, name string, sectionID int64, u
 
 // SaveItemHistoryWithCountTx saves item history with a specific usage count within a transaction
 func SaveItemHistoryWithCountTx(tx *sql.Tx, workspaceID int64, name string, sectionID int64, usageCount int) error {
+	name = normalizeItemHistoryName(name)
 	_, err := tx.Exec(`
 		INSERT INTO item_history (workspace_id, name, last_section_id, usage_count, last_used_at)
 		VALUES (?, ?, ?, ?, strftime('%s', 'now'))
@@ -1346,6 +1357,7 @@ func scoreSuggestion(name, query string) int {
 
 // GetItemSuggestions returns item name suggestions matching the query with fuzzy matching
 func GetItemSuggestions(workspaceID int64, query string, limit int) ([]ItemSuggestion, error) {
+	query = normalizeItemHistoryName(query)
 	if limit <= 0 {
 		limit = 10
 	}
@@ -1431,6 +1443,90 @@ func GetAllItemSuggestions(workspaceID int64, limit int) ([]ItemSuggestion, erro
 	return suggestions, nil
 }
 
+// SaveItemListHistoryForSection remembers an item's preferred section within
+// the list that owns the section, independently of workspace-wide name history.
+func SaveItemListHistoryForSection(workspaceID int64, name string, sectionID int64) error {
+	name = normalizeItemHistoryName(name)
+	var listID int64
+	if err := DB.QueryRow("SELECT list_id FROM sections WHERE id = ?", sectionID).Scan(&listID); err != nil {
+		return err
+	}
+	_, err := DB.Exec(`
+		INSERT INTO item_list_history (workspace_id, list_id, name, last_section_id, last_used_at)
+		VALUES (?, ?, ?, ?, strftime('%s', 'now'))
+		ON CONFLICT(workspace_id, list_id, name COLLATE NOCASE) DO UPDATE SET
+			last_section_id = excluded.last_section_id,
+			last_used_at = strftime('%s', 'now')
+	`, workspaceID, listID, strings.TrimSpace(name), sectionID)
+	return err
+}
+
+func overlayListSectionHistory(workspaceID, listID int64, suggestions []ItemSuggestion) error {
+	if listID <= 0 || len(suggestions) == 0 {
+		return nil
+	}
+	rows, err := DB.Query(`
+		SELECT h.name, h.last_section_id, s.name
+		FROM item_list_history h
+		JOIN sections s ON s.id = h.last_section_id
+		JOIN lists l ON l.id = h.list_id
+		WHERE h.workspace_id = ? AND h.list_id = ? AND l.workspace_id = ? AND s.list_id = h.list_id
+	`, workspaceID, listID, workspaceID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	type assignment struct {
+		id int64
+		name string
+	}
+	assignments := make(map[string]assignment)
+	for rows.Next() {
+		var name string
+		var value assignment
+		if err := rows.Scan(&name, &value.id, &value.name); err != nil {
+			return err
+		}
+		assignments[strings.ToLower(normalizeItemHistoryName(name))] = value
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for i := range suggestions {
+		if value, ok := assignments[strings.ToLower(normalizeItemHistoryName(suggestions[i].Name))]; ok {
+			suggestions[i].LastSectionID = value.id
+			suggestions[i].LastSectionName = value.name
+			suggestions[i].HasListAssignment = true
+		}
+	}
+	return nil
+}
+
+// GetItemSuggestionsForList overlays the requested list's preferred sections on workspace suggestions.
+func GetItemSuggestionsForList(workspaceID, listID int64, query string, limit int) ([]ItemSuggestion, error) {
+	suggestions, err := GetItemSuggestions(workspaceID, query, limit)
+	if err != nil {
+		return nil, err
+	}
+	if err := overlayListSectionHistory(workspaceID, listID, suggestions); err != nil {
+		return nil, err
+	}
+	return suggestions, nil
+}
+
+// GetAllItemSuggestionsForList returns list-aware suggestions for the offline cache.
+func GetAllItemSuggestionsForList(workspaceID, listID int64, limit int) ([]ItemSuggestion, error) {
+	suggestions, err := GetAllItemSuggestions(workspaceID, limit)
+	if err != nil {
+		return nil, err
+	}
+	if err := overlayListSectionHistory(workspaceID, listID, suggestions); err != nil {
+		return nil, err
+	}
+	return suggestions, nil
+}
+
 // HistoryItem represents an item from history with ID for management
 type HistoryItem struct {
 	ID              int64  `json:"id"`
@@ -1468,6 +1564,14 @@ func GetItemHistoryList(workspaceID int64) ([]HistoryItem, error) {
 
 // DeleteItemHistory deletes a single item from history
 func DeleteItemHistory(workspaceID, id int64) error {
+	if _, err := DB.Exec(`
+		DELETE FROM item_list_history
+		WHERE workspace_id = ? AND name = (
+			SELECT name FROM item_history WHERE id = ? AND workspace_id = ?
+		)
+	`, workspaceID, id, workspaceID); err != nil {
+		return err
+	}
 	result, err := DB.Exec("DELETE FROM item_history WHERE id = ? AND workspace_id = ?", id, workspaceID)
 	if err != nil {
 		return err
@@ -1493,7 +1597,15 @@ func DeleteItemHistoryBatch(workspaceID int64, ids []int64) (int64, error) {
 		args[i] = id
 	}
 
-	query := fmt.Sprintf("DELETE FROM item_history WHERE workspace_id = ? AND id IN (%s)", strings.Join(placeholders, ","))
+	query := fmt.Sprintf(`DELETE FROM item_list_history
+		WHERE workspace_id = ? AND name IN (
+			SELECT name FROM item_history WHERE workspace_id = ? AND id IN (%s)
+		)`, strings.Join(placeholders, ","))
+	if _, err := DB.Exec(query, append([]interface{}{workspaceID, workspaceID}, args...)...); err != nil {
+		return 0, err
+	}
+
+	query = fmt.Sprintf("DELETE FROM item_history WHERE workspace_id = ? AND id IN (%s)", strings.Join(placeholders, ","))
 	result, err := DB.Exec(query, append([]interface{}{workspaceID}, args...)...)
 	if err != nil {
 		return 0, err
@@ -1890,6 +2002,9 @@ func CreateListTx(tx *sql.Tx, workspaceID int64, name, icon string) (*List, erro
 	}
 
 	id, _ := result.LastInsertId()
+	if _, err := CreateSectionForListTx(tx, id, "Uncategorized", 0); err != nil {
+		return nil, err
+	}
 
 	var l List
 	err = tx.QueryRow(`
@@ -1949,6 +2064,7 @@ func CreateItemTx(tx *sql.Tx, sectionID int64, name, description string, quantit
 
 // SaveItemHistoryTx saves item name to history within a transaction
 func SaveItemHistoryTx(tx *sql.Tx, workspaceID int64, name string, sectionID int64) {
+	name = normalizeItemHistoryName(name)
 	tx.Exec(`
 		INSERT INTO item_history (workspace_id, name, last_section_id, usage_count)
 		VALUES (?, ?, ?, 1)
@@ -1956,6 +2072,13 @@ func SaveItemHistoryTx(tx *sql.Tx, workspaceID int64, name string, sectionID int
 			usage_count = usage_count + 1,
 			last_section_id = excluded.last_section_id
 	`, workspaceID, name, sectionID)
+	tx.Exec(`
+		INSERT INTO item_list_history (workspace_id, list_id, name, last_section_id, last_used_at)
+		SELECT ?, s.list_id, ?, ?, strftime('%s', 'now') FROM sections s WHERE s.id = ?
+		ON CONFLICT(workspace_id, list_id, name COLLATE NOCASE) DO UPDATE SET
+			last_section_id = excluded.last_section_id,
+			last_used_at = strftime('%s', 'now')
+	`, workspaceID, name, sectionID, sectionID)
 }
 
 // GetMaxSectionOrderTx gets max sort_order for sections in a list within a transaction
