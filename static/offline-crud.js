@@ -322,16 +322,33 @@
                     let changed = false;
                     const references = new Map();
                     const operations = inputs.map(input => {
-                        const legacyID = input?.legacy_id === undefined ? null : String(input.legacy_id);
+                        if (!input || typeof input !== 'object' || Array.isArray(input)) throw error('Invalid offline operation');
+                        const { entity, action } = input;
+                        if (!COLLECTION[entity] || !['create', 'update', 'delete'].includes(action)) throw error('Invalid offline operation');
+                        const hasRef = input.ref !== undefined;
+                        const hasListRef = input.list_ref !== undefined;
+                        if (hasRef && (entity !== 'list' || action !== 'create' || typeof input.ref !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(input.ref))) {
+                            throw error('References can only name list creation operations');
+                        }
+                        if (hasListRef && (entity !== 'section' || action !== 'create' || typeof input.list_ref !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(input.list_ref))) {
+                            throw error('List references can only be used by section creation operations');
+                        }
+                        if (hasRef && hasListRef) throw error('An operation cannot declare and consume a reference');
+                        if (hasRef && references.has(input.ref)) throw error('Duplicate offline operation reference');
+
+                        const legacyID = input.legacy_id === undefined ? null : String(input.legacy_id);
                         if (legacyID !== null && Object.prototype.hasOwnProperty.call(record.importedLegacyIds, legacyID)) {
+                            if (hasRef || hasListRef) throw error('Legacy imports cannot use batch references');
                             return clone(record.importedLegacyIds[legacyID]);
                         }
-                        const { entity, action } = input || {};
-                        if (!COLLECTION[entity] || !['create', 'update', 'delete'].includes(action)) throw error('Invalid offline operation');
+
                         const values = validateValues(entity, action, input.values || {});
-                        if (input.list_ref) {
+                        if (hasListRef) {
+                            if (Object.prototype.hasOwnProperty.call(values, 'list_id')) throw error('Do not supply list_id when using list_ref');
                             const referencedListID = references.get(input.list_ref);
-                            if (!validID(referencedListID)) throw error('Offline operation references an unknown list');
+                            if (!Number.isSafeInteger(referencedListID) || referencedListID >= 0) {
+                                throw error('List reference must name an earlier list creation operation');
+                            }
                             values.list_id = referencedListID;
                         }
                         const id = action === 'create' ? record.next_temp_id-- : input.entity_id;
@@ -340,10 +357,7 @@
                         if (action === 'create') operation.values = defaults(record.state, entity, operation.values);
                         apply(record.state, operation);
                         record.operations.push(operation);
-                        if (input.ref) {
-                            if (references.has(input.ref)) throw error('Duplicate offline operation reference');
-                            references.set(input.ref, id);
-                        }
+                        if (hasRef) references.set(input.ref, id);
                         if (legacyID !== null) record.importedLegacyIds[legacyID] = clone(operation);
                         changed = true;
                         return clone(operation);
