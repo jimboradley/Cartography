@@ -282,7 +282,7 @@
                     type="button"
                     @click="beginListNameEdit()"
                     class="text-lg font-semibold text-stone-800 dark:text-stone-100 text-left rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                    x-text="listName || (editingList ? editingList.name : t('onboarding.list_name'))"
+                    x-text="listName || t('onboarding.list_name')"
                     aria-label="Edit list name"
                 ></button>
                 <input
@@ -296,9 +296,12 @@
                     @keydown.escape.prevent="cancelListNameEdit()"
                     @blur="finishListNameEdit()"
                     :placeholder="t('onboarding.list_placeholder')"
-                    class="w-full text-lg font-semibold text-stone-800 dark:text-stone-100 bg-transparent border-b-2 border-blue-500 dark:border-blue-400 px-0 py-1 focus:outline-none"
+                    :aria-invalid="listNameError ? 'true' : 'false'"
+                    :class="listNameError ? 'border-rose-400 dark:border-rose-500' : 'border-blue-500 dark:border-blue-400'"
+                    class="w-full text-lg font-semibold text-stone-800 dark:text-stone-100 bg-transparent border-b-2 px-0 py-1 focus:outline-none"
                 >
             </div>
+            <p x-show="listNameError" x-cloak x-text="listNameError" role="alert" class="mt-1.5 mb-2 text-sm text-rose-500 dark:text-rose-400"></p>
 
             <form @submit.prevent="submitList()" class="space-y-4">
                 <div x-show="!editingList" class="space-y-3">
@@ -349,8 +352,6 @@
                         </template>
                     </div>
                 </div>
-
-                <p x-show="listNameError" x-cloak x-text="listNameError" class="text-sm text-rose-500 dark:text-rose-400"></p>
 
                 <div class="sticky bottom-0 flex gap-3 pt-3 pb-1 bg-white dark:bg-stone-800">
                     <button type="button" @click="closeListModal()"
@@ -1166,7 +1167,13 @@ function homePage() {
         },
 
         async submitList() {
-            if (this.isSubmittingList || !this.listName.trim()) return;
+            if (this.isSubmittingList) return;
+            if (!this.listName.trim()) {
+                this.listNameError = this.t('onboarding.list_placeholder');
+                this.editingListName = true;
+                this.$nextTick(() => this.$refs.listNameInput?.focus());
+                return;
+            }
 
             const name = this.listName.trim();
             const icon = this.selectedIcon;
@@ -1271,6 +1278,8 @@ function homePage() {
                     } else {
                         this.listNameError = errorText;
                     }
+                    this.editingListName = true;
+                    this.$nextTick(() => this.$refs.listNameInput?.focus());
                 }
             } catch (error) {
                 console.error('Failed to save list:', error);
