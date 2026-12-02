@@ -71,6 +71,7 @@ test('list setup presets create the selected hardware store sections', async () 
 
 test('list setup cannot be dismissed while submission is in progress', async () => {
     const browser = await chromium.launch({ headless: true });
+    let releaseSubmission;
     try {
         const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
         const name = uniqueListName('Protected Setup');
@@ -80,7 +81,6 @@ test('list setup cannot be dismissed while submission is in progress', async () 
         const modal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
         await modal.locator('[data-list-type="hardware"]').click();
         await modal.locator('input[type="text"]').fill(name);
-        let releaseSubmission;
         let markSubmissionStarted;
         const submissionStarted = new Promise(resolve => { markSubmissionStarted = resolve; });
         const submissionGate = new Promise(resolve => { releaseSubmission = resolve; });
@@ -97,7 +97,10 @@ test('list setup cannot be dismissed while submission is in progress', async () 
         });
 
         await modal.locator('form button[type="submit"]').click();
-        await submissionStarted;
+        await Promise.race([
+            submissionStarted,
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out waiting for list POST request')), 10000))
+        ]);
         await modal.getByRole('button', { name: /cancel/i }).evaluate(button => button.click());
         assert.equal(await page.evaluate(() => {
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
@@ -115,6 +118,7 @@ test('list setup cannot be dismissed while submission is in progress', async () 
         const sectionNames = await getUniqueSectionNames(page);
         assert.equal(sectionNames.length, 10, 'the selected hardware preset sections should be created despite the attempted dismissal');
     } finally {
+        releaseSubmission?.();
         await browser.close();
     }
 });
