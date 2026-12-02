@@ -138,7 +138,7 @@ test('a failed atomic preset write leaves no partial list and can be retried', a
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
             return !component.isSubmittingList && !!component.listNameError;
         });
-        const failedState = await page.evaluate((name, initialSectionIDs) => {
+        const failedState = await page.evaluate(({ name, initialSectionIDs }) => {
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
             component.__restoreCompareAndSet();
             delete component.__restoreCompareAndSet;
@@ -146,7 +146,7 @@ test('a failed atomic preset write leaves no partial list and can be retried', a
                 lists: component.crudState().lists.filter(list => list.name === name),
                 newSections: component.crudState().sections.filter(section => !initialSectionIDs.includes(section.id))
             };
-        }, failedName, initialSectionIDs);
+        }, { name: failedName, initialSectionIDs });
         assert.equal(failedState.lists.length, 0, 'the failed write must not leave a parent list');
         assert.equal(failedState.newSections.length, 0, 'the failed write must not leave child sections');
 
