@@ -295,7 +295,7 @@
                     @input="listNameError = ''"
                     @keydown.enter.prevent="$refs.listNameForm.requestSubmit()"
                     @keydown.escape.prevent="cancelListNameEdit()"
-                    @blur="finishListNameEdit()"
+                    
                     :placeholder="t('onboarding.list_placeholder')"
                     :aria-invalid="listNameError ? 'true' : 'false'"
                     :aria-describedby="listNameError ? 'list-name-error' : null"
