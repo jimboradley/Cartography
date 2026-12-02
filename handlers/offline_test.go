@@ -206,3 +206,64 @@ func TestOfflineSyncAcceptsBrowserDefaultsAndTemporaryChildChain(t *testing.T) {
 	}
 	postOfflineJSON(t, app, string(body), http.StatusOK)
 }
+
+
+func TestOfflineSyncHTTPCreatesPresetListAndSectionsAtomically(t *testing.T) {
+	app := newOfflineTestApp(t)
+	clientID := uuid.NewString()
+	operations := []map[string]interface{}{
+		{"id": uuid.NewString(), "entity": "list", "action": "create", "entity_id": -1, "values": map[string]interface{}{
+			"name": "Hardware Store", "icon": "🛠️", "sort_order": 0, "is_active": false, "show_completed": true, "sort_mode": "manual",
+		}},
+		{"id": uuid.NewString(), "entity": "section", "action": "create", "entity_id": -2, "values": map[string]interface{}{
+			"name": "Tools", "list_id": -1, "sort_order": 0,
+		}},
+		{"id": uuid.NewString(), "entity": "section", "action": "create", "entity_id": -3, "values": map[string]interface{}{
+			"name": "Plumbing", "list_id": -1, "sort_order": 1,
+		}},
+		{"id": uuid.NewString(), "entity": "section", "action": "create", "entity_id": -4, "values": map[string]interface{}{
+			"name": "Electrical", "list_id": -1, "sort_order": 2,
+		}},
+	}
+	body, err := json.Marshal(map[string]interface{}{"client_id": clientID, "operations": operations})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := postOfflineJSON(t, app, string(body), http.StatusOK)
+	var response db.OfflineSyncResponse
+	if err := json.Unmarshal(first, &response); err != nil {
+		t.Fatal(err)
+	}
+	if len(response.Results) != len(operations) || len(response.Snapshot.Lists) != 1 || len(response.Snapshot.Sections) != 3 {
+		t.Fatalf("preset sync returned an incomplete snapshot: %s", first)
+	}
+	listID := response.Results[0].ServerID
+	if listID <= 0 || response.Results[0].EntityID != -1 || response.Snapshot.Lists[0].ID != listID {
+		t.Fatalf("list temporary ID was not mapped: %#v", response.Results[0])
+	}
+	wantNames := []string{"Tools", "Plumbing", "Electrical"}
+	for index, section := range response.Snapshot.Sections {
+		result := response.Results[index+1]
+		if section.Name != wantNames[index] || section.ListID != listID || result.EntityID != int64(-2-index) || result.ServerID != section.ID {
+			t.Fatalf("section %d was not linked/mapped correctly: section=%#v result=%#v", index, section, result)
+		}
+	}
+	second := postOfflineJSON(t, app, string(body), http.StatusOK)
+	var replay db.OfflineSyncResponse
+	if err := json.Unmarshal(second, &replay); err != nil {
+		t.Fatal(err)
+	}
+	if len(replay.Snapshot.Lists) != 1 || len(replay.Snapshot.Sections) != 3 || !reflect.DeepEqual(response.Results, replay.Results) {
+		t.Fatalf("retry duplicated or changed the preset: %s", second)
+	}
+	var lists, sections int
+	if err := db.DB.QueryRow("SELECT COUNT(*) FROM lists WHERE workspace_id = ? AND name = ?", db.DefaultWorkspaceID, "Hardware Store").Scan(&lists); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.DB.QueryRow("SELECT COUNT(*) FROM sections WHERE list_id = ?", listID).Scan(&sections); err != nil {
+		t.Fatal(err)
+	}
+	if lists != 1 || sections != 3 {
+		t.Fatalf("persisted preset counts = lists:%d sections:%d, want 1 and 3", lists, sections)
+	}
+}
