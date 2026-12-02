@@ -62,6 +62,51 @@ test('a rejected atomic write does not change visible state, queue or notify obs
     assert.equal(client.pendingCount, 1, 'a failed write does not poison subsequent transactions');
 });
 
+test('preset list and sections commit atomically offline, then synchronize after reconnection', async () => {
+    const snapshot = {
+        lists: [{ id: 10, name: 'Hardware', icon: '🛠️', show_completed: true, sort_order: 0 }],
+        sections: [
+            { id: 20, list_id: 10, name: 'Tools', sort_order: 0 },
+            { id: 21, list_id: 10, name: 'Plumbing', sort_order: 1 }
+        ],
+        items: []
+    };
+    const storage = storageFixture();
+    const { client } = await model({
+        snapshot: blank(),
+        storage,
+        request: async (_url, options) => {
+            const body = JSON.parse(options.body);
+            return ack(body, snapshot, { '-1': 10, '-2': 20, '-3': 21 });
+        }
+    });
+    const operations = [
+        { entity: 'list', action: 'create', ref: 'preset-list', values: { name: 'Hardware', icon: '🛠️' } },
+        { entity: 'section', action: 'create', list_ref: 'preset-list', values: { name: 'Tools', sort_order: 0 } },
+        { entity: 'section', action: 'create', list_ref: 'preset-list', values: { name: 'Plumbing', sort_order: 1 } }
+    ];
+
+    const before = storage.read();
+    storage.fail();
+    await assert.rejects(client.mutateMany(operations), /quota/);
+    assert.deepEqual(client.getState(), before.state, 'a failed batch must not expose a partial list');
+    assert.deepEqual(storage.read(), before, 'a failed batch must not persist any parent or child operation');
+    assert.equal(client.pendingCount, 0);
+
+    storage.recover();
+    await client.mutateMany(operations);
+    assert.equal(client.getState().lists.length, 1);
+    assert.deepEqual(client.getState().sections.map(section => section.name), ['Tools', 'Plumbing']);
+    assert.equal(client.pendingCount, 3, 'the complete preset remains queued while offline');
+
+    await client.sync();
+    assert.deepEqual(client.getState(), snapshot, 'reconnection syncs the complete preset and resolves temporary IDs');
+    assert.equal(client.pendingCount, 0);
+    assert.equal(client.resolveID('list', -1), 10);
+    assert.equal(client.resolveID('section', -2), 20);
+    assert.equal(client.resolveID('section', -3), 21);
+});
+
 test('new parent and child chains remain usable offline and map to real IDs after sync', async () => {
     let transmitted;
     const snapshot = {
