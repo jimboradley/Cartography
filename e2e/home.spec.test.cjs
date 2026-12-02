@@ -128,7 +128,7 @@ test('list setup cannot be dismissed during a real pending submission', async ()
         const row = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name }).first();
         await row.waitFor({ state: 'visible' });
         await row.locator('a[href^="/lists/"]').filter({ hasText: name }).click();
-        await page.waitForURL(/\\/lists\\/\\d+/);
+        await page.waitForURL(/\/lists\/\d+/);
         await page.waitForFunction(() => {
             const names = Array.from(document.querySelectorAll('#sections-list [data-section-id]'))
                 .map(section => section.querySelector('h3')?.textContent.trim());
