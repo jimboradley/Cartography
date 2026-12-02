@@ -888,40 +888,6 @@
                  x-transition:enter="transition ease-out duration-150"
                  x-transition:enter-start="opacity-0"
                  x-transition:enter-end="opacity-100">
-                <!-- History section mapping mode -->
-                <div class="mb-6">
-                    <label class="block text-sm font-medium text-stone-600 dark:text-stone-400 mb-3" x-text="t('settings.history_section_mode')"></label>
-                    <div class="space-y-2">
-                        <label class="flex items-center gap-3 p-3 bg-stone-50 dark:bg-stone-700 rounded-xl cursor-pointer hover:bg-stone-100 dark:hover:bg-stone-600 transition-colors"
-                               :class="historySectionMode === 'use_first_section' && 'ring-2 ring-pink-400 bg-pink-50 dark:bg-pink-900/30'">
-                            <input type="radio"
-                                   name="history_section_mode"
-                                   value="use_first_section"
-                                   x-model="historySectionMode"
-                                   @change="setHistorySectionMode('use_first_section')"
-                                   class="w-4 h-4 text-pink-500 focus:ring-pink-500 border-stone-300 dark:border-stone-500 accent-pink-500">
-                            <div class="flex-1 min-w-0">
-                                <p class="text-sm font-medium text-stone-700 dark:text-stone-200" x-text="t('settings.use_first_section')"></p>
-                                <p class="text-xs text-stone-400 dark:text-stone-500" x-text="t('settings.use_first_section_desc')"></p>
-                            </div>
-                        </label>
-
-                        <label class="flex items-center gap-3 p-3 bg-stone-50 dark:bg-stone-700 rounded-xl cursor-pointer hover:bg-stone-100 dark:hover:bg-stone-600 transition-colors"
-                               :class="historySectionMode === 'auto_create_section' && 'ring-2 ring-pink-400 bg-pink-50 dark:bg-pink-900/30'">
-                            <input type="radio"
-                                   name="history_section_mode"
-                                   value="auto_create_section"
-                                   x-model="historySectionMode"
-                                   @change="setHistorySectionMode('auto_create_section')"
-                                   class="w-4 h-4 text-pink-500 focus:ring-pink-500 border-stone-300 dark:border-stone-500 accent-pink-500">
-                            <div class="flex-1 min-w-0">
-                                <p class="text-sm font-medium text-stone-700 dark:text-stone-200" x-text="t('settings.auto_create_section')"></p>
-                                <p class="text-xs text-stone-400 dark:text-stone-500" x-text="t('settings.auto_create_section_desc')"></p>
-                            </div>
-                        </label>
-                    </div>
-                </div>
-
                 <!-- History management button -->
                 <div class="mb-6">
                     <button

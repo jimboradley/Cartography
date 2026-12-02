@@ -244,7 +244,6 @@ function shoppingList() {
         historyItems: [],
         historySearch: '',
         selectedHistoryIds: [],
-        historySectionMode: localStorage.getItem('history_section_mode') || 'use_first_section',
 
         // Import/Export
         showImportPreview: false,
@@ -2134,11 +2133,6 @@ function shoppingList() {
             setTimeout(() => {
                 this.showSuggestions = false;
             }, 200);
-        },
-
-        setHistorySectionMode(mode) {
-            this.historySectionMode = mode;
-            localStorage.setItem('history_section_mode', mode);
         },
 
         // Edit Item
