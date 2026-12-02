@@ -114,6 +114,7 @@ test('a failed atomic preset write leaves no partial list and can be retried', a
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
             return component._crudReady && component._crud?.storage?.compareAndSetMetadata;
         });
+        const initialSectionIDs = await page.evaluate(() => Alpine.$data(document.querySelector('[x-data="homePage()"]')).crudState().sections.map(section => section.id));
         await page.locator('[data-testid="create-list-button"]:visible').first().click();
 
         const modal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
@@ -137,17 +138,17 @@ test('a failed atomic preset write leaves no partial list and can be retried', a
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
             return !component.isSubmittingList && !!component.listNameError;
         });
-        const failedState = await page.evaluate(name => {
+        const failedState = await page.evaluate((name, initialSectionIDs) => {
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
             component.__restoreCompareAndSet();
             delete component.__restoreCompareAndSet;
             return {
                 lists: component.crudState().lists.filter(list => list.name === name),
-                sections: component.crudState().sections
+                newSections: component.crudState().sections.filter(section => !initialSectionIDs.includes(section.id))
             };
-        }, failedName);
+        }, failedName, initialSectionIDs);
         assert.equal(failedState.lists.length, 0, 'the failed write must not leave a parent list');
-        assert.equal(failedState.sections.length, 0, 'the failed write must not leave child sections');
+        assert.equal(failedState.newSections.length, 0, 'the failed write must not leave child sections');
 
         await modal.locator('input[type="text"]').fill(replacementName);
         await modal.locator('form button[type="submit"]').click();
@@ -224,9 +225,20 @@ test('blank list setup creates no sections and ignores duplicate submissions', a
 
         const modal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
         const modalPanel = modal.locator('div.relative.bg-white').first();
-        const bounds = await modalPanel.boundingBox();
-        assert.ok(bounds && bounds.height <= 560, 'the setup panel should fit within a short phone viewport');
-        assert.ok(await modalPanel.evaluate(element => element.scrollHeight > element.clientHeight));
+        await modalPanel.waitFor({ state: 'visible' });
+        await page.waitForFunction(() => {
+            const panel = document.querySelector('.fixed.inset-0 div.relative.bg-white');
+            return panel && panel.getBoundingClientRect().height > 0;
+        });
+        const panelMetrics = await modalPanel.evaluate(element => ({
+            height: element.getBoundingClientRect().height,
+            maxHeight: getComputedStyle(element).maxHeight,
+            scrollHeight: element.scrollHeight,
+            clientHeight: element.clientHeight
+        }));
+        assert.ok(panelMetrics.maxHeight !== 'none', 'the setup panel should have a viewport-relative maximum height');
+        assert.ok(panelMetrics.height <= 560, 'the setup panel should fit within a short phone viewport');
+        assert.ok(panelMetrics.scrollHeight > panelMetrics.clientHeight, 'the setup panel should scroll when its contents exceed the viewport');
 
         await modal.locator('[data-list-type="blank"]').click();
         assert.equal(await modal.locator('input[data-section-name]:checked').count(), 0);
