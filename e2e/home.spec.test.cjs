@@ -69,36 +69,70 @@ test('list setup presets create the selected hardware store sections', async () 
     }
 });
 
-test('list setup cannot be dismissed while submission is in progress', async () => {
+test('list setup cannot be dismissed during a real pending submission', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
         const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+        const name = uniqueListName('Protected Setup');
         await page.goto(baseURL, { waitUntil: 'networkidle' });
         await page.locator('[data-testid="create-list-button"]:visible').first().click();
 
         const modal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
-        await modal.locator('input[type="text"]').fill(uniqueListName('Protected Setup'));
+        await modal.locator('[data-list-type="hardware"]').click();
+        await modal.locator('input[data-section-name="Lumber"]').uncheck();
+        await modal.locator('input[data-section-name="Clothing"]').check();
+        await modal.locator('input[type="text"]').fill(name);
+
         await page.evaluate(() => {
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
-            component.isSubmittingList = true;
+            const mutateMany = component._crud.mutateMany.bind(component._crud);
+            window.__submittedOperations = null;
+            window.__releaseSubmission = null;
+            component._crud.mutateMany = async operations => {
+                window.__submittedOperations = operations;
+                await new Promise(resolve => { window.__releaseSubmission = resolve; });
+                return mutateMany(operations);
+            };
         });
 
+        await modal.locator('form button[type="submit"]').click();
+        await page.waitForFunction(() => window.__submittedOperations !== null);
+
+        await modal.locator('.absolute.inset-0').click({ position: { x: 5, y: 5 } });
         await modal.getByRole('button', { name: /cancel/i }).click();
-        await modal.locator('form').evaluate(form => {
-            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
-            component.closeListModal();
-        });
-        assert.equal(await page.evaluate(() => {
-            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
-            return component.showNewListModal;
-        }), true, 'the modal must remain open while a submission is in progress');
+        assert.equal(await modal.isVisible(), true, 'backdrop and cancel dismissal must be blocked while the durable write is pending');
 
-        await page.evaluate(() => {
+        const pendingSetup = await page.evaluate(() => {
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
-            component.isSubmittingList = false;
-            component.closeListModal();
+            return {
+                isSubmittingList: component.isSubmittingList,
+                showNewListModal: component.showNewListModal,
+                selectedSections: [...component.selectedSections],
+                submittedSections: window.__submittedOperations.filter(operation => operation.entity === 'section').map(operation => operation.values.name)
+            };
         });
+        assert.equal(pendingSetup.isSubmittingList, true);
+        assert.equal(pendingSetup.showNewListModal, true);
+        assert.ok(pendingSetup.selectedSections.includes('Clothing'));
+        assert.ok(!pendingSetup.selectedSections.includes('Lumber'));
+        assert.ok(pendingSetup.submittedSections.includes('Clothing'));
+        assert.ok(!pendingSetup.submittedSections.includes('Lumber'));
+
+        await page.evaluate(() => window.__releaseSubmission());
         await modal.waitFor({ state: 'hidden' });
+
+        const row = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: name }).first();
+        await row.waitFor({ state: 'visible' });
+        await row.locator('a[href^="/lists/"]').filter({ hasText: name }).click();
+        await page.waitForURL(/\\/lists\\/\\d+/);
+        await page.waitForFunction(() => {
+            const names = Array.from(document.querySelectorAll('#sections-list [data-section-id]'))
+                .map(section => section.querySelector('h3')?.textContent.trim());
+            return names.includes('Clothing') && names.includes('Tools');
+        });
+        const sectionNames = await page.locator('#sections-list [data-section-id] h3').allTextContents();
+        assert.ok(sectionNames.includes('Clothing'));
+        assert.ok(!sectionNames.includes('Lumber'));
     } finally {
         await browser.close();
     }
