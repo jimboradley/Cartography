@@ -92,9 +92,15 @@ test('list setup cannot be dismissed while submission is in progress', async () 
             await route.continue();
         });
         await page.evaluate(() => {
+            Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
-            component.isOnline = true;
+            component.isOnline = navigator.onLine;
         });
+        assert.equal(await page.evaluate(() => {
+            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
+            return { browserOnline: navigator.onLine, appOnline: component.isOnline };
+        }).then(state => state.browserOnline && state.appOnline), true,
+        'the browser and home-page component must both be online before submitting');
 
         await modal.locator('form button[type="submit"]').click();
         await Promise.race([
