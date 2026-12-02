@@ -86,6 +86,10 @@ test('list setup cannot be dismissed during a real pending submission', async ()
         await modal.locator('input[data-section-name="Lumber"]').uncheck();
         await modal.locator('input[data-section-name="Clothing"]').check();
         await modal.locator('input[type="text"]').fill(name);
+        await page.waitForFunction(() => {
+            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
+            return !!component._crudReady && !!component._crud;
+        });
 
         await page.evaluate(() => {
             const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
