@@ -45,6 +45,10 @@ test('list setup presets create the selected hardware store sections', async () 
         await modal.locator('[data-list-type="hardware"]').click();
         await modal.locator('input[data-section-name="Lumber"]').uncheck();
         await modal.locator('input[data-section-name="Clothing"]').check();
+        await page.evaluate(() => {
+            const component = Alpine.$data(document.querySelector('[x-data="homePage()"]'));
+            component.sectionLabel = section => `Localized ${section}`;
+        });
         await modal.locator('input[type="text"]').fill(name);
         await modal.locator('form button[type="submit"]').click();
         await modal.waitFor({ state: 'hidden' });
