@@ -51,6 +51,7 @@ jobs:
   browser:
     name: Docker and browser smoke tests
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     needs: unit
     steps:
       - name: Check out source
@@ -131,7 +132,7 @@ jobs:
 
       - name: Run browser tests
         run: |
-          NODE_PATH="$(npm root --global)" node --test e2e/*.test.cjs
+          timeout 5m env NODE_PATH="$(npm root --global)" node --test e2e/*.test.cjs
 
       - name: Print application logs on failure
         if: failure()
