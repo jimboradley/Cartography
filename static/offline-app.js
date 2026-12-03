@@ -53,8 +53,8 @@
                 this.offlineStorageReady = true;
                 this._pendingActionCount = this._crud.pendingCount;
                 this.renderCRUD();
-                this._crudOnline = () => { this.isOnline = true; this._syncNeedsLogin = false; if (!document.hidden) this._realtime?.reconnect(); this.fullRefresh(); };
-                this._crudOffline = () => { this.isOnline = false; this._realtime?.pause(); this.renderCRUD(); };
+                this._crudOnline = () => { this._syncNeedsLogin = false; this.fullRefresh(); };
+                this._crudOffline = () => { this.fullRefresh(); };
                 window.addEventListener('online', this._crudOnline);
                 window.addEventListener('offline', this._crudOffline);
                 this.fullRefresh();
@@ -64,6 +64,8 @@
         crudReportError(error) {
             if (!error.status) {
                 this.isOnline = false;
+                this.connected = false;
+                this._realtime?.pause();
                 return;
             }
 
