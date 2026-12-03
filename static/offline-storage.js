@@ -374,6 +374,72 @@ class OfflineStorage {
         return 0; // No match
     }
 
+    // Record a local item create, rename, or move immediately so autocomplete
+    // stays useful while the device is offline and before the next server refresh.
+    async recordSuggestion(suggestion, listId) {
+        if (!this.db) await this.init();
+        const name = String(suggestion?.name || '').trim().replace(/\\s+/g, ' ');
+        const normalized = name.toLocaleLowerCase();
+        if (!normalized || listId === null || listId === undefined) return;
+
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction(['suggestions', 'list_suggestions'], 'readwrite');
+            const globalStore = tx.objectStore('suggestions');
+            const listStore = tx.objectStore('list_suggestions');
+            const globalRequest = globalStore.getAll();
+            const listKey = `${listId}:${normalized}`;
+            const listRequest = listStore.get(listKey);
+            let nextSuggestion;
+
+            globalRequest.onsuccess = () => {
+                const existing = (globalRequest.result || []).find(row =>
+                    String(row.name || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase() === normalized
+                );
+                nextSuggestion = {
+                    ...existing,
+                    ...suggestion,
+                    name: existing?.name || name,
+                    usage_count: (Number(existing?.usage_count) || 0) + 1
+                };
+                globalStore.put(nextSuggestion);
+            };
+            listRequest.onsuccess = () => {
+                const existing = listRequest.result;
+                const writeListSuggestion = () => {
+                    listStore.put({
+                        ...nextSuggestion,
+                        ...existing,
+                        ...suggestion,
+                        name: nextSuggestion?.name || name,
+                        usage_count: nextSuggestion?.usage_count || ((Number(existing?.usage_count) || 0) + 1),
+                        key: listKey,
+                        list_id: String(listId),
+                        has_list_assignment: true
+                    });
+                };
+                if (nextSuggestion) writeListSuggestion();
+                else globalRequest.onsuccess = () => {
+                    const globalExisting = (globalRequest.result || []).find(row =>
+                        String(row.name || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase() === normalized
+                    );
+                    nextSuggestion = {
+                        ...globalExisting,
+                        ...suggestion,
+                        name: globalExisting?.name || name,
+                        usage_count: (Number(globalExisting?.usage_count) || 0) + 1
+                    };
+                    globalStore.put(nextSuggestion);
+                    writeListSuggestion();
+                };
+            };
+            globalRequest.onerror = () => reject(globalRequest.error);
+            listRequest.onerror = () => reject(listRequest.error);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+            tx.onabort = () => reject(tx.error || new Error('Offline suggestion update aborted'));
+        });
+    }
+
     async getSuggestions(query, listId = null) {
         if (!this.db) await this.init();
 
