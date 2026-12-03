@@ -66,17 +66,23 @@ func TestOfflineAtomicCRUDAndLostAcknowledgement(t *testing.T) {
 		t.Fatalf("unexpected response: %#v", response)
 	}
 	snapshot := response.Snapshot
-	if len(snapshot.Lists) != 1 || len(snapshot.Sections) != 1 || len(snapshot.Items) != 1 {
+	if len(snapshot.Lists) != 1 || len(snapshot.Sections) != 2 || len(snapshot.Items) != 1 {
 		t.Fatalf("cascade or move failed: %#v", snapshot)
 	}
 	if list := snapshot.Lists[0]; list.Name != "Weekend" || list.Icon != "🥛" || list.ShowCompleted || list.SortOrder != 2 || list.SortMode != "disabled" || list.Stats.TotalItems != 1 || list.Stats.CompletedItems != 1 {
 		t.Fatalf("list = %#v", list)
 	}
-	if section := snapshot.Sections[0]; section.Name != "Vegan" || section.SortOrder != 2 || section.ListID != snapshot.Lists[0].ID {
-		t.Fatalf("section = %#v", section)
+	var vegan *Section
+	for index := range snapshot.Sections {
+		if snapshot.Sections[index].Name == "Vegan" {
+			vegan = &snapshot.Sections[index]
+		}
+	}
+	if vegan == nil || vegan.SortOrder != 2 || vegan.ListID != snapshot.Lists[0].ID {
+		t.Fatalf("Vegan section = %#v", vegan)
 	}
 	item := snapshot.Items[0]
-	if item.Name != "Oat milk" || item.Description != "Unsweetened" || item.Quantity != 2 || !item.Completed || !item.Uncertain || item.SortOrder != 3 || item.SectionID != snapshot.Sections[0].ID {
+	if item.Name != "Oat milk" || item.Description != "Unsweetened" || item.Quantity != 2 || !item.Completed || !item.Uncertain || item.SortOrder != 3 || item.SectionID != vegan.ID {
 		t.Fatalf("item = %#v", item)
 	}
 
@@ -148,7 +154,7 @@ func TestOfflineTemporaryIDsAreScopedPerClientAndEntity(t *testing.T) {
 			t.Fatalf("client IDs collided for entity %s", first.Results[index].Entity)
 		}
 	}
-	if len(second.Snapshot.Items) != 2 || len(second.Snapshot.Sections) != 2 || len(second.Snapshot.Lists) != 2 {
+	if len(second.Snapshot.Items) != 2 || len(second.Snapshot.Sections) != 4 || len(second.Snapshot.Lists) != 2 {
 		t.Fatalf("snapshot omitted another client's list: %#v", second.Snapshot)
 	}
 }
@@ -305,7 +311,7 @@ func TestOfflineConcurrentRetryCreatesOnlyOnce(t *testing.T) {
 	}
 	wait.Wait()
 	state, err := GetOfflineSnapshot(DefaultWorkspaceID)
-	if err != nil || len(state.Lists) != 1 || len(state.Sections) != 1 || len(state.Items) != 1 {
+	if err != nil || len(state.Lists) != 1 || len(state.Sections) != 2 || len(state.Items) != 1 {
 		t.Fatalf("concurrent retry duplicated entities: %#v, %v", state, err)
 	}
 }
@@ -356,7 +362,13 @@ func TestOfflineSectionMoveKeepsChildrenAndListNamesRemainUnique(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response.Snapshot.Sections[0].ListID != created.Results[3].ServerID || response.Snapshot.Items[0].SectionID != created.Results[1].ServerID {
+	var movedSection *Section
+	for index := range response.Snapshot.Sections {
+		if response.Snapshot.Sections[index].ID == created.Results[1].ServerID {
+			movedSection = &response.Snapshot.Sections[index]
+		}
+	}
+	if movedSection == nil || movedSection.ListID != created.Results[3].ServerID || response.Snapshot.Items[0].SectionID != created.Results[1].ServerID {
 		t.Fatalf("moving a section lost its items: %#v", response.Snapshot)
 	}
 	duplicate := offlineOperation("list", "update", -2, map[string]interface{}{"name": "weekly"})
