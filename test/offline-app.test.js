@@ -43,8 +43,10 @@ async function modelHarness() {
         async setMetadata(key, value) { metadata.set(key, structuredClone(value)); }
     };
     const suggestionRecords = [];
+    const sectionRenames = [];
     h.context.window.offlineStorage = {
-        async recordSuggestion(suggestion, listId) { suggestionRecords.push({ suggestion, listId }); }
+        async recordSuggestion(suggestion, listId) { suggestionRecords.push({ suggestion, listId }); },
+        async renameSuggestionSection(sectionId, name) { sectionRenames.push({ sectionId, name }); }
     };
     h.app._crud = new OfflineCRUD({ storage, request: async () => { throw Error('Network must not be needed for local editing'); } });
     await h.app._crud.seed({
@@ -55,6 +57,7 @@ async function modelHarness() {
     h.app._crudReady = true;
     h.app.initCRUD = async () => {};
     h.suggestionRecords = suggestionRecords;
+    h.sectionRenames = sectionRenames;
     return h;
 }
 
@@ -117,6 +120,7 @@ test('new temporary list, section and item remain editable before synchronizatio
     await app.crudUpdateList(list.entity_id, 'Weekend shopping', '🍎');
     assert.equal(app.crudFind('item', item.id).completed, true);
     assert.equal(app.crudFind('section', section.entity_id).name, 'Fruit');
+    assert.deepEqual(h.sectionRenames, [{ sectionId: section.entity_id, name: 'Fruit' }]);
     assert.equal(app.crudFind('list', list.entity_id).icon, '🍎');
 });
 
