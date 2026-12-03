@@ -129,7 +129,7 @@ func TestOfflineSnapshotHTTPIncludesEveryListRegardlessOfActiveList(t *testing.T
 	if err := json.NewDecoder(response.Body).Decode(&snapshot); err != nil {
 		t.Fatal(err)
 	}
-	if len(snapshot.Lists) != 2 || len(snapshot.Sections) != 2 || len(snapshot.Items) != 2 {
+	if len(snapshot.Lists) != 2 || len(snapshot.Sections) != 4 || len(snapshot.Items) != 2 {
 		t.Fatalf("snapshot depends on another phone's active list: %#v", snapshot)
 	}
 }
@@ -198,10 +198,16 @@ func TestOfflineSyncAcceptsBrowserDefaultsAndTemporaryChildChain(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := response.Snapshot
-	if len(response.Results) != 5 || len(state.Lists) != 1 || len(state.Sections) != 1 || len(state.Items) != 1 {
+	var dairy *db.Section
+	for index := range state.Sections {
+		if state.Sections[index].Name == "Dairy" {
+			dairy = &state.Sections[index]
+		}
+	}
+	if len(response.Results) != 5 || len(state.Lists) != 1 || len(state.Sections) != 2 || len(state.Items) != 1 {
 		t.Fatalf("child chain failed: %s", data)
 	}
-	if state.Lists[0].IsActive || !state.Lists[0].ShowCompleted || state.Sections[0].ListID != state.Lists[0].ID || state.Items[0].SectionID != state.Sections[0].ID || state.Items[0].Name != "Oat milk" || state.Items[0].Quantity != 2 || !state.Items[0].Completed {
+	if dairy == nil || state.Lists[0].IsActive || !state.Lists[0].ShowCompleted || dairy.ListID != state.Lists[0].ID || state.Items[0].SectionID != dairy.ID || state.Items[0].Name != "Oat milk" || state.Items[0].Quantity != 2 || !state.Items[0].Completed {
 		t.Fatalf("browser defaults or queued edits changed: %s", data)
 	}
 	postOfflineJSON(t, app, string(body), http.StatusOK)
@@ -234,7 +240,7 @@ func TestOfflineSyncHTTPCreatesPresetListAndSectionsAtomically(t *testing.T) {
 	if err := json.Unmarshal(first, &response); err != nil {
 		t.Fatal(err)
 	}
-	if len(response.Results) != len(operations) || len(response.Snapshot.Lists) != 1 || len(response.Snapshot.Sections) != 3 {
+	if len(response.Results) != len(operations) || len(response.Snapshot.Lists) != 1 || len(response.Snapshot.Sections) != 4 {
 		t.Fatalf("preset sync returned an incomplete snapshot: %s", first)
 	}
 	listID := response.Results[0].ServerID
@@ -242,9 +248,18 @@ func TestOfflineSyncHTTPCreatesPresetListAndSectionsAtomically(t *testing.T) {
 		t.Fatalf("list temporary ID was not mapped: %#v", response.Results[0])
 	}
 	wantNames := []string{"Tools", "Plumbing", "Electrical"}
-	for index, section := range response.Snapshot.Sections {
-		result := response.Results[index+1]
-		if section.Name != wantNames[index] || section.ListID != listID || result.EntityID != int64(-2-index) || result.ServerID != section.ID {
+	for index, result := range response.Results[1:] {
+		if result.EntityID != int64(-2-index) {
+			t.Fatalf("section %d temporary ID = %d", index, result.EntityID)
+		}
+		var section *db.Section
+		for sectionIndex := range response.Snapshot.Sections {
+			if response.Snapshot.Sections[sectionIndex].ID == result.ServerID {
+				section = &response.Snapshot.Sections[sectionIndex]
+				break
+			}
+		}
+		if section == nil || section.Name != wantNames[index] || section.ListID != listID {
 			t.Fatalf("section %d was not linked/mapped correctly: section=%#v result=%#v", index, section, result)
 		}
 	}
