@@ -809,11 +809,24 @@ test('search reveals matches in collapsed bought footers without changing their 
         assert.equal(await header('Pantry').getAttribute('aria-expanded'), 'true');
         assert.equal(await row('Oats').isVisible(), false, 'non-matching bought rows stay filtered in an opened footer');
 
+        // Closing a saved-open footer during a search and then opening it
+        // again leaves it saved open.
+        const pantryOpen = async () => JSON.parse(await saved() || '{}')[`section-${sections.Pantry}`];
+        await search.fill('Quince');
+        await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).searchedQuery === 'Quince');
+        await row('Quince jam').waitFor({ state: 'visible' });
+        await header('Pantry').click();
+        await row('Quince jam').waitFor({ state: 'hidden' });
+        assert.equal(await pantryOpen(), false);
+        await header('Pantry').click();
+        await row('Quince jam').waitFor({ state: 'visible' });
+        assert.equal(await pantryOpen(), true, "the user's last action, opening, is saved");
+
         // Clearing the search restores each footer's own state.
         await search.fill('');
         await row('Oats').waitFor({ state: 'visible' });
         await row('Quince jam').waitFor({ state: 'visible' });
-        assert.equal(await row('Quince tart').isVisible(), false);
+        await row('Quince tart').waitFor({ state: 'hidden' });
         const state = JSON.parse(await saved() || '{}');
         assert.equal(state[`section-${sections.Pantry}`], true);
         assert.ok(!state[`section-${sections.Bakery}`], 'the revealed footer was never saved as open');
