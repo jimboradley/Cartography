@@ -1985,25 +1985,26 @@ function shoppingList() {
 
         // Auto-completion methods
         async cacheSuggestions() {
-            // Cache suggestions for offline use (run in background)
-            if (this.isOnline) {
-                try {
-                    const listId = this.currentListId();
-                    const globalResponse = await fetch('/api/suggestions?limit=100');
-                    if (globalResponse.ok) {
-                        const globalSuggestions = await globalResponse.json();
-                        await window.offlineStorage.saveSuggestions(globalSuggestions);
-                    }
-                    if (listId) {
-                        const listResponse = await fetch(`/api/suggestions?limit=100&list_id=${encodeURIComponent(listId)}`);
-                        if (listResponse.ok) {
-                            const listSuggestions = await listResponse.json();
-                            await window.offlineStorage.saveSuggestions(listSuggestions, listId);
-                        }
-                    }
-                } catch (error) {
-                    console.error('[App] Failed to cache suggestions:', error);
+            // Keep workspace history and every list's assignment available offline.
+            if (!this.isOnline) return;
+
+            try {
+                const globalResponse = await fetch('/api/suggestions?limit=100');
+                if (globalResponse.ok) {
+                    await window.offlineStorage.saveSuggestions(await globalResponse.json());
                 }
+
+                const listsResponse = await fetch('/lists?format=json');
+                if (!listsResponse.ok) return;
+                const lists = await listsResponse.json();
+                await Promise.all(lists.map(async list => {
+                    const response = await fetch(`/api/suggestions?limit=100&list_id=${encodeURIComponent(list.id)}`);
+                    if (response.ok) {
+                        await window.offlineStorage.saveSuggestions(await response.json(), list.id);
+                    }
+                }));
+            } catch (error) {
+                console.error('[App] Failed to cache suggestions:', error);
             }
         },
 
@@ -2119,6 +2120,15 @@ function shoppingList() {
                     if (this.selectedSuggestionIndex >= 0) {
                         event.preventDefault();
                         this.selectSuggestion(this.suggestions[this.selectedSuggestionIndex]);
+                    } else {
+                        // If the typed name exactly matches history, apply its learned
+                        // section before the form's normal Enter submission.
+                        const normalize = value => String(value || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase();
+                        const typedName = normalize(event.target?.value);
+                        const exactSuggestion = this.suggestions.find(suggestion =>
+                            normalize(suggestion.name) === typedName
+                        );
+                        if (exactSuggestion) this.selectSuggestion(exactSuggestion);
                     }
                     break;
                 case 'Escape':
