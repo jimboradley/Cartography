@@ -278,7 +278,7 @@ func TestOfflineSyncHTTPCreatesPresetListAndSectionsAtomically(t *testing.T) {
 	if err := db.DB.QueryRow("SELECT COUNT(*) FROM sections WHERE list_id = ?", listID).Scan(&sections); err != nil {
 		t.Fatal(err)
 	}
-	if lists != 1 || sections != 3 {
-		t.Fatalf("persisted preset counts = lists:%d sections:%d, want 1 and 3", lists, sections)
+	if lists != 1 || sections != 4 {
+		t.Fatalf("persisted preset counts = lists:%d sections:%d, want 1 and 4 including Uncategorized", lists, sections)
 	}
 }
