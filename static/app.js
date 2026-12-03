@@ -525,14 +525,13 @@ function shoppingList() {
                 console.error('[App] Offline storage unavailable:', error);
             }
             this._onOnline = () => {
-                this.isOnline = true;
                 this.connect();
                 this.fullRefresh();
             };
             this._onOffline = () => {
-                this.isOnline = false;
-                this._realtime?.pause();
-                this.connected = false;
+                // Browser connectivity events are hints; the Cartography request
+                // determines whether the server is actually reachable.
+                this.fullRefresh();
             };
             window.addEventListener('online', this._onOnline);
             window.addEventListener('offline', this._onOffline);
