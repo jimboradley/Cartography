@@ -62,13 +62,17 @@
             return this._crudInit;
         },
         crudReportError(error) {
-            if (!error.status || error.status >= 500) {
+            if (!error.status) {
                 this.isOnline = false;
-            } else {
-                this.crudError = t('offline.sync_failed');
-                this._crudConflict = error.operationId || null;
-                this._syncNeedsLogin = error.status === 401 || error.status === 403 || error.status === 409 || error.status === 400;
+                return;
             }
+
+            // An HTTP response proves the Cartography server is reachable, even
+            // when it returns an application or server error.
+            this.isOnline = true;
+            this.crudError = t('offline.sync_failed');
+            this._crudConflict = error.operationId || null;
+            this._syncNeedsLogin = error.status === 401 || error.status === 403 || error.status === 409 || error.status === 400;
         },
         async crudDiscardConflict() {
             if (!this._crudConflict || !confirm(t('offline.discard_confirm'))) return;
@@ -87,7 +91,10 @@
             return this.fullRefresh();
         },
         async fullRefresh() {
-            if (!this._crudReady || !navigator.onLine || this._syncNeedsLogin || this._legacyMigrationBlocked) return;
+            // navigator.onLine is only a browser-level hint and can be stale or
+            // inaccurate (notably on mobile). Let the server request determine
+            // whether Cartography is actually reachable.
+            if (!this._crudReady || this._syncNeedsLogin || this._legacyMigrationBlocked) return;
             if (this._crudRefresh) return this._crudRefresh;
             this._crudRefresh = (async () => {
                 try {
