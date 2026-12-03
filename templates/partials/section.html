@@ -169,12 +169,12 @@
             @click="open = !open; try { let s = JSON.parse(localStorage.getItem('completedSections') || '{}'); s['section-{{.Section.ID}}'] = open; localStorage.setItem('completedSections', JSON.stringify(s)); } catch(e) {}"
             class="w-full px-4 py-2 flex items-center gap-2 cursor-pointer select-none hover:bg-stone-100/50 dark:hover:bg-stone-700/50 transition-colors"
         >
-            <svg class="w-4 h-4 text-stone-400 dark:text-stone-500 transition-transform" :class="open && 'rotate-90'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-4 h-4 text-stone-400 dark:text-stone-500 transition-transform" :class="(open || searchRevealsBought($el)) && 'rotate-90'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
             </svg>
             <span class="text-xs text-stone-500 dark:text-stone-400"><span x-text="t('list.bought')"></span> (<span class="completed-count">{{$completedItems}}</span>)</span>
         </button>
-        <div x-show="open" x-cloak x-collapse class="divide-y divide-stone-100 dark:divide-stone-700 completed-items">
+        <div x-show="open || searchRevealsBought($el)" x-cloak x-collapse class="divide-y divide-stone-100 dark:divide-stone-700 completed-items">
             {{range .Section.Items}}
             {{if .Completed}}
             {{template "partials/item_completed" dict "Item" . "Sections" $.Sections}}

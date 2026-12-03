@@ -753,6 +753,68 @@ test('search ignores hidden bought items and finds them once bought items are sh
     }
 });
 
+test('search reveals matches in collapsed bought footers without changing their saved state', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const { sections, items } = await openGroupedList(page, 'Search Collapsed Bought', [
+            // More than five items, so the search bar is offered.
+            { name: 'Produce', items: [{ name: 'Apples' }, { name: 'Carrots' }, { name: 'Leeks' }, { name: 'Onions' }] },
+            { name: 'Bakery', items: [{ name: 'Rye bread' }, { name: 'Quince tart', completed: true }] },
+            { name: 'Pantry', items: [{ name: 'Rice' }, { name: 'Quince jam', completed: true }, { name: 'Oats', completed: true }] }
+        ]);
+        const app = listComponent(page);
+        assert.equal(await app.get('showCompleted'), true);
+        const saved = () => page.evaluate(() => localStorage.getItem('completedSections'));
+        const savedBefore = await saved();
+        const row = name => page.locator(`#item-${items[name]}`);
+        const search = page.locator('input[x-model="searchQuery"]');
+        const found = page.locator('p', { hasText: 'Found:' });
+
+        // Both bought footers start collapsed.
+        assert.equal(await row('Quince tart').isVisible(), false);
+        assert.equal(await row('Quince jam').isVisible(), false);
+
+        await search.fill('Quince');
+        await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).searchedQuery === 'Quince');
+        assert.match(await found.innerText(), /Found:\s*2/);
+        await row('Quince tart').waitFor({ state: 'visible' });
+        await row('Quince jam').waitFor({ state: 'visible' });
+        assert.equal(await row('Oats').isVisible(), false, 'non-matching bought rows stay filtered');
+        assert.equal(await row('Rye bread').isVisible(), false);
+        assert.equal(await saved(), savedBefore, 'revealing matches does not change the saved footer state');
+
+        // A query that no longer matches in a footer collapses it again.
+        await search.fill('Rye');
+        await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).searchedQuery === 'Rye');
+        await row('Quince jam').waitFor({ state: 'hidden' });
+        assert.match(await found.innerText(), /Found:\s*1/);
+        await row('Rye bread').waitFor({ state: 'visible' });
+
+        // Opening a footer during a search is a real choice and is kept.
+        await search.fill('Quince');
+        await row('Quince tart').waitFor({ state: 'visible' });
+        await page.locator(`#section-${sections.Bakery} .completed-wrapper > button`).click();
+        await row('Quince tart').waitFor({ state: 'visible' });
+
+        // Clearing the search restores each footer's own state.
+        await search.fill('');
+        await row('Quince jam').waitFor({ state: 'hidden' });
+        assert.equal(await row('Oats').isVisible(), false);
+        await row('Quince tart').waitFor({ state: 'visible' });
+        const state = JSON.parse(await saved() || '{}');
+        assert.equal(state[`section-${sections.Bakery}`], true);
+        assert.ok(!state[`section-${sections.Pantry}`], 'the untouched footer was never saved as open');
+
+        // The restored state survives a reload.
+        await reloadList(page);
+        await row('Quince tart').waitFor({ state: 'visible' });
+        assert.equal(await row('Quince jam').isVisible(), false);
+    } finally {
+        await browser.close();
+    }
+});
+
 // Opens a list with bought items hidden and searches it, returning helpers
 // for the search status lines.
 async function searchWithBoughtHidden(page, prefix, spec, query) {
