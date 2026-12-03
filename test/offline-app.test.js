@@ -160,6 +160,7 @@ test('browser offline events probe Cartography without forcing the app offline',
     };
     app.connect = () => { socketRunning = true; };
     await app.initCRUD();
+    probes = 0; // Ignore the initial refresh started during CRUD initialization.
 
     app.isOnline = true;
     app._crudOffline();
