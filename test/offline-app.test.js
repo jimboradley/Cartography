@@ -109,7 +109,7 @@ test('offline creates, renames, and moves update autocomplete history immediatel
 });
 
 test('new temporary list, section and item remain editable before synchronization', async () => {
-    const { app } = await modelHarness();
+    const { app, sectionRenames } = await modelHarness();
     const list = await app.crudMutate('list', 'create', undefined, { name: 'Weekend' });
     const section = await app.crudMutate('section', 'create', undefined, { list_id: list.entity_id, name: 'Produce' });
     await app.crudAddItem(section.entity_id, 'Apples');
@@ -120,7 +120,7 @@ test('new temporary list, section and item remain editable before synchronizatio
     await app.crudUpdateList(list.entity_id, 'Weekend shopping', '🍎');
     assert.equal(app.crudFind('item', item.id).completed, true);
     assert.equal(app.crudFind('section', section.entity_id).name, 'Fruit');
-    assert.deepEqual(h.sectionRenames, [{ sectionId: section.entity_id, name: 'Fruit' }]);
+    assert.deepEqual(sectionRenames, [{ sectionId: section.entity_id, name: 'Fruit' }]);
     assert.equal(app.crudFind('list', list.entity_id).icon, '🍎');
 });
 
