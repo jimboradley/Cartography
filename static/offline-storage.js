@@ -389,48 +389,41 @@ class OfflineStorage {
             const globalRequest = globalStore.getAll();
             const listKey = `${listId}:${normalized}`;
             const listRequest = listStore.get(listKey);
-            let nextSuggestion;
+            let globalRows = [];
+            let listExisting;
+            let globalReady = false;
+            let listReady = false;
 
-            globalRequest.onsuccess = () => {
-                const existing = (globalRequest.result || []).find(row =>
+            const writeWhenReady = () => {
+                if (!globalReady || !listReady) return;
+                const existing = globalRows.find(row =>
                     String(row.name || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase() === normalized
                 );
-                nextSuggestion = {
+                const nextSuggestion = {
                     ...existing,
                     ...suggestion,
                     name: existing?.name || name,
                     usage_count: (Number(existing?.usage_count) || 0) + 1
                 };
                 globalStore.put(nextSuggestion);
+                listStore.put({
+                    ...listExisting,
+                    ...nextSuggestion,
+                    key: listKey,
+                    list_id: String(listId),
+                    has_list_assignment: true
+                });
+            };
+
+            globalRequest.onsuccess = () => {
+                globalRows = globalRequest.result || [];
+                globalReady = true;
+                writeWhenReady();
             };
             listRequest.onsuccess = () => {
-                const existing = listRequest.result;
-                const writeListSuggestion = () => {
-                    listStore.put({
-                        ...nextSuggestion,
-                        ...existing,
-                        ...suggestion,
-                        name: nextSuggestion?.name || name,
-                        usage_count: nextSuggestion?.usage_count || ((Number(existing?.usage_count) || 0) + 1),
-                        key: listKey,
-                        list_id: String(listId),
-                        has_list_assignment: true
-                    });
-                };
-                if (nextSuggestion) writeListSuggestion();
-                else globalRequest.onsuccess = () => {
-                    const globalExisting = (globalRequest.result || []).find(row =>
-                        String(row.name || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase() === normalized
-                    );
-                    nextSuggestion = {
-                        ...globalExisting,
-                        ...suggestion,
-                        name: globalExisting?.name || name,
-                        usage_count: (Number(globalExisting?.usage_count) || 0) + 1
-                    };
-                    globalStore.put(nextSuggestion);
-                    writeListSuggestion();
-                };
+                listExisting = listRequest.result;
+                listReady = true;
+                writeWhenReady();
             };
             globalRequest.onerror = () => reject(globalRequest.error);
             listRequest.onerror = () => reject(listRequest.error);
