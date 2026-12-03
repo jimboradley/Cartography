@@ -180,7 +180,6 @@ test('the legacy offline event handler also probes instead of forcing offline st
     assert.ok(handler, 'legacy offline handler exists');
     assert.match(handler[1], /this\.fullRefresh\(\)/);
     assert.doesNotMatch(handler[1], /isOnline = false|_realtime\?\.pause/);
-    assert.doesNotMatch(handler[1], /isOnline = false|_realtime\\?\\.pause/);
 });
 
 test('opening a shared list URL does not redirect using an older local snapshot', () => {
