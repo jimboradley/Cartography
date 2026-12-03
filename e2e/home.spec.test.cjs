@@ -463,3 +463,476 @@ test('the drag toggle appears exactly once and controls reordering on desktop an
         await browser.close();
     }
 });
+
+test('grouped sections render as one continuous list with plain headings and no empty sections', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const name = uniqueListName('Unified Sections');
+        const row = await createList(page, name);
+        await row.locator('a[href^="/lists/"]').filter({ hasText: name }).click();
+        await page.waitForURL(/\/lists\/\d+/);
+        await page.locator('[data-list-id]').waitFor({ state: 'visible' });
+
+        const sectionIDs = {};
+        for (const sectionName of ['Produce', 'Empty Aisle', 'Dairy']) {
+            const response = await page.request.post(`${baseURL}/sections`, { form: { name: sectionName } });
+            assert.equal(response.status(), 200, `section ${sectionName} can be created`);
+            sectionIDs[sectionName] = (await response.text()).match(/data-section-id="([0-9]+)"/)?.[1];
+            assert.ok(sectionIDs[sectionName]);
+        }
+
+        await page.reload({ waitUntil: 'networkidle' });
+        const surfaceBorder = () => page.locator('#sections-list').evaluate(el => getComputedStyle(el).borderTopWidth);
+        assert.equal(await surfaceBorder(), '0px', 'with no items the empty state is not boxed in a list surface');
+
+        for (const [sectionName, itemName] of [['Produce', 'Apples'], ['Produce', 'Bananas'], ['Dairy', 'Milk']]) {
+            const response = await page.request.post(`${baseURL}/items`, { form: { section_id: sectionIDs[sectionName], name: itemName } });
+            assert.equal(response.status(), 200, `item ${itemName} can be created`);
+        }
+
+        for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+            await page.setViewportSize(viewport);
+            await page.reload({ waitUntil: 'networkidle' });
+            await page.locator('.shopping-item').first().waitFor({ state: 'visible' });
+
+            const layout = await page.evaluate(ids => {
+                const list = document.getElementById('sections-list');
+                const style = el => getComputedStyle(el);
+                const section = id => document.getElementById(`section-${id}`);
+                const produce = section(ids.Produce), empty = section(ids['Empty Aisle']), dairy = section(ids.Dairy);
+                const heading = produce.querySelector('h3');
+                const itemName = produce.querySelector('.item-name');
+                const rows = Array.from(list.querySelectorAll('.active-items > .shopping-item'));
+                return {
+                    surfaceBorder: style(list).borderTopWidth,
+                    surfaceBackground: style(list).backgroundColor,
+                    sections: [produce, dairy].map(el => ({
+                        left: style(el).borderLeftWidth,
+                        radius: style(el).borderTopLeftRadius,
+                        background: style(el).backgroundColor,
+                        marginBottom: style(el).marginBottom,
+                        top: style(el).borderTopWidth
+                    })),
+                    emptyDisplay: style(empty).display,
+                    headingSize: parseFloat(style(heading).fontSize),
+                    headingWeight: Number(style(heading).fontWeight),
+                    itemSize: parseFloat(style(itemName).fontSize),
+                    rowWidths: rows.map(el => Math.round(el.getBoundingClientRect().width)),
+                    listInnerWidth: Math.round(list.clientWidth),
+                    separator: style(produce.querySelector('.active-items > .shopping-item + .shopping-item')).borderTopWidth,
+                    gap: Math.round(dairy.getBoundingClientRect().top - produce.getBoundingClientRect().bottom),
+                    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth
+                };
+            }, sectionIDs);
+
+            const label = `${viewport.width}px`;
+            assert.equal(layout.surfaceBorder, '1px', `${label}: one shared list surface`);
+            assert.notEqual(layout.surfaceBackground, 'rgba(0, 0, 0, 0)', `${label}: the shared surface has a background`);
+            for (const section of layout.sections) {
+                assert.equal(section.left, '0px', `${label}: sections are not individually boxed`);
+                assert.equal(section.radius, '0px', `${label}: sections have no card corners`);
+                assert.equal(section.background, 'rgba(0, 0, 0, 0)', `${label}: sections have no card background`);
+                assert.equal(section.marginBottom, '0px', `${label}: no card gap between sections`);
+            }
+            assert.equal(layout.sections[0].top, '0px', `${label}: the first section needs no divider`);
+            assert.equal(layout.sections[1].top, '1px', `${label}: a divider separates consecutive sections`);
+            assert.ok(Math.abs(layout.gap) <= 1, `${label}: sections follow each other without extra spacing (gap ${layout.gap}px)`);
+            assert.equal(layout.emptyDisplay, 'none', `${label}: empty sections are not rendered`);
+            assert.ok(layout.headingSize > layout.itemSize, `${label}: headings are slightly larger than item names`);
+            assert.ok(layout.headingWeight >= 600, `${label}: headings are bolder than item names`);
+            assert.equal(layout.separator, '1px', `${label}: items keep subtle row separators`);
+            assert.ok(layout.rowWidths.every(width => Math.abs(width - layout.listInnerWidth) <= 1), `${label}: item rows are full width`);
+            assert.equal(layout.overflow, false, `${label}: no horizontal page scroll`);
+        }
+    } finally {
+        await browser.close();
+    }
+});
+
+// Opens a new list holding the given sections and items, created through the
+// same HTTP endpoints the app uses, and returns their IDs.
+async function openGroupedList(page, prefix, spec) {
+    const name = uniqueListName(prefix);
+    const row = await createList(page, name);
+    await row.locator('a[href^="/lists/"]').filter({ hasText: name }).click();
+    await page.waitForURL(/\/lists\/\d+/);
+    await page.locator('[data-list-id]').waitFor({ state: 'visible' });
+    const listID = await page.locator('[data-list-id]').getAttribute('data-list-id');
+    const sections = {}, items = {};
+    for (const section of spec) {
+        const response = await page.request.post(`${baseURL}/sections`, { form: { name: section.name } });
+        assert.equal(response.status(), 200, `section ${section.name} can be created`);
+        sections[section.name] = (await response.text()).match(/data-section-id="([0-9]+)"/)?.[1];
+        assert.ok(sections[section.name]);
+        for (const item of section.items || []) {
+            const created = await page.request.post(`${baseURL}/items`, { form: { section_id: sections[section.name], name: item.name } });
+            assert.equal(created.status(), 200, `item ${item.name} can be created`);
+            items[item.name] = (await created.text()).match(/data-item-id="([0-9]+)"/)?.[1];
+            assert.ok(items[item.name]);
+            if (item.completed) {
+                assert.equal((await page.request.post(`${baseURL}/items/${items[item.name]}/toggle`, { form: { completed: 'true' } })).status(), 200);
+            }
+            if (item.uncertain) {
+                assert.equal((await page.request.post(`${baseURL}/items/${items[item.name]}/uncertain`)).status(), 200);
+            }
+        }
+    }
+    await reloadList(page);
+    return { listID, sections, items };
+}
+
+async function reloadList(page) {
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.locator('#sections-list .shopping-item').first().waitFor({ state: 'attached' });
+}
+
+function listComponent(page) {
+    return {
+        call: (method, ...args) => page.evaluate(([method, args]) => Alpine.$data(document.querySelector('[data-list-id]'))[method](...args), [method, args]),
+        get: key => page.evaluate(key => Alpine.$data(document.querySelector('[data-list-id]'))[key], key)
+    };
+}
+
+function sectionState(page, id) {
+    return page.evaluate(id => {
+        const section = document.getElementById(`section-${id}`);
+        const style = getComputedStyle(section);
+        const footer = section.querySelector('.completed-wrapper');
+        return {
+            display: style.display,
+            top: style.borderTopWidth,
+            footerTop: footer ? getComputedStyle(footer).borderTopWidth : null
+        };
+    }, id);
+}
+
+test('a fully bought section is hidden while bought items are hidden, without a doubled divider', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const { listID, sections, items } = await openGroupedList(page, 'Bought Section', [
+            { name: 'Produce', items: [{ name: 'Apples' }] },
+            { name: 'Bakery', items: [{ name: 'Bread', completed: true }] },
+            { name: 'Dairy', items: [{ name: 'Milk' }] }
+        ]);
+        const app = listComponent(page);
+        assert.equal(await app.get('showCompleted'), true);
+
+        // Shown bought items: the footer sits straight under the header, whose
+        // own bottom border already separates them.
+        assert.deepEqual(await sectionState(page, sections.Bakery), { display: 'block', top: '1px', footerTop: '0px' });
+
+        // Locally rendered page with bought items hidden.
+        assert.equal((await page.request.post(`${baseURL}/lists/${listID}/toggle-completed`)).status(), 200);
+        await reloadList(page);
+        assert.equal(await app.get('showCompleted'), false);
+        assert.equal((await sectionState(page, sections.Bakery)).display, 'none', 'no bare header for a fully bought section');
+        assert.equal((await sectionState(page, sections.Dairy)).top, '1px', 'one divider between the remaining sections');
+
+        // Ticking the last active item of a section hides it too.
+        await app.call('toggleItem', Number(items.Milk), Number(sections.Dairy));
+        await page.waitForFunction(id => getComputedStyle(document.getElementById(`section-${id}`)).display === 'none', sections.Dairy);
+        assert.equal((await sectionState(page, sections.Produce)).display, 'block');
+
+        // Toggling bought items on and off through the app: the list page
+        // stores the change locally and re-renders every section itself.
+        await app.call('toggleShowCompleted', Number(listID));
+        assert.equal(await app.get('showCompleted'), true);
+        assert.equal((await sectionState(page, sections.Bakery)).display, 'block', 'bought items shown again');
+        assert.equal((await sectionState(page, sections.Dairy)).display, 'block');
+        await app.call('toggleItem', Number(items.Milk), Number(sections.Dairy));
+        await app.call('toggleShowCompleted', Number(listID));
+        assert.equal(await app.get('showCompleted'), false);
+        assert.equal((await sectionState(page, sections.Bakery)).display, 'none', 'the re-rendered list hides the fully bought section');
+        assert.deepEqual(
+            [(await sectionState(page, sections.Produce)).display, (await sectionState(page, sections.Dairy)).display, (await sectionState(page, sections.Dairy)).top],
+            ['block', 'block', '1px']
+        );
+    } finally {
+        await browser.close();
+    }
+});
+
+test('search filtering keeps one divider between visible sections and hides the surface with no matches', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+        const { sections, items } = await openGroupedList(page, 'Search Sections', [
+            // More than five items, so the search bar is offered.
+            { name: 'Produce', items: [{ name: 'Apples' }, { name: 'Carrots' }, { name: 'Leeks' }, { name: 'Onions' }] },
+            { name: 'Bakery', items: [{ name: 'Zebra cake' }] },
+            { name: 'Dairy', items: [{ name: 'Zebra milk' }] }
+        ]);
+        const surfaceBorder = () => page.locator('#sections-list').evaluate(el => getComputedStyle(el).borderTopWidth);
+        const search = page.locator('input[x-model="searchQuery"]');
+
+        // While the debounced results are pending, the previous view stays
+        // put. Freeze the page's timers so the check runs before the debounce.
+        const app = listComponent(page);
+        await page.clock.install();
+        await page.clock.pauseAt(new Date(Date.now() + 60_000));
+        await search.fill('Ze');
+        assert.equal(await app.get('searchQuery'), 'Ze');
+        assert.equal(await app.call('isSectionVisible', Number(sections.Produce)), true, 'no flash of an empty list while results are pending');
+        assert.equal(await app.call('isItemVisible', Number(items.Apples)), true);
+        assert.equal((await sectionState(page, sections.Produce)).display, 'block');
+        assert.equal(await surfaceBorder(), '1px');
+        // Past the debounce the results apply.
+        await page.clock.runFor(1000);
+        assert.equal(await app.call('isSectionVisible', Number(sections.Produce)), false);
+        assert.equal(await app.call('isItemVisible', Number(items.Apples)), false);
+        assert.equal(await app.call('isSectionVisible', Number(sections.Bakery)), true);
+        assert.equal((await sectionState(page, sections.Produce)).display, 'none', 'filtered out once the results arrive');
+        await page.clock.resume();
+
+        await search.fill('Zebra');
+        await page.waitForFunction(id => getComputedStyle(document.getElementById(`section-${id}`)).display === 'none', sections.Produce);
+        assert.equal((await sectionState(page, sections.Bakery)).top, '0px', 'the first visible section has no divider above it');
+        assert.equal((await sectionState(page, sections.Dairy)).top, '1px', 'later visible sections keep one divider');
+        assert.equal(await surfaceBorder(), '1px');
+
+        await search.fill('Qqqqqq');
+        await page.waitForFunction(() => getComputedStyle(document.getElementById('sections-list')).borderTopWidth === '0px');
+
+        await search.fill('');
+        await page.waitForFunction(id => getComputedStyle(document.getElementById(`section-${id}`)).display === 'block', sections.Produce);
+        assert.equal(await surfaceBorder(), '1px', 'the surface returns when the search is cleared');
+        assert.equal((await sectionState(page, sections.Bakery)).top, '1px');
+
+        // Inline styles written without a space also count as hidden.
+        await page.evaluate(id => document.getElementById(`section-${id}`).setAttribute('style', 'display:none'), sections.Produce);
+        assert.equal((await sectionState(page, sections.Bakery)).top, '0px');
+    } finally {
+        await browser.close();
+    }
+});
+
+test('search ignores hidden bought items and finds them once bought items are shown', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const { listID, sections, items } = await openGroupedList(page, 'Search Bought', [
+            // More than five items, so the search bar is offered.
+            { name: 'Produce', items: [{ name: 'Apples' }, { name: 'Carrots' }, { name: 'Leeks' }, { name: 'Onions' }] },
+            { name: 'Bakery', items: [{ name: 'Rye bread' }, { name: 'Quince tart', completed: true }] },
+            { name: 'Pantry', items: [{ name: 'Quince jam', completed: true }] }
+        ]);
+        const app = listComponent(page);
+        await app.call('toggleShowCompleted', Number(listID));
+        await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).showCompleted === false);
+
+        const search = page.locator('input[x-model="searchQuery"]');
+        const noResults = page.locator('p', { hasText: 'No results for "Quince"' });
+        const found = page.locator('p', { hasText: 'Found:' });
+        const shown = id => page.evaluate(id => getComputedStyle(document.getElementById(`section-${id}`)).display !== 'none', id);
+
+        await search.fill('Quince');
+        await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).searchedQuery === 'Quince');
+        assert.deepEqual(await app.get('searchResults'), [], 'hidden bought items are not counted as results');
+        await noResults.waitFor({ state: 'visible' });
+        assert.equal(await found.isVisible(), false, 'no "Found" count for hidden bought items');
+        await page.waitForFunction(ids => ids.every(id => getComputedStyle(document.getElementById(`section-${id}`)).display === 'none'), [sections.Produce, sections.Bakery, sections.Pantry]);
+        assert.equal(await shown(sections.Bakery), false, 'no bare header for a section whose only match is a hidden bought row');
+
+        // Showing bought items refreshes the active search.
+        await app.call('toggleShowCompleted', Number(listID));
+        await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).searchResults.length === 2);
+        assert.deepEqual([...(await app.get('searchResults'))].sort(), [items['Quince tart'], items['Quince jam']].sort());
+        await noResults.waitFor({ state: 'hidden' });
+        assert.match(await found.innerText(), /Found:\s*2/);
+        await page.waitForFunction(ids => ids.every(id => getComputedStyle(document.getElementById(`section-${id}`)).display === 'block'), [sections.Bakery, sections.Pantry]);
+        assert.equal(await shown(sections.Produce), false);
+        await page.evaluate(id => {
+            const row = document.getElementById(`item-${id}`);
+            row.closest('.completed-wrapper').querySelector('button').click();
+        }, items['Quince jam']);
+        await page.locator(`#item-${items['Quince jam']}`).waitFor({ state: 'visible' });
+    } finally {
+        await browser.close();
+    }
+});
+
+// Opens a list with bought items hidden and searches it, returning helpers
+// for the search status lines.
+async function searchWithBoughtHidden(page, prefix, spec, query) {
+    const opened = await openGroupedList(page, prefix, spec);
+    const app = listComponent(page);
+    await app.call('toggleShowCompleted', Number(opened.listID));
+    await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).showCompleted === false);
+    await page.locator('input[x-model="searchQuery"]').fill(query);
+    await page.waitForFunction(query => Alpine.$data(document.querySelector('[data-list-id]')).searchedQuery === query, query);
+    return {
+        ...opened,
+        app,
+        found: page.locator('p', { hasText: 'Found:' }),
+        noResults: page.locator('p', { hasText: `No results for "${query}"` }),
+        shown: id => page.evaluate(id => getComputedStyle(document.getElementById(`section-${id}`)).display !== 'none', id)
+    };
+}
+
+test('an active search picks up a bought match that another device unticks', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const { sections, items, app, found, noResults, shown } = await searchWithBoughtHidden(page, 'Search Remote Untick', [
+            // More than five items, so the search bar is offered.
+            { name: 'Produce', items: [{ name: 'Apples' }, { name: 'Carrots' }, { name: 'Leeks' }, { name: 'Onions' }] },
+            { name: 'Bakery', items: [{ name: 'Bagel' }, { name: 'Quince tart', completed: true }] }
+        ], 'Quince');
+        await noResults.waitFor({ state: 'visible' });
+
+        // Another device unticks the bought match; the change arrives in realtime.
+        assert.equal((await page.request.post(`${baseURL}/items/${items['Quince tart']}/toggle`, { form: { completed: 'false' } })).status(), 200);
+        await page.locator(`#item-${items['Quince tart']}`).waitFor({ state: 'visible' });
+        assert.deepEqual(await app.get('searchResults'), [items['Quince tart']]);
+        assert.match(await found.innerText(), /Found:\s*1/);
+        assert.equal(await noResults.isVisible(), false);
+        assert.equal(await shown(sections.Bakery), true);
+        assert.equal(await shown(sections.Produce), false);
+        assert.equal(await page.locator(`#item-${items.Bagel}`).isVisible(), false, 'non-matching rows stay filtered');
+    } finally {
+        await browser.close();
+    }
+});
+
+test('ticking the only search match while bought items are hidden leaves no stale result', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const { sections, items, app, found, noResults, shown } = await searchWithBoughtHidden(page, 'Search Local Tick', [
+            // More than five items, so the search bar is offered.
+            { name: 'Produce', items: [{ name: 'Apples' }, { name: 'Carrots' }, { name: 'Leeks' }, { name: 'Onions' }] },
+            { name: 'Pantry', items: [{ name: 'Quince jam' }, { name: 'Rice' }] }
+        ], 'Quince');
+        assert.match(await found.innerText(), /Found:\s*1/);
+        assert.equal(await shown(sections.Pantry), true);
+
+        await page.locator(`#item-${items['Quince jam']} button[role="checkbox"]`).click();
+        await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).searchResults.length === 0);
+        await noResults.waitFor({ state: 'visible' });
+        assert.equal(await found.isVisible(), false, 'no count pointing at a hidden row');
+        await page.waitForFunction(id => getComputedStyle(document.getElementById(`section-${id}`)).display === 'none', sections.Pantry);
+        assert.equal(await shown(sections.Produce), false);
+        assert.equal(await page.locator(`#item-${items.Rice}`).isVisible(), false);
+        assert.equal(await app.get('searchedQuery'), 'Quince');
+    } finally {
+        await browser.close();
+    }
+});
+
+test('the last visible row keeps inside the rounded bottom of the list surface', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const { sections, items } = await openGroupedList(page, 'Rounded End', [
+            { name: 'Produce', items: [{ name: 'Apples' }, { name: 'Carrots' }, { name: 'Leeks' }, { name: 'Bananas', completed: true }] },
+            { name: 'Dairy', items: [{ name: 'Milk' }, { name: 'Cheese', uncertain: true }] }
+        ]);
+        const radius = id => page.evaluate(id => {
+            const el = document.getElementById(id) || document.querySelector(id);
+            const style = getComputedStyle(el);
+            return [style.borderBottomLeftRadius, style.borderBottomRightRadius].join(' ');
+        }, id);
+        const surfaceRadius = await page.locator('#sections-list').evaluate(el => parseFloat(getComputedStyle(el).borderBottomLeftRadius));
+        const inner = `${surfaceRadius - 1}px ${surfaceRadius - 1}px`;
+
+        assert.equal(await radius(`item-${items.Cheese}`), inner, 'an uncertain last row is rounded');
+        assert.equal(await radius(`item-${items.Milk}`), '0px 0px');
+
+        // Last section ending with a closed bought footer.
+        await page.request.post(`${baseURL}/items/${items.Milk}/toggle`, { form: { completed: 'true' } });
+        await page.request.post(`${baseURL}/items/${items.Cheese}/toggle`, { form: { completed: 'true' } });
+        await reloadList(page);
+        const footer = `#section-${sections.Dairy} .completed-wrapper`;
+        assert.equal(await radius(footer), inner);
+        assert.equal(await radius(`${footer} > button`), inner);
+        assert.equal(await radius(`#section-${sections.Produce} .completed-wrapper`), '0px 0px', 'only the last section is rounded');
+
+        // Opened: the last bought row is the last thing painted.
+        await page.locator(`${footer} > button`).click();
+        await page.waitForFunction(selector => getComputedStyle(document.querySelector(selector)).display !== 'none', `${footer} .completed-items`);
+        const lastBought = await page.locator(`${footer} .completed-items > [data-item-id]`).last().getAttribute('id');
+        assert.equal(await radius(lastBought), inner);
+        assert.equal(await radius(`${footer} > button`), '0px 0px');
+
+        // Filtering away the last section moves the rounding to the new last row.
+        await page.locator('input[x-model="searchQuery"]').fill('Apples');
+        await page.waitForFunction(id => getComputedStyle(document.getElementById(`section-${id}`)).display === 'none', sections.Dairy);
+        assert.equal(await radius(`#section-${sections.Produce} .completed-wrapper`), inner);
+    } finally {
+        await browser.close();
+    }
+});
+
+test('dark mode separates sections with a stronger divider than item rows', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
+        const { sections } = await openGroupedList(page, 'Dark Sections', [
+            { name: 'Produce', items: [{ name: 'Apples' }, { name: 'Bananas' }] },
+            { name: 'Dairy', items: [{ name: 'Milk' }] }
+        ]);
+        assert.ok(await page.evaluate(() => document.documentElement.classList.contains('dark')));
+        const colors = await page.evaluate(ids => ({
+            section: getComputedStyle(document.getElementById(`section-${ids.Dairy}`)).borderTopColor,
+            item: getComputedStyle(document.querySelector(`#section-${ids.Produce} .active-items > .shopping-item + .shopping-item`)).borderTopColor,
+            surface: getComputedStyle(document.getElementById('sections-list')).backgroundColor
+        }), sections);
+        assert.notEqual(colors.section, colors.item, 'section and item dividers differ');
+        assert.notEqual(colors.section, colors.surface);
+    } finally {
+        await browser.close();
+    }
+});
+
+test('drag drop targets sit inside the list surface as separate rounded zones', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+            const page = await browser.newPage({ viewport });
+            const { listID, sections } = await openGroupedList(page, 'Drop Targets', [
+                { name: 'Produce', items: [{ name: 'Apples' }] },
+                { name: 'Bakery', items: [{ name: 'Bread', completed: true }] },
+                { name: 'Spare A' },
+                { name: 'Spare B' }
+            ]);
+            await page.request.post(`${baseURL}/lists/${listID}/toggle-completed`);
+            await reloadList(page);
+            const app = listComponent(page);
+            await app.call('showEmptyDropTargets');
+
+            const geometry = await page.evaluate(() => {
+                const list = document.getElementById('sections-list').getBoundingClientRect();
+                return {
+                    list: { left: list.left, right: list.right, top: list.top, bottom: list.bottom },
+                    targets: Array.from(document.querySelectorAll('#sections-list > .drag-drop-target')).map(el => {
+                        const box = el.getBoundingClientRect();
+                        return { id: el.dataset.sectionId, left: box.left, right: box.right, top: box.top, bottom: box.bottom, radius: parseFloat(getComputedStyle(el).borderTopLeftRadius), display: getComputedStyle(el).display };
+                    })
+                };
+            });
+            const label = `${viewport.width}px`;
+            const ids = geometry.targets.map(target => target.id);
+            for (const id of [sections.Bakery, sections['Spare A'], sections['Spare B']]) {
+                assert.ok(ids.includes(id), `${label}: hidden section ${id} becomes a drop target`);
+            }
+            geometry.targets.forEach((target, index) => {
+                assert.equal(target.display, 'block');
+                assert.ok(target.left >= geometry.list.left + 4 && target.right <= geometry.list.right - 4, `${label}: target inset from the surface sides`);
+                assert.ok(target.top > geometry.list.top && target.bottom <= geometry.list.bottom - 4, `${label}: target inside the surface`);
+                assert.ok(target.radius > 0, `${label}: target has rounded corners`);
+                if (index > 0) assert.ok(target.top - geometry.targets[index - 1].bottom >= 4, `${label}: targets do not share a seam`);
+            });
+
+            await app.call('hideEmptyDropTargets');
+            assert.equal(await page.locator('#sections-list > .drag-drop-target').count(), 0);
+            assert.equal((await sectionState(page, sections.Bakery)).display, 'none', `${label}: the fully bought section is hidden again`);
+            assert.equal((await sectionState(page, sections['Spare A'])).display, 'none');
+            assert.equal((await sectionState(page, sections.Produce)).display, 'block');
+            await page.close();
+        }
+    } finally {
+        await browser.close();
+    }
+});

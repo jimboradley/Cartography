@@ -305,6 +305,7 @@ test('a completion-only render preserves its row and applies authoritative stats
     app.refreshAllMoveMenus = () => { menuUpdates++; };
     app.$nextTick = callback => callback();
     app.initMobileSortable = () => {};
+    app.refreshSearchResults = () => {};
     app.renderCRUD = context.window.shoppingList().renderCRUD;
     app.renderCRUD();
     assert.equal(toggles, 1);

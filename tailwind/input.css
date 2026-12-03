@@ -45,4 +45,89 @@
         border-color: theme('colors.pink.400');
         background-color: theme('colors.pink.400');
     }
+
+    /* Grouped shopping list: all sections share one continuous surface.
+       Sections themselves carry no card styling; a divider between
+       consecutive visible sections marks the grouping. A section counts as
+       visible unless it is empty (.hidden) or filtered out by search
+       (Alpine's x-show writes an inline display: none, matched with and
+       without the space). The surface only appears while some section is
+       visible, so empty states stay unboxed. Inner rounding uses the
+       surface's inner radius (its radius minus its 1px border). */
+    .section-list:has(> .section-group:not(.hidden, [style*="display: none"], [style*="display:none"])) {
+        background-color: theme('colors.white');
+        border: 1px solid theme('colors.stone.200');
+        border-radius: theme('borderRadius.xl');
+    }
+    .dark .section-list:has(> .section-group:not(.hidden, [style*="display: none"], [style*="display:none"])) {
+        background-color: theme('colors.stone.800');
+        border-color: theme('colors.stone.700');
+    }
+    /* Browsers without :has() (Firefox < 121, Safari < 15.4) cannot tell
+       whether a section is visible, so they always draw the surface; an
+       empty-state message then sits inside it. The divider rules below need
+       no :has() and work there too. */
+    @supports not selector(:has(a)) {
+        .section-list {
+            background-color: theme('colors.white');
+            border: 1px solid theme('colors.stone.200');
+            border-radius: theme('borderRadius.xl');
+        }
+        .dark .section-list {
+            background-color: theme('colors.stone.800');
+            border-color: theme('colors.stone.700');
+        }
+        /* Rough stand-ins for the :has() rules further down: no top border
+           on a footer under a section with no active rows, and rounded
+           bottom corners for the last section's footer and its last bought
+           row. They miss sections that are hidden or filtered by search,
+           and a last section that ends in active rows. */
+        .section-group > .active-items:empty + .completed-wrapper {
+            border-top-width: 0;
+        }
+        .section-list > .section-group:last-child > .completed-wrapper,
+        .section-list > .section-group:last-child > .completed-wrapper > .completed-items > [data-item-id]:last-child {
+            border-bottom-left-radius: calc(theme('borderRadius.xl') - 1px);
+            border-bottom-right-radius: calc(theme('borderRadius.xl') - 1px);
+        }
+    }
+    .section-group:not(.hidden, [style*="display: none"], [style*="display:none"])
+        ~ .section-group:not(.hidden, [style*="display: none"], [style*="display:none"]) {
+        border-top: 1px solid theme('colors.stone.200');
+    }
+    /* A touch stronger than the stone-700 item dividers so groups still
+       read as groups in dark mode. */
+    .dark .section-group:not(.hidden, [style*="display: none"], [style*="display:none"])
+        ~ .section-group:not(.hidden, [style*="display: none"], [style*="display:none"]) {
+        border-top-color: theme('colors.stone.600');
+    }
+    /* With no visible active rows under the header, the header's own
+       bottom border already separates it from the "bought" footer. */
+    .section-group:not(:has(> .active-items > [data-item-id]:not([style*="display: none"], [style*="display:none"]))) > .completed-wrapper {
+        border-top-width: 0;
+    }
+    /* Whatever paints last in the last visible section (the "bought"
+       footer, its last open row, or the last active row when no footer is
+       shown) keeps inside the surface's rounded bottom corners. The surface
+       itself must not clip: item menus and suggestions overflow it. */
+    .section-group:not(.hidden, [style*="display: none"], [style*="display:none"]):not(:has(~ .section-group:not(.hidden, [style*="display: none"], [style*="display:none"]))) :is(
+        .completed-wrapper,
+        .completed-wrapper:not(:has(> .completed-items:not([x-cloak], [hidden], [style*="display: none"], [style*="display:none"]))) > button,
+        .completed-items > [data-item-id]:not([style*="display: none"], [style*="display:none"]):not(:has(~ [data-item-id]:not([style*="display: none"], [style*="display:none"])))
+    ),
+    .section-group:not(.hidden, [style*="display: none"], [style*="display:none"]):not(:has(~ .section-group:not(.hidden, [style*="display: none"], [style*="display:none"]))):not(:has(> .completed-wrapper:not(.hidden, [style*="display: none"], [style*="display:none"])))
+        > .active-items > [data-item-id]:not([style*="display: none"], [style*="display:none"]):not(:has(~ [data-item-id]:not([style*="display: none"], [style*="display:none"]))) {
+        border-bottom-left-radius: calc(theme('borderRadius.xl') - 1px);
+        border-bottom-right-radius: calc(theme('borderRadius.xl') - 1px);
+    }
+    /* Drag-and-drop exposes empty sections as drop targets at the end of
+       the list. Inside the shared surface, inset them as rounded drop zones
+       so they neither butt against each other nor reach its corners. */
+    .section-list > .drag-drop-target {
+        margin: 0.5rem;
+        border-radius: theme('borderRadius.lg');
+    }
+    .section-list > .drag-drop-target + .drag-drop-target {
+        margin-top: 0;
+    }
 }

@@ -196,7 +196,7 @@
         <p x-show="searchQuery && searchResults.length > 0" x-cloak class="mt-2 text-xs text-stone-500 dark:text-stone-400">
             <span x-text="t('items.search_found')"></span> <span x-text="searchResults.length"></span>
         </p>
-        <p x-show="searchQuery && searchQuery.length >= 2 && searchResults.length === 0" x-cloak class="mt-2 text-xs text-stone-400 dark:text-stone-500">
+        <p x-show="searchQuery && searchQuery.length >= 2 && searchedQuery && searchResults.length === 0" x-cloak class="mt-2 text-xs text-stone-400 dark:text-stone-500">
             <span x-text="t('items.search_no_results', {query: searchQuery})"></span>
         </p>
     </div>
@@ -295,7 +295,7 @@
         <div id="stats-container" class="hidden" hx-get="/stats" hx-trigger="refresh" hx-swap="none"></div>
 
         <!-- Sections List -->
-        <div id="sections-list">
+        <div id="sections-list" class="section-list">
             {{range .Sections}}
             {{template "partials/section" dict "Section" . "Sections" $.Sections "ShowCompleted" $.ShowCompleted}}
             {{end}}
