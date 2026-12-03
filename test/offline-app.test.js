@@ -369,3 +369,36 @@ test('the page snapshot waits for the offline store when it may be outdated', ()
     assert.equal(earlyRenderHarness({ generatedAt: 500 }).length, 0, 'an older copy, such as a cached offline page');
     assert.equal(earlyRenderHarness({ generatedAt: null }).length, 0, 'a page cached before snapshots carried their time');
 });
+
+test('initial refresh probes Cartography even when the browser reports offline', async () => {
+    const { app, context } = harness();
+    context.navigator.onLine = false;
+    app._crudReady = true;
+    app.isOnline = false;
+    let requests = 0;
+    app._crud = { pendingCount: 0, async sync() { requests++; } };
+    await app.fullRefresh();
+    assert.equal(requests, 1, 'the server is probed instead of trusting navigator.onLine');
+    assert.equal(app.isOnline, true, 'a successful server response establishes connectivity');
+});
+
+test('an HTTP server error does not falsely mark the app offline', async () => {
+    const { app, context } = harness();
+    context.navigator.onLine = false;
+    app._crudReady = true;
+    app.isOnline = false;
+    app._crud = {
+        pendingCount: 0,
+        async sync() { throw Object.assign(new Error('Server error'), { status: 503 }); }
+    };
+    await app.fullRefresh();
+    assert.equal(app.isOnline, true, 'an HTTP response proves the server is reachable');
+    assert.equal(app.crudError, 'offline.sync_failed');
+});
+
+test('a failed network request still marks the app offline', () => {
+    const { app } = harness();
+    app.isOnline = true;
+    app.crudReportError(new TypeError('Failed to fetch'));
+    assert.equal(app.isOnline, false);
+});
