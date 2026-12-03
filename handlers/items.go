@@ -39,7 +39,7 @@ func CreateItem(c *fiber.Ctx) error {
 		return sendError(c, 400, "error.invalid_section_id")
 	}
 
-	name := c.FormValue("name")
+	name := strings.Join(strings.Fields(c.FormValue("name")), " ")
 	if name == "" {
 		return sendError(c, 400, "error.name_required")
 	}
@@ -82,6 +82,7 @@ func CreateItem(c *fiber.Ctx) error {
 				return sendError(c, 500, "error.check_failed")
 			}
 			db.SaveItemHistory(WorkspaceID(c), name, sectionID)
+			_ = db.SaveItemListHistoryForSection(WorkspaceID(c), name, sectionID)
 			c.Set("X-Item-Reactivated", "true")
 			BroadcastUpdate(c, "item_toggled", item)
 			NotifyItemWebhook(webhook.EventItemUpdated, item)
@@ -102,8 +103,9 @@ func CreateItem(c *fiber.Ctx) error {
 		return sendError(c, 500, "error.create_failed")
 	}
 
-	// Save to item history for auto-completion
+	// Save workspace-wide name history and this list's section preference.
 	db.SaveItemHistory(WorkspaceID(c), name, sectionID)
+	_ = db.SaveItemListHistoryForSection(WorkspaceID(c), name, sectionID)
 
 	// Broadcast to WebSocket clients
 	BroadcastUpdate(c, "item_created", item)
@@ -133,7 +135,7 @@ func UpdateItem(c *fiber.Ctx) error {
 		return sendError(c, 400, "error.invalid_id")
 	}
 
-	name := c.FormValue("name")
+	name := strings.Join(strings.Fields(c.FormValue("name")), " ")
 	if name == "" {
 		return sendError(c, 400, "error.name_required")
 	}
@@ -163,6 +165,10 @@ func UpdateItem(c *fiber.Ctx) error {
 	item, err := db.UpdateItem(id, name, description, quantity)
 	if err != nil {
 		return sendError(c, 500, "error.update_failed")
+	}
+	if !strings.EqualFold(strings.TrimSpace(existing.Name), name) {
+		db.SaveItemHistory(WorkspaceID(c), name, item.SectionID)
+		_ = db.SaveItemListHistoryForSection(WorkspaceID(c), name, item.SectionID)
 	}
 
 	// Broadcast to WebSocket clients
@@ -378,6 +384,14 @@ func MoveItemToSection(c *fiber.Ctx) error {
 		item, err = db.MoveItemToSection(id, newSectionID)
 		if err != nil {
 			return sendError(c, 500, "error.move_failed")
+		}
+	}
+
+	// Moving an item teaches both workspace-wide and list-specific section preferences.
+	if fromSectionID != newSectionID {
+		db.SaveItemHistory(WorkspaceID(c), item.Name, newSectionID)
+		if err := db.SaveItemListHistoryForSection(WorkspaceID(c), item.Name, newSectionID); err != nil {
+			log.Printf("Failed to save list item section history: %v", err)
 		}
 	}
 

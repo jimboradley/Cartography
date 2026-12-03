@@ -42,6 +42,12 @@ async function modelHarness() {
         async getMetadata(key) { return structuredClone(metadata.get(key)); },
         async setMetadata(key, value) { metadata.set(key, structuredClone(value)); }
     };
+    const suggestionRecords = [];
+    const sectionRenames = [];
+    h.context.window.offlineStorage = {
+        async recordSuggestion(suggestion, listId) { suggestionRecords.push({ suggestion, listId }); },
+        async renameSuggestionSection(sectionId, name) { sectionRenames.push({ sectionId, name }); }
+    };
     h.app._crud = new OfflineCRUD({ storage, request: async () => { throw Error('Network must not be needed for local editing'); } });
     await h.app._crud.seed({
         lists: [{ id: 1, name: 'Groceries', icon: '🛒', sort_order: 0, show_completed: true }],
@@ -50,6 +56,8 @@ async function modelHarness() {
     });
     h.app._crudReady = true;
     h.app.initCRUD = async () => {};
+    h.suggestionRecords = suggestionRecords;
+    h.sectionRenames = sectionRenames;
     return h;
 }
 
@@ -77,8 +85,31 @@ test('shopping UI completion, editing, moving, quantity and deletion use durable
     assert.equal(app._crud.pendingCount, 6);
 });
 
+
+test('offline creates, renames, and moves update autocomplete history immediately', async () => {
+    const { app, suggestionRecords } = await modelHarness();
+
+    await app.crudAddItem(2, '  Apples  ');
+    app.editingItem = { id: 7 };
+    app.editItemName = 'Oat milk';
+    app.editItemDescription = '';
+    app.editItemQuantity = 1;
+    await app.submitEditItem();
+    await app.moveItemDesktop(7, 2, 3);
+
+    assert.deepEqual(suggestionRecords.map(record => [
+        record.suggestion.name,
+        record.suggestion.last_section_name,
+        record.listId
+    ]), [
+        ['Apples', 'Produce', 1],
+        ['Oat milk', 'Produce', 1],
+        ['Oat milk', 'Other', 1]
+    ]);
+});
+
 test('new temporary list, section and item remain editable before synchronization', async () => {
-    const { app } = await modelHarness();
+    const { app, sectionRenames } = await modelHarness();
     const list = await app.crudMutate('list', 'create', undefined, { name: 'Weekend' });
     const section = await app.crudMutate('section', 'create', undefined, { list_id: list.entity_id, name: 'Produce' });
     await app.crudAddItem(section.entity_id, 'Apples');
@@ -89,6 +120,7 @@ test('new temporary list, section and item remain editable before synchronizatio
     await app.crudUpdateList(list.entity_id, 'Weekend shopping', '🍎');
     assert.equal(app.crudFind('item', item.id).completed, true);
     assert.equal(app.crudFind('section', section.entity_id).name, 'Fruit');
+    assert.deepEqual(sectionRenames, [{ sectionId: section.entity_id, name: 'Fruit' }]);
     assert.equal(app.crudFind('list', list.entity_id).icon, '🍎');
 });
 

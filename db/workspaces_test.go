@@ -146,7 +146,7 @@ func TestOfflineSyncCannotTouchAnotherWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(snapshotB.Lists) != 1 || len(snapshotB.Sections) != 1 || len(snapshotB.Items) != 1 || snapshotB.Items[0].Name != b.item.Name {
+	if len(snapshotB.Lists) != 1 || len(snapshotB.Sections) != 2 || len(snapshotB.Items) != 1 || snapshotB.Items[0].Name != b.item.Name {
 		t.Fatalf("workspace B was modified: %#v", snapshotB)
 	}
 }
@@ -440,7 +440,13 @@ func TestNoActiveListFallbacksStayInsideTheWorkspace(t *testing.T) {
 	a, b := newHousehold(t, "alpha"), newHousehold(t, "beta")
 	// Neither workspace has an active list yet.
 	sections, err := GetAllSections(b.workspace.ID)
-	if err != nil || len(sections) != 1 || sections[0].ID != b.section.ID || len(sections[0].Items) != 1 {
+	var betaSection *Section
+	for index := range sections {
+		if sections[index].ID == b.section.ID {
+			betaSection = &sections[index]
+		}
+	}
+	if err != nil || len(sections) != 2 || betaSection == nil || len(betaSection.Items) != 1 {
 		t.Fatalf("beta sections without an active list = %#v (%v)", sections, err)
 	}
 	if stats := GetStats(a.workspace.ID); stats.TotalItems != 1 {

@@ -166,6 +166,11 @@ func applyOfflineOperation(tx *sql.Tx, workspaceID int64, clientID string, opera
 	if err != nil {
 		return result, false, err
 	}
+	if operation.Entity == "item" {
+		if name, ok := values["name"].(string); ok {
+			values["name"] = normalizeItemHistoryName(name)
+		}
+	}
 
 	if operation.Action != "create" {
 		result.ServerID, err = resolveOfflineID(tx, clientID, operation.Entity, operation.EntityID)
@@ -239,54 +244,100 @@ func applyOfflineOperation(tx *sql.Tx, workspaceID int64, clientID string, opera
 		if err != sql.ErrNoRows {
 			return result, false, err
 		}
-		if _, supplied := values["sort_order"]; !supplied {
-			query := "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM " + table
-			var args []interface{}
+
+		// A list create always establishes its built-in fallback section. A
+		// following offline section-create operation with the same name reuses
+		// this row and records its temporary-ID mapping instead of duplicating it.
+		if operation.Entity == "section" {
+			if name, ok := values["name"].(string); ok && strings.EqualFold(strings.TrimSpace(name), "Uncategorized") {
+				var existingSectionID int64
+				err := tx.QueryRow("SELECT id FROM sections WHERE list_id = ? AND name = 'Uncategorized' COLLATE NOCASE", values["list_id"]).Scan(&existingSectionID)
+				if err == nil {
+					result.ServerID = existingSectionID
+					if sortOrder, supplied := values["sort_order"]; supplied {
+						updated, err := tx.Exec("UPDATE sections SET sort_order = ? WHERE id = ? AND sort_order IS NOT ?", sortOrder, existingSectionID, sortOrder)
+						if err != nil {
+							return result, false, err
+						}
+						count, err := updated.RowsAffected()
+						if err != nil {
+							return result, false, err
+						}
+						changed = count > 0
+					}
+					if _, err := tx.Exec(`INSERT INTO offline_entity_ids (client_id, entity, temporary_id, server_id) VALUES (?, ?, ?, ?)`, clientID, operation.Entity, operation.EntityID, result.ServerID); err != nil {
+						return result, false, err
+					}
+				} else if err != sql.ErrNoRows {
+					return result, false, err
+				}
+			}
+		}
+
+		if result.ServerID == 0 {
+			if _, supplied := values["sort_order"]; !supplied {
+				query := "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM " + table
+				var args []interface{}
+				if operation.Entity == "list" {
+					query += " WHERE workspace_id = ?"
+					args = append(args, workspaceID)
+				}
+				if operation.Entity == "section" {
+					query += " WHERE list_id = ?"
+					args = append(args, values["list_id"])
+				}
+				if operation.Entity == "item" {
+					query += " WHERE section_id = ?"
+					args = append(args, values["section_id"])
+				}
+				var order int64
+				if err := tx.QueryRow(query, args...).Scan(&order); err != nil {
+					return result, false, err
+				}
+				if order > maxOfflineInteger {
+					return result, false, offlineConflict("Cannot append after the maximum sort_order")
+				}
+				values["sort_order"] = order
+			}
 			if operation.Entity == "list" {
-				query += " WHERE workspace_id = ?"
-				args = append(args, workspaceID)
+				if _, supplied := values["icon"]; !supplied {
+					values["icon"] = "🛒"
+				}
+				values["workspace_id"] = workspaceID
 			}
-			if operation.Entity == "section" {
-				query += " WHERE list_id = ?"
-				args = append(args, values["list_id"])
+			fields, args := offlineFields(values)
+			placeholders := strings.TrimRight(strings.Repeat("?,", len(fields)), ",")
+			created, err := tx.Exec("INSERT INTO "+table+" ("+strings.Join(fields, ",")+") VALUES ("+placeholders+")", args...)
+			if err != nil {
+				return result, false, err
 			}
+			result.ServerID, err = created.LastInsertId()
+			if err != nil {
+				return result, false, err
+			}
+			if _, err := tx.Exec(`INSERT INTO offline_entity_ids (client_id, entity, temporary_id, server_id) VALUES (?, ?, ?, ?)`, clientID, operation.Entity, operation.EntityID, result.ServerID); err != nil {
+				return result, false, err
+			}
+			if operation.Entity == "list" {
+				if _, err := tx.Exec(`INSERT INTO sections (name, sort_order, list_id) VALUES ('Uncategorized', 0, ?)`, result.ServerID); err != nil {
+					return result, false, err
+				}
+			}
+			changed = true
 			if operation.Entity == "item" {
-				query += " WHERE section_id = ?"
-				args = append(args, values["section_id"])
-			}
-			var order int64
-			if err := tx.QueryRow(query, args...).Scan(&order); err != nil {
-				return result, false, err
-			}
-			if order > maxOfflineInteger {
-				return result, false, offlineConflict("Cannot append after the maximum sort_order")
-			}
-			values["sort_order"] = order
-		}
-		if operation.Entity == "list" {
-			if _, supplied := values["icon"]; !supplied {
-				values["icon"] = "🛒"
-			}
-			values["workspace_id"] = workspaceID
-		}
-		fields, args := offlineFields(values)
-		placeholders := strings.TrimRight(strings.Repeat("?,", len(fields)), ",")
-		created, err := tx.Exec("INSERT INTO "+table+" ("+strings.Join(fields, ",")+") VALUES ("+placeholders+")", args...)
-		if err != nil {
-			return result, false, err
-		}
-		result.ServerID, err = created.LastInsertId()
-		if err != nil {
-			return result, false, err
-		}
-		if _, err := tx.Exec(`INSERT INTO offline_entity_ids (client_id, entity, temporary_id, server_id) VALUES (?, ?, ?, ?)`, clientID, operation.Entity, operation.EntityID, result.ServerID); err != nil {
-			return result, false, err
-		}
-		changed = true
-		if operation.Entity == "item" {
-			if _, err := tx.Exec(`INSERT INTO item_history (workspace_id, name, last_section_id, usage_count) VALUES (?, ?, ?, 1)
-				ON CONFLICT(workspace_id, name COLLATE NOCASE) DO UPDATE SET usage_count = usage_count + 1, last_section_id = excluded.last_section_id, last_used_at = strftime('%s', 'now')`, workspaceID, values["name"], values["section_id"]); err != nil {
-				return result, false, err
+				if _, err := tx.Exec(`INSERT INTO item_history (workspace_id, name, last_section_id, usage_count) VALUES (?, ?, ?, 1)
+					ON CONFLICT(workspace_id, name COLLATE NOCASE) DO UPDATE SET usage_count = usage_count + 1, last_section_id = excluded.last_section_id, last_used_at = strftime('%s', 'now')`, workspaceID, values["name"], values["section_id"]); err != nil {
+					return result, false, err
+				}
+				if _, err := tx.Exec(`
+					INSERT INTO item_list_history (workspace_id, list_id, name, last_section_id, last_used_at)
+					SELECT ?, s.list_id, ?, ?, strftime('%s', 'now') FROM sections s WHERE s.id = ?
+					ON CONFLICT(workspace_id, list_id, name COLLATE NOCASE) DO UPDATE SET
+						last_section_id = excluded.last_section_id,
+						last_used_at = strftime('%s', 'now')
+					`, workspaceID, values["name"], values["section_id"], values["section_id"]); err != nil {
+					return result, false, err
+				}
 			}
 		}
 	} else {
@@ -321,6 +372,26 @@ func applyOfflineOperation(tx *sql.Tx, workspaceID int64, clientID string, opera
 				return result, false, err
 			}
 			changed = count > 0
+		}
+		if operation.Entity == "item" && changed && (values["section_id"] != nil || values["name"] != nil) {
+			var itemName string
+			var sectionID int64
+			if err := tx.QueryRow("SELECT name, section_id FROM items WHERE id = ?", result.ServerID).Scan(&itemName, &sectionID); err != nil {
+				return result, false, err
+			}
+			if _, err := tx.Exec(`INSERT INTO item_history (workspace_id, name, last_section_id, usage_count) VALUES (?, ?, ?, 1)
+				ON CONFLICT(workspace_id, name COLLATE NOCASE) DO UPDATE SET usage_count = usage_count + 1, last_section_id = excluded.last_section_id, last_used_at = strftime('%s', 'now')`, workspaceID, itemName, sectionID); err != nil {
+				return result, false, err
+			}
+			if _, err := tx.Exec(`
+				INSERT INTO item_list_history (workspace_id, list_id, name, last_section_id, last_used_at)
+				SELECT ?, s.list_id, ?, ?, strftime('%s', 'now') FROM sections s WHERE s.id = ?
+				ON CONFLICT(workspace_id, list_id, name COLLATE NOCASE) DO UPDATE SET
+					last_section_id = excluded.last_section_id,
+					last_used_at = strftime('%s', 'now')
+				`, workspaceID, itemName, sectionID, sectionID); err != nil {
+				return result, false, err
+			}
 		}
 	}
 	if operation.Entity == "list" && operation.Action != "delete" && values["is_active"] == true {

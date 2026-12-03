@@ -137,8 +137,10 @@ func TestTokenIsPinnedToOneWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(snapshot.Lists) != 1 || snapshot.Lists[0].Name != "other list" || len(snapshot.Sections) != 1 ||
-		snapshot.Sections[0].Name != "other section" || len(snapshot.Items) != 1 || snapshot.Items[0].Name != "other milk" || snapshot.Items[0].Completed {
+	if len(snapshot.Lists) != 1 || snapshot.Lists[0].Name != "other list" || len(snapshot.Sections) != 2 ||
+		(snapshot.Sections[0].Name != "other section" && snapshot.Sections[1].Name != "other section") ||
+		(snapshot.Sections[0].Name != "Uncategorized" && snapshot.Sections[1].Name != "Uncategorized") ||
+		len(snapshot.Items) != 1 || snapshot.Items[0].Name != "other milk" || snapshot.Items[0].Completed {
 		t.Fatalf("the other workspace was modified through the API: %#v", snapshot)
 	}
 	if history, _ := db.GetItemHistoryList(other.id); len(history) != 1 {

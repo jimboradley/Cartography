@@ -124,10 +124,44 @@
             this._queueWrites = (this._queueWrites || 0) + 1;
             this._crudLocalMutation = true;
             try {
-                const op = await this._crud.mutateMany(operations);
+                const results = await this._crud.mutateMany(operations);
+                const state = this.crudState();
+                for (const mutation of results) {
+                    if (mutation.entity === 'section' && mutation.action === 'update' &&
+                        Object.prototype.hasOwnProperty.call(mutation.values || {}, 'name')) {
+                        this._suggestionCacheRevision = (this._suggestionCacheRevision || 0) + 1;
+                        const section = this.crudFind('section', mutation.entity_id);
+                        if (section) {
+                            try {
+                                await window.offlineStorage.renameSuggestionSection(section.id, section.name);
+                            } catch (error) {
+                                console.warn('[OfflineCRUD] Could not update renamed section history:', error);
+                            }
+                        }
+                        continue;
+                    }
+                    if (mutation.entity !== 'item' || mutation.action === 'delete') continue;
+                    if (mutation.action !== 'create' &&
+                        !Object.prototype.hasOwnProperty.call(mutation.values || {}, 'name') &&
+                        !Object.prototype.hasOwnProperty.call(mutation.values || {}, 'section_id')) continue;
+
+                    const item = this.crudFind('item', mutation.entity_id);
+                    const section = item && state.sections.find(row => row.id === item.section_id);
+                    if (!item || !section) continue;
+                    try {
+                        this._suggestionCacheRevision = (this._suggestionCacheRevision || 0) + 1;
+                        await window.offlineStorage.recordSuggestion({
+                            name: item.name,
+                            last_section_id: section.id,
+                            last_section_name: section.name
+                        }, section.list_id);
+                    } catch (error) {
+                        console.warn('[OfflineCRUD] Could not update local autocomplete history:', error);
+                    }
+                }
                 this._mutationRevision = (this._mutationRevision || 0) + 1;
                 this.renderCRUD();
-                return op;
+                return results;
             } catch (error) {
                 window.Toast?.show(t('error.update_failed'), 'warning');
                 throw error;
@@ -153,7 +187,10 @@
         },
         async crudCreateList(form) {
             const values = Object.fromEntries(new FormData(form));
-            await this.crudMutate('list', 'create', undefined, { name: values.name.trim(), icon: values.icon || '🛒' });
+            await this.crudBatch([
+                { entity: 'list', action: 'create', values: { name: values.name.trim(), icon: values.icon || '🛒' }, ref: 'new-list' },
+                { entity: 'section', action: 'create', values: { name: 'Uncategorized' }, list_ref: 'new-list' }
+            ]);
             form.reset();
         },
         async crudUpdateList(id, name, icon) {
@@ -221,7 +258,20 @@
                     operation = {entity:'item',action:'update',entity_id:id,values:{section_id:Number(body.get('section_id')),sort_order:Number(body.get('position') || 0)}};
                 }
                 if (!operation) throw new Error('Unsupported pending legacy action: ' + action.type);
-                await this._crud.mutate({...operation, legacy_id:String(action.id)});
+                const migrated = await this._crud.mutate({...operation, legacy_id:String(action.id)});
+                if (entity === 'list' && operation.action === 'create') {
+                    const listId = migrated.entity_id;
+                    const hasFallback = this._crud.getState().sections.some(section =>
+                        section.list_id === listId && section.name?.trim().toLowerCase() === 'uncategorized'
+                    );
+                    if (!hasFallback) {
+                        await this._crud.mutate({
+                            entity: 'section',
+                            action: 'create',
+                            values: { list_id: listId, name: 'Uncategorized' }
+                        });
+                    }
+                }
                 await window.offlineStorage.clearAction(action.id);
             }
         }
@@ -568,14 +618,23 @@
                         } else {
                             // Create the list and all its sections in one IndexedDB transaction.
                             // This prevents reloads or crashes from leaving an empty, half-configured list.
+                            const sections = selectedSections.filter(name =>
+                                name.trim().toLowerCase() !== 'uncategorized'
+                            );
                             await this.crudBatch([
                                 {entity:'list',action:'create',ref:'new-list',values:{name:listName,icon:selectedIcon}},
-                                ...selectedSections.map((name,index) => ({
+                                ...sections.map((name,index) => ({
                                     entity:'section',
                                     action:'create',
                                     list_ref:'new-list',
                                     values:{name,sort_order:index}
-                                }))
+                                })),
+                                {
+                                    entity:'section',
+                                    action:'create',
+                                    list_ref:'new-list',
+                                    values:{name:'Uncategorized',sort_order:sections.length}
+                                }
                             ]);
                         }
                         this.showNewListModal=false;
