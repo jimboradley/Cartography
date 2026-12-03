@@ -107,7 +107,7 @@ test('recording an offline item mutation updates global and list-specific autoco
     let tx;
     storage.db = {
         transaction(names, mode) {
-            assert.deepEqual(names, ['suggestions', 'list_suggestions']);
+            assert.equal(names.join(','), 'suggestions,list_suggestions');
             assert.equal(mode, 'readwrite');
             tx = {
                 objectStore(name) {
