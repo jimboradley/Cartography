@@ -300,6 +300,10 @@ test('a completion-only render preserves its row and applies authoritative stats
 
 test('bulk completion and reordering publish only their final durable state', async () => {
     const { app } = await modelHarness();
+    // Keep this test focused on local mutation notifications, not the background
+    // connectivity probe that now runs even when navigator.onLine is false.
+    app.fullRefresh = async () => {};
+    app.scheduleQueueRetry = () => {};
     await app.crudAddItem(2, 'Bread');
     const notifications = [];
     app._crud.onChange = () => notifications.push(app.crudState());
