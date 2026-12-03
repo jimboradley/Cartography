@@ -129,6 +129,7 @@
                 for (const mutation of results) {
                     if (mutation.entity === 'section' && mutation.action === 'update' &&
                         Object.prototype.hasOwnProperty.call(mutation.values || {}, 'name')) {
+                        this._suggestionCacheRevision = (this._suggestionCacheRevision || 0) + 1;
                         const section = this.crudFind('section', mutation.entity_id);
                         if (section) {
                             try {
