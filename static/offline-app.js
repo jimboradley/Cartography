@@ -136,6 +136,7 @@
                     const section = item && state.sections.find(row => row.id === item.section_id);
                     if (!item || !section) continue;
                     try {
+                        this._suggestionCacheRevision = (this._suggestionCacheRevision || 0) + 1;
                         await window.offlineStorage.recordSuggestion({
                             name: item.name,
                             last_section_id: section.id,
