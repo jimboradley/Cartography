@@ -634,7 +634,8 @@ test('a fully bought section is hidden while bought items are hidden, without a 
         await page.waitForFunction(id => getComputedStyle(document.getElementById(`section-${id}`)).display === 'none', sections.Dairy);
         assert.equal((await sectionState(page, sections.Produce)).display, 'block');
 
-        // Server-rendered sections after toggling bought items on and off.
+        // Toggling bought items on and off through the app: the list page
+        // stores the change locally and re-renders every section itself.
         await app.call('toggleShowCompleted', Number(listID));
         assert.equal(await app.get('showCompleted'), true);
         assert.equal((await sectionState(page, sections.Bakery)).display, 'block', 'bought items shown again');
@@ -642,7 +643,7 @@ test('a fully bought section is hidden while bought items are hidden, without a 
         await app.call('toggleItem', Number(items.Milk), Number(sections.Dairy));
         await app.call('toggleShowCompleted', Number(listID));
         assert.equal(await app.get('showCompleted'), false);
-        assert.equal((await sectionState(page, sections.Bakery)).display, 'none', 'server render hides the fully bought section');
+        assert.equal((await sectionState(page, sections.Bakery)).display, 'none', 'the re-rendered list hides the fully bought section');
         assert.deepEqual(
             [(await sectionState(page, sections.Produce)).display, (await sectionState(page, sections.Dairy)).display, (await sectionState(page, sections.Dairy)).top],
             ['block', 'block', '1px']
@@ -656,7 +657,7 @@ test('search filtering keeps one divider between visible sections and hides the 
     const browser = await chromium.launch({ headless: true });
     try {
         const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-        const { sections } = await openGroupedList(page, 'Search Sections', [
+        const { sections, items } = await openGroupedList(page, 'Search Sections', [
             // More than five items, so the search bar is offered.
             { name: 'Produce', items: [{ name: 'Apples' }, { name: 'Carrots' }, { name: 'Leeks' }, { name: 'Onions' }] },
             { name: 'Bakery', items: [{ name: 'Zebra cake' }] },
@@ -665,10 +666,24 @@ test('search filtering keeps one divider between visible sections and hides the 
         const surfaceBorder = () => page.locator('#sections-list').evaluate(el => getComputedStyle(el).borderTopWidth);
         const search = page.locator('input[x-model="searchQuery"]');
 
-        // While the debounced results are pending, the previous view stays put.
+        // While the debounced results are pending, the previous view stays
+        // put. Freeze the page's timers so the check runs before the debounce.
+        const app = listComponent(page);
+        await page.clock.install();
+        await page.clock.pauseAt(new Date(Date.now() + 60_000));
         await search.fill('Ze');
-        assert.equal((await sectionState(page, sections.Produce)).display, 'block', 'no flash of an empty list while results are pending');
+        assert.equal(await app.get('searchQuery'), 'Ze');
+        assert.equal(await app.call('isSectionVisible', Number(sections.Produce)), true, 'no flash of an empty list while results are pending');
+        assert.equal(await app.call('isItemVisible', Number(items.Apples)), true);
+        assert.equal((await sectionState(page, sections.Produce)).display, 'block');
         assert.equal(await surfaceBorder(), '1px');
+        // Past the debounce the results apply.
+        await page.clock.runFor(1000);
+        assert.equal(await app.call('isSectionVisible', Number(sections.Produce)), false);
+        assert.equal(await app.call('isItemVisible', Number(items.Apples)), false);
+        assert.equal(await app.call('isSectionVisible', Number(sections.Bakery)), true);
+        assert.equal((await sectionState(page, sections.Produce)).display, 'none', 'filtered out once the results arrive');
+        await page.clock.resume();
 
         await search.fill('Zebra');
         await page.waitForFunction(id => getComputedStyle(document.getElementById(`section-${id}`)).display === 'none', sections.Produce);
@@ -687,6 +702,51 @@ test('search filtering keeps one divider between visible sections and hides the 
         // Inline styles written without a space also count as hidden.
         await page.evaluate(id => document.getElementById(`section-${id}`).setAttribute('style', 'display:none'), sections.Produce);
         assert.equal((await sectionState(page, sections.Bakery)).top, '0px');
+    } finally {
+        await browser.close();
+    }
+});
+
+test('search ignores hidden bought items and finds them once bought items are shown', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const { listID, sections, items } = await openGroupedList(page, 'Search Bought', [
+            // More than five items, so the search bar is offered.
+            { name: 'Produce', items: [{ name: 'Apples' }, { name: 'Carrots' }, { name: 'Leeks' }, { name: 'Onions' }] },
+            { name: 'Bakery', items: [{ name: 'Rye bread' }, { name: 'Quince tart', completed: true }] },
+            { name: 'Pantry', items: [{ name: 'Quince jam', completed: true }] }
+        ]);
+        const app = listComponent(page);
+        await app.call('toggleShowCompleted', Number(listID));
+        await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).showCompleted === false);
+
+        const search = page.locator('input[x-model="searchQuery"]');
+        const noResults = page.locator('p', { hasText: 'No results for "Quince"' });
+        const found = page.locator('p', { hasText: 'Found:' });
+        const shown = id => page.evaluate(id => getComputedStyle(document.getElementById(`section-${id}`)).display !== 'none', id);
+
+        await search.fill('Quince');
+        await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).searchedQuery === 'Quince');
+        assert.deepEqual(await app.get('searchResults'), [], 'hidden bought items are not counted as results');
+        await noResults.waitFor({ state: 'visible' });
+        assert.equal(await found.isVisible(), false, 'no "Found" count for hidden bought items');
+        await page.waitForFunction(ids => ids.every(id => getComputedStyle(document.getElementById(`section-${id}`)).display === 'none'), [sections.Produce, sections.Bakery, sections.Pantry]);
+        assert.equal(await shown(sections.Bakery), false, 'no bare header for a section whose only match is a hidden bought row');
+
+        // Showing bought items refreshes the active search.
+        await app.call('toggleShowCompleted', Number(listID));
+        await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).searchResults.length === 2);
+        assert.deepEqual([...(await app.get('searchResults'))].sort(), [items['Quince tart'], items['Quince jam']].sort());
+        await noResults.waitFor({ state: 'hidden' });
+        assert.match(await found.innerText(), /Found:\s*2/);
+        await page.waitForFunction(ids => ids.every(id => getComputedStyle(document.getElementById(`section-${id}`)).display === 'block'), [sections.Bakery, sections.Pantry]);
+        assert.equal(await shown(sections.Produce), false);
+        await page.evaluate(id => {
+            const row = document.getElementById(`item-${id}`);
+            row.closest('.completed-wrapper').querySelector('button').click();
+        }, items['Quince jam']);
+        await page.locator(`#item-${items['Quince jam']}`).waitFor({ state: 'visible' });
     } finally {
         await browser.close();
     }

@@ -330,6 +330,11 @@ function shoppingList() {
         },
 
         async init() {
+            // Which rows a search can match depends on whether bought items are
+            // shown, so refresh the results when that changes.
+            this.$watch('showCompleted', () => {
+                if (this.searchedQuery) this.performSearch(this.searchQuery);
+            });
             await this.initOffline();
             this.initWebSocket();
             this.initCompletedSectionsStore();
@@ -2806,6 +2811,9 @@ function shoppingList() {
             const threshold = 0.8;
 
             items.forEach(el => {
+                // Bought rows stay in the DOM while hidden; they must not count
+                // as results, or a match would show as a bare section header.
+                if (!this.showCompleted && el.closest('.completed-items')) return;
                 const name = el.querySelector('.item-name')?.textContent || '';
                 const score = fuzzyMatchScore(query, name);
 

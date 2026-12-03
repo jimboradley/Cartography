@@ -63,6 +63,21 @@
         background-color: theme('colors.stone.800');
         border-color: theme('colors.stone.700');
     }
+    /* Browsers without :has() (Firefox < 121, Safari < 15.4) cannot tell
+       whether a section is visible, so they always draw the surface; an
+       empty-state message then sits inside it. The divider rules below need
+       no :has() and work there too. */
+    @supports not selector(:has(a)) {
+        .section-list {
+            background-color: theme('colors.white');
+            border: 1px solid theme('colors.stone.200');
+            border-radius: theme('borderRadius.xl');
+        }
+        .dark .section-list {
+            background-color: theme('colors.stone.800');
+            border-color: theme('colors.stone.700');
+        }
+    }
     .section-group:not(.hidden, [style*="display: none"], [style*="display:none"])
         ~ .section-group:not(.hidden, [style*="display: none"], [style*="display:none"]) {
         border-top: 1px solid theme('colors.stone.200');
