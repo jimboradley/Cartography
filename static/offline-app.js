@@ -570,10 +570,18 @@
                 const completed = items.some(item=>!item.completed);
                 await this.crudBatch(items.filter(item => item.completed!==completed).map(item => ({entity:'item',action:'update',entity_id:item.id,values:{completed}})));
             },
-            async toggleShowCompleted(id) {
-                await this.initCRUD();
-                const list = this.crudFind('list',id);
-                await this.crudMutate('list','update',list.id,{show_completed:!list.show_completed});
+            // Toggles run one after another so each flips the value the previous
+            // one stored; reading it before an earlier toggle lands would undo it.
+            toggleShowCompleted(id) {
+                const work = (this._showCompletedToggle || Promise.resolve()).then(async () => {
+                    await this.initCRUD();
+                    // The offline shell renders the button with list ID 0; use the list in the URL.
+                    const list = this.crudFind('list', Number(id) || this.currentListId());
+                    if (!list) { console.warn('[OfflineCRUD] Cannot toggle bought items: list not found', id); return; }
+                    await this.crudMutate('list','update',list.id,{show_completed:!list.show_completed});
+                });
+                this._showCompletedToggle = work.catch(() => {});
+                return work;
             },
             async deleteSelectedSections() {
                 if (!this.selectedSections.length || !confirm(t('confirm.delete_sections',{count:this.selectedSections.length}))) return;
