@@ -285,7 +285,7 @@ class OfflineStorage {
                     for (const suggestion of suggestions) {
                         store.put({
                             ...suggestion,
-                            key: `${listId}:${String(suggestion.name).trim().toLowerCase()}`,
+                            key: `${listId}:${String(suggestion.name).trim().replace(/\\s+/g, ' ').toLowerCase()}`,
                             list_id: String(listId)
                         });
                     }
