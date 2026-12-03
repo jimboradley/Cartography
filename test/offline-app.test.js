@@ -142,7 +142,7 @@ test('a realtime event during a snapshot refresh triggers another refresh instea
     assert.ok(refreshes >= 2, 'a snapshot requested before the event cannot satisfy the event');
 });
 
-test('returning online resumes the socket paused by offline mode', async () => {
+test('browser offline events probe Cartography without forcing the app offline', async () => {
     const { app, context } = harness();
     context.window.offlineStorage = { async init() {}, async getQueuedActions() { return []; } };
     context.window.OfflineCRUD = class {
@@ -150,7 +150,8 @@ test('returning online resumes the socket paused by offline mode', async () => {
         async init() {}
         async seed() {}
     };
-    app.fullRefresh = async () => {};
+    let probes = 0;
+    app.fullRefresh = async () => { probes++; app.isOnline = true; };
     let socketRunning = true;
     app._realtime = {
         pause() { socketRunning = false; },
@@ -159,11 +160,26 @@ test('returning online resumes the socket paused by offline mode', async () => {
     };
     app.connect = () => { socketRunning = true; };
     await app.initCRUD();
+
+    app.isOnline = true;
     app._crudOffline();
-    assert.equal(socketRunning, false);
+    await Promise.resolve();
+    assert.equal(probes, 1, 'an offline event probes the server');
+    assert.equal(app.isOnline, true, 'a successful server probe remains authoritative');
+    assert.equal(socketRunning, true, 'a stale browser event does not pause realtime');
+
     context.navigator.onLine = true;
     app._crudOnline();
-    assert.equal(socketRunning, true, 'data refresh alone does not resume a paused realtime connection');
+    assert.equal(probes, 2);
+    assert.equal(socketRunning, true);
+});
+
+test('the legacy offline event handler also probes instead of forcing offline state', () => {
+    const source = fs.readFileSync(require.resolve('../static/app.js'), 'utf8');
+    const handler = source.match(/this\\._onOffline = \\(\\) => \\{([\\s\\S]*?)\\n            \\};/);
+    assert.ok(handler, 'legacy offline handler exists');
+    assert.match(handler[1], /this\\.fullRefresh\\(\\)/);
+    assert.doesNotMatch(handler[1], /isOnline = false|_realtime\\?\\.pause/);
 });
 
 test('opening a shared list URL does not redirect using an older local snapshot', () => {
@@ -400,9 +416,14 @@ test('an HTTP server error does not falsely mark the app offline', async () => {
     assert.equal(app.crudError, 'offline.sync_failed');
 });
 
-test('a failed network request still marks the app offline', () => {
+test('a failed network request marks the app offline and pauses realtime', () => {
     const { app } = harness();
+    let paused = false;
+    app._realtime = { pause() { paused = true; } };
     app.isOnline = true;
+    app.connected = true;
     app.crudReportError(new TypeError('Failed to fetch'));
     assert.equal(app.isOnline, false);
+    assert.equal(app.connected, false);
+    assert.equal(paused, true);
 });
