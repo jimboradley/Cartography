@@ -75,11 +75,17 @@ func TestListSnapshotsAndStatsRemainScopedWhenAnotherTabChangesActiveList(t *tes
 					}
 					stats = snapshot.Stats
 					if scoped {
-						if len(snapshot.Sections) != 1 || snapshot.Sections[0].ID != section.ID || len(snapshot.Sections[0].Items) != 2 {
+						var groceries *db.Section
+						for index := range snapshot.Sections {
+							if snapshot.Sections[index].ID == section.ID {
+								groceries = &snapshot.Sections[index]
+							}
+						}
+						if len(snapshot.Sections) != 2 || groceries == nil || len(groceries.Items) != 2 {
 							t.Fatalf("wrong list snapshot: %#v", snapshot.Sections)
 						}
-					} else if len(snapshot.Sections) != 0 {
-						t.Fatalf("legacy endpoint should use empty active list: %#v", snapshot.Sections)
+					} else if len(snapshot.Sections) != 1 || snapshot.Sections[0].Name != "Uncategorized" {
+						t.Fatalf("legacy endpoint should contain only its empty fallback section: %#v", snapshot.Sections)
 					}
 				}
 				expected := db.Stats{}

@@ -98,6 +98,104 @@ for (const remove of [false, true]) {
     });
 }
 
+
+test('recording an offline item mutation updates global and list-specific autocomplete history atomically', async () => {
+    const storage = loadStorage();
+    const globalRows = new Map([['Milk', { name: 'Milk', usage_count: 2, last_section_id: 2, last_section_name: 'Produce' }]]);
+    const listRows = new Map();
+    const requests = {};
+    let tx;
+    storage.db = {
+        transaction(names, mode) {
+            assert.equal(names.join(','), 'suggestions,list_suggestions');
+            assert.equal(mode, 'readwrite');
+            tx = {
+                objectStore(name) {
+                    if (name === 'suggestions') return {
+                        getAll() { requests.global = { result: [...globalRows.values()] }; return requests.global; },
+                        put(value) { globalRows.set(value.name, value); }
+                    };
+                    return {
+                        get(key) { requests.list = { result: listRows.get(key) }; return requests.list; },
+                        put(value) { listRows.set(value.key, value); }
+                    };
+                }
+            };
+            return tx;
+        }
+    };
+
+    const first = storage.recordSuggestion({
+        name: 'Milk',
+        last_section_id: 22,
+        last_section_name: 'Dairy'
+    }, 10);
+    requests.global.onsuccess();
+    requests.list.onsuccess();
+    tx.oncomplete();
+    await first;
+
+    assert.equal(globalRows.get('Milk').usage_count, 3);
+    assert.equal(globalRows.get('Milk').last_section_name, 'Dairy');
+    assert.equal(listRows.get('10:milk').last_section_id, 22);
+    assert.equal(listRows.get('10:milk').has_list_assignment, true);
+
+    const second = storage.recordSuggestion({
+        name: '  oat   milk ',
+        last_section_id: 33,
+        last_section_name: 'Other'
+    }, 20);
+    requests.global.onsuccess();
+    requests.list.onsuccess();
+    tx.oncomplete();
+    await second;
+
+    assert.equal(globalRows.get('oat milk').last_section_id, 33);
+    assert.equal(listRows.get('20:oat milk').last_section_name, 'Other');
+    assert.equal(listRows.has('10:oat milk'), false, 'another list must not inherit this list-specific assignment');
+});
+
+
+test('renaming a section updates its labels in global and every list-specific suggestion cache', async () => {
+    const storage = loadStorage();
+    const globalRows = [{ name: 'Milk', last_section_id: 2, last_section_name: 'Produce' }];
+    const listRows = [
+        { key: '10:milk', list_id: '10', name: 'Milk', last_section_id: 2, last_section_name: 'Produce' },
+        { key: '20:milk', list_id: '20', name: 'Milk', last_section_id: 3, last_section_name: 'Produce' }
+    ];
+    const requests = [];
+    let tx;
+    storage.db = {
+        transaction(names, mode) {
+            assert.equal(names.join(','), 'suggestions,list_suggestions');
+            assert.equal(mode, 'readwrite');
+            tx = {
+                objectStore(name) {
+                    const rows = name === 'suggestions' ? globalRows : listRows;
+                    return {
+                        getAll() { const request = { result: rows.map(row => ({ ...row })) }; requests.push(request); return request; },
+                        put(value) {
+                            const index = rows.findIndex(row => row.name === value.name && (name === 'suggestions' || row.key === value.key));
+                            if (index >= 0) rows[index] = value;
+                        }
+                    };
+                }
+            };
+            return tx;
+        }
+    };
+
+    const renamed = storage.renameSuggestionSection(2, 'Fresh');
+    requests[0].onsuccess();
+    requests[1].onsuccess();
+    tx.oncomplete();
+    await renamed;
+
+    assert.equal(globalRows[0].last_section_name, 'Fresh');
+    assert.equal(listRows[0].last_section_name, 'Fresh');
+    assert.equal(listRows[1].last_section_name, 'Produce', 'unrelated list assignment stays unchanged');
+});
+
 function sectionsFixture(initial) {
     const storage = loadStorage();
     const records = new Map(initial.map(section => [section.id, structuredClone(section)]));

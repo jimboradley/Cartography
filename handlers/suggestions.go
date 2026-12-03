@@ -20,9 +20,23 @@ func GetSuggestions(c *fiber.Ctx) error {
 		limit = 100 // Cap at reasonable maximum
 	}
 
+	listID := int64(0)
+	if rawListID := c.Query("list_id"); rawListID != "" {
+		parsed, parseErr := strconv.ParseInt(rawListID, 10, 64)
+		if parseErr != nil || parsed <= 0 || !OwnsList(c, parsed) {
+			return notFound(c)
+		}
+		listID = parsed
+	}
+
 	// If no query, return all suggestions (for offline cache)
 	if query == "" {
-		suggestions, err := db.GetAllItemSuggestions(WorkspaceID(c), limit)
+		var suggestions []db.ItemSuggestion
+		if listID > 0 {
+			suggestions, err = db.GetAllItemSuggestionsForList(WorkspaceID(c), listID, limit)
+		} else {
+			suggestions, err = db.GetAllItemSuggestions(WorkspaceID(c), limit)
+		}
 		if err != nil {
 			return c.Status(500).JSON(fiber.Map{"error": "Failed to fetch suggestions"})
 		}
@@ -32,7 +46,12 @@ func GetSuggestions(c *fiber.Ctx) error {
 		return c.JSON(suggestions)
 	}
 
-	suggestions, err := db.GetItemSuggestions(WorkspaceID(c), query, limit)
+	var suggestions []db.ItemSuggestion
+	if listID > 0 {
+		suggestions, err = db.GetItemSuggestionsForList(WorkspaceID(c), listID, query, limit)
+	} else {
+		suggestions, err = db.GetItemSuggestions(WorkspaceID(c), query, limit)
+	}
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to fetch suggestions"})
 	}
