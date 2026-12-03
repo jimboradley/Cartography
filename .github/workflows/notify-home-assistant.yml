@@ -1,0 +1,46 @@
+name: Notify Home Assistant add-on
+
+# After CI succeeds on a push to main, ask cartography-home-assistant to prepare
+# an add-on update PR for that exact commit. The Home Assistant repository
+# re-verifies the commit and its required checks, and a person still reviews
+# and merges the PR there.
+#
+# Optional: without the HA_DISPATCH_TOKEN secret this workflow does nothing, and
+# the Home Assistant repository's daily scheduled run picks up main instead.
+# HA_DISPATCH_TOKEN: fine-grained token limited to jimboradley/cartography-home-assistant
+# with Contents: Read and write (required by GitHub for repository_dispatch).
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  dispatch:
+    if: >-
+      github.repository == 'jimboradley/Cartography' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send cartography-main-green to the Home Assistant repository
+        env:
+          GH_TOKEN: ${{ secrets.HA_DISPATCH_TOKEN }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::notice::HA_DISPATCH_TOKEN is not configured; skipping. The Home Assistant repository's scheduled run will pick up main."
+            exit 0
+          fi
+          if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Unexpected commit SHA '${SHA}'."
+            exit 1
+          fi
+          gh api -X POST repos/jimboradley/cartography-home-assistant/dispatches \
+            -f event_type=cartography-main-green \
+            -f "client_payload[sha]=${SHA}"
+          echo "::notice::Requested a Home Assistant add-on update PR for ${SHA}."
