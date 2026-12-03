@@ -1,0 +1,34 @@
+# Dependabot version updates. Weekly cadence, grouped minor/patch updates per
+# ecosystem, and small open-PR limits to keep the review queue manageable.
+# No auto-merge is configured: every update PR must pass CI and be reviewed.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      go-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      github-actions-minor-and-patch:
+        update-types: [minor, patch]
