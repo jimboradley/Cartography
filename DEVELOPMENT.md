@@ -55,7 +55,7 @@ Keep the isolated application container running in another terminal. Set `BASE_U
 
 ## Security scanning
 
-Dependabot version updates (`.github/dependabot.yml`) check Go modules, npm packages, GitHub Actions, and the root `Dockerfile` weekly. Minor and patch updates are grouped into one pull request per ecosystem. Major updates arrive as individual pull requests, except for GitHub Actions, where major bumps are grouped into one pull request because workflows pin major tags. Nothing is merged automatically: review each update and let CI pass first.
+Dependabot version updates (`.github/dependabot.yml`) check Go modules, npm packages, and GitHub Actions weekly. Minor and patch updates are grouped into one pull request per ecosystem. Major updates arrive as individual pull requests, except for GitHub Actions, where major bumps are grouped into one pull request because workflows pin major tags. Nothing is merged automatically: review each update and let CI pass first.
 
 Dependabot alerts and Dependabot security updates are separate repository settings (Settings, Code security) that the repository owner can enable; this configuration only sets up version updates.
 

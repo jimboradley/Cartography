@@ -36,16 +36,3 @@ updates:
       # updates are major bumps. Collect them into a single PR.
       github-actions-major:
         update-types: [major]
-
-  # Note: the Dockerfile's FROM lines take their tags from ARG defaults
-  # (GO_VERSION, ALPINE_VERSION, NODE_VERSION), which Dependabot does not
-  # resolve. Those versions are updated by hand; see DEVELOPMENT.md.
-  - package-ecosystem: docker
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 3
-    groups:
-      docker-minor-and-patch:
-        update-types: [minor, patch]
