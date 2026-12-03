@@ -429,6 +429,7 @@
                 }
                 window.checkEmptyStates();
                 this.stats = stats;
+                this.refreshSearchResults();
                 this._crudHasRendered = true;
                 this._crudShown = true;
                 this.$nextTick(() => {

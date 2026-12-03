@@ -77,6 +77,19 @@
             background-color: theme('colors.stone.800');
             border-color: theme('colors.stone.700');
         }
+        /* Rough stand-ins for the :has() rules further down: no top border
+           on a footer under a section with no active rows, and rounded
+           bottom corners for the last section's footer and its last bought
+           row. They miss sections that are hidden or filtered by search,
+           and a last section that ends in active rows. */
+        .section-group > .active-items:empty + .completed-wrapper {
+            border-top-width: 0;
+        }
+        .section-list > .section-group:last-child > .completed-wrapper,
+        .section-list > .section-group:last-child > .completed-wrapper > .completed-items > [data-item-id]:last-child {
+            border-bottom-left-radius: calc(theme('borderRadius.xl') - 1px);
+            border-bottom-right-radius: calc(theme('borderRadius.xl') - 1px);
+        }
     }
     .section-group:not(.hidden, [style*="display: none"], [style*="display:none"])
         ~ .section-group:not(.hidden, [style*="display: none"], [style*="display:none"]) {

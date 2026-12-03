@@ -753,6 +753,74 @@ test('search ignores hidden bought items and finds them once bought items are sh
     }
 });
 
+// Opens a list with bought items hidden and searches it, returning helpers
+// for the search status lines.
+async function searchWithBoughtHidden(page, prefix, spec, query) {
+    const opened = await openGroupedList(page, prefix, spec);
+    const app = listComponent(page);
+    await app.call('toggleShowCompleted', Number(opened.listID));
+    await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).showCompleted === false);
+    await page.locator('input[x-model="searchQuery"]').fill(query);
+    await page.waitForFunction(query => Alpine.$data(document.querySelector('[data-list-id]')).searchedQuery === query, query);
+    return {
+        ...opened,
+        app,
+        found: page.locator('p', { hasText: 'Found:' }),
+        noResults: page.locator('p', { hasText: `No results for "${query}"` }),
+        shown: id => page.evaluate(id => getComputedStyle(document.getElementById(`section-${id}`)).display !== 'none', id)
+    };
+}
+
+test('an active search picks up a bought match that another device unticks', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const { sections, items, app, found, noResults, shown } = await searchWithBoughtHidden(page, 'Search Remote Untick', [
+            // More than five items, so the search bar is offered.
+            { name: 'Produce', items: [{ name: 'Apples' }, { name: 'Carrots' }, { name: 'Leeks' }, { name: 'Onions' }] },
+            { name: 'Bakery', items: [{ name: 'Bagel' }, { name: 'Quince tart', completed: true }] }
+        ], 'Quince');
+        await noResults.waitFor({ state: 'visible' });
+
+        // Another device unticks the bought match; the change arrives in realtime.
+        assert.equal((await page.request.post(`${baseURL}/items/${items['Quince tart']}/toggle`, { form: { completed: 'false' } })).status(), 200);
+        await page.locator(`#item-${items['Quince tart']}`).waitFor({ state: 'visible' });
+        assert.deepEqual(await app.get('searchResults'), [items['Quince tart']]);
+        assert.match(await found.innerText(), /Found:\s*1/);
+        assert.equal(await noResults.isVisible(), false);
+        assert.equal(await shown(sections.Bakery), true);
+        assert.equal(await shown(sections.Produce), false);
+        assert.equal(await page.locator(`#item-${items.Bagel}`).isVisible(), false, 'non-matching rows stay filtered');
+    } finally {
+        await browser.close();
+    }
+});
+
+test('ticking the only search match while bought items are hidden leaves no stale result', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const { sections, items, app, found, noResults, shown } = await searchWithBoughtHidden(page, 'Search Local Tick', [
+            // More than five items, so the search bar is offered.
+            { name: 'Produce', items: [{ name: 'Apples' }, { name: 'Carrots' }, { name: 'Leeks' }, { name: 'Onions' }] },
+            { name: 'Pantry', items: [{ name: 'Quince jam' }, { name: 'Rice' }] }
+        ], 'Quince');
+        assert.match(await found.innerText(), /Found:\s*1/);
+        assert.equal(await shown(sections.Pantry), true);
+
+        await page.locator(`#item-${items['Quince jam']} button[role="checkbox"]`).click();
+        await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).searchResults.length === 0);
+        await noResults.waitFor({ state: 'visible' });
+        assert.equal(await found.isVisible(), false, 'no count pointing at a hidden row');
+        await page.waitForFunction(id => getComputedStyle(document.getElementById(`section-${id}`)).display === 'none', sections.Pantry);
+        assert.equal(await shown(sections.Produce), false);
+        assert.equal(await page.locator(`#item-${items.Rice}`).isVisible(), false);
+        assert.equal(await app.get('searchedQuery'), 'Quince');
+    } finally {
+        await browser.close();
+    }
+});
+
 test('the last visible row keeps inside the rounded bottom of the list surface', async () => {
     const browser = await chromium.launch({ headless: true });
     try {

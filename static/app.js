@@ -1693,6 +1693,7 @@ function shoppingList() {
                 this.updateCompletedCount(section);
                 this.updateCompletedVisibility(section);
             }
+            this.refreshSearchResults();
             if (this.offlineStorageReady) {
                 // The queue is authoritative. Cache failure must not undo a durably saved tap.
                 try { await window.offlineStorage.updateItemInCache(Number(itemId), { completed }); }
@@ -2799,6 +2800,14 @@ function shoppingList() {
             results.sort((a, b) => b.score - a.score);
             this.searchResults = results.map(r => r.id);
             this.searchedQuery = query;
+        },
+
+        // Re-runs the active search after rows were added, removed, moved or
+        // ticked, so results never point at rows that are now hidden (or miss
+        // rows that have just become visible). Uses the query the current
+        // results belong to; a newer typed query still waits for its debounce.
+        refreshSearchResults() {
+            if (this.searchedQuery) this.performSearch(this.searchedQuery);
         },
 
         clearSearch() {
