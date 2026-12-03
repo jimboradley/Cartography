@@ -618,14 +618,23 @@
                         } else {
                             // Create the list and all its sections in one IndexedDB transaction.
                             // This prevents reloads or crashes from leaving an empty, half-configured list.
+                            const sections = selectedSections.filter(name =>
+                                name.trim().toLowerCase() !== 'uncategorized'
+                            );
                             await this.crudBatch([
                                 {entity:'list',action:'create',ref:'new-list',values:{name:listName,icon:selectedIcon}},
-                                ...selectedSections.map((name,index) => ({
+                                ...sections.map((name,index) => ({
                                     entity:'section',
                                     action:'create',
                                     list_ref:'new-list',
                                     values:{name,sort_order:index}
-                                }))
+                                })),
+                                {
+                                    entity:'section',
+                                    action:'create',
+                                    list_ref:'new-list',
+                                    values:{name:'Uncategorized',sort_order:sections.length}
+                                }
                             ]);
                         }
                         this.showNewListModal=false;
