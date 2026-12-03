@@ -462,3 +462,89 @@ test('the drag toggle appears exactly once and controls reordering on desktop an
         await browser.close();
     }
 });
+
+test('grouped sections render as one continuous list with plain headings and no empty sections', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const name = uniqueListName('Unified Sections');
+        const row = await createList(page, name);
+        await row.locator('a[href^="/lists/"]').filter({ hasText: name }).click();
+        await page.waitForURL(/\/lists\/\d+/);
+        await page.locator('[data-list-id]').waitFor({ state: 'visible' });
+
+        const sectionIDs = {};
+        for (const sectionName of ['Produce', 'Empty Aisle', 'Dairy']) {
+            const response = await page.request.post(`${baseURL}/sections`, { form: { name: sectionName } });
+            assert.equal(response.status(), 200, `section ${sectionName} can be created`);
+            sectionIDs[sectionName] = (await response.text()).match(/data-section-id="([0-9]+)"/)?.[1];
+            assert.ok(sectionIDs[sectionName]);
+        }
+
+        await page.reload({ waitUntil: 'networkidle' });
+        const surfaceBorder = () => page.locator('#sections-list').evaluate(el => getComputedStyle(el).borderTopWidth);
+        assert.equal(await surfaceBorder(), '0px', 'with no items the empty state is not boxed in a list surface');
+
+        for (const [sectionName, itemName] of [['Produce', 'Apples'], ['Produce', 'Bananas'], ['Dairy', 'Milk']]) {
+            const response = await page.request.post(`${baseURL}/items`, { form: { section_id: sectionIDs[sectionName], name: itemName } });
+            assert.equal(response.status(), 200, `item ${itemName} can be created`);
+        }
+
+        for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+            await page.setViewportSize(viewport);
+            await page.reload({ waitUntil: 'networkidle' });
+            await page.locator('.shopping-item').first().waitFor({ state: 'visible' });
+
+            const layout = await page.evaluate(ids => {
+                const list = document.getElementById('sections-list');
+                const style = el => getComputedStyle(el);
+                const section = id => document.getElementById(`section-${id}`);
+                const produce = section(ids.Produce), empty = section(ids['Empty Aisle']), dairy = section(ids.Dairy);
+                const heading = produce.querySelector('h3');
+                const itemName = produce.querySelector('.item-name');
+                const rows = Array.from(list.querySelectorAll('.active-items > .shopping-item'));
+                return {
+                    surfaceBorder: style(list).borderTopWidth,
+                    surfaceBackground: style(list).backgroundColor,
+                    sections: [produce, dairy].map(el => ({
+                        left: style(el).borderLeftWidth,
+                        radius: style(el).borderTopLeftRadius,
+                        background: style(el).backgroundColor,
+                        marginBottom: style(el).marginBottom,
+                        top: style(el).borderTopWidth
+                    })),
+                    emptyDisplay: style(empty).display,
+                    headingSize: parseFloat(style(heading).fontSize),
+                    headingWeight: Number(style(heading).fontWeight),
+                    itemSize: parseFloat(style(itemName).fontSize),
+                    rowWidths: rows.map(el => Math.round(el.getBoundingClientRect().width)),
+                    listInnerWidth: Math.round(list.clientWidth),
+                    separator: style(produce.querySelector('.active-items > .shopping-item + .shopping-item')).borderTopWidth,
+                    gap: Math.round(dairy.getBoundingClientRect().top - produce.getBoundingClientRect().bottom),
+                    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth
+                };
+            }, sectionIDs);
+
+            const label = `${viewport.width}px`;
+            assert.equal(layout.surfaceBorder, '1px', `${label}: one shared list surface`);
+            assert.notEqual(layout.surfaceBackground, 'rgba(0, 0, 0, 0)', `${label}: the shared surface has a background`);
+            for (const section of layout.sections) {
+                assert.equal(section.left, '0px', `${label}: sections are not individually boxed`);
+                assert.equal(section.radius, '0px', `${label}: sections have no card corners`);
+                assert.equal(section.background, 'rgba(0, 0, 0, 0)', `${label}: sections have no card background`);
+                assert.equal(section.marginBottom, '0px', `${label}: no card gap between sections`);
+            }
+            assert.equal(layout.sections[0].top, '0px', `${label}: the first section needs no divider`);
+            assert.equal(layout.sections[1].top, '1px', `${label}: a divider separates consecutive sections`);
+            assert.equal(layout.gap, 0, `${label}: sections follow each other without extra spacing`);
+            assert.equal(layout.emptyDisplay, 'none', `${label}: empty sections are not rendered`);
+            assert.ok(layout.headingSize > layout.itemSize, `${label}: headings are slightly larger than item names`);
+            assert.ok(layout.headingWeight >= 600, `${label}: headings are bolder than item names`);
+            assert.equal(layout.separator, '1px', `${label}: items keep subtle row separators`);
+            assert.ok(layout.rowWidths.every(width => width === layout.listInnerWidth), `${label}: item rows are full width`);
+            assert.equal(layout.overflow, false, `${label}: no horizontal page scroll`);
+        }
+    } finally {
+        await browser.close();
+    }
+});

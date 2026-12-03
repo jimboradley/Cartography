@@ -295,7 +295,7 @@
         <div id="stats-container" class="hidden" hx-get="/stats" hx-trigger="refresh" hx-swap="none"></div>
 
         <!-- Sections List -->
-        <div id="sections-list">
+        <div id="sections-list" class="section-list">
             {{range .Sections}}
             {{template "partials/section" dict "Section" . "Sections" $.Sections "ShowCompleted" $.ShowCompleted}}
             {{end}}

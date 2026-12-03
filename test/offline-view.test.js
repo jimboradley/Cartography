@@ -111,7 +111,7 @@ test('section filters its own items, separates completion states and retains hid
     assert.match(html, /submitQuickAdd\(-2\)/);
     assert.match(html, /toggleAllItems\(-2\)/);
     const empty = view.section(sections[0], [], sections, true);
-    assert.match(empty, /mb-4 hidden/);
+    assert.match(empty, /class="section-group hidden"/, 'empty sections are not rendered visibly');
     assert.match(empty, /data-crud-toggle-all/);
     assert.match(empty, /toggleAllItems\(-2\)/);
     const button = empty.match(/<button\b[^>]*data-crud-toggle-all[^>]*>/)?.[0];
@@ -229,4 +229,17 @@ test('online stats refresh updates persistent progress elements for empty-to-pop
     assert.match(refresh, /pctSpan\.textContent = `\$\{pct\}%`/);
     assert.match(refresh, /data-progress-bar/);
     assert.match(refresh, /data-progress-percent/);
+});
+
+test('sections render as plain groups of one continuous list rather than separate cards', () => {
+    const html = view.section(sections[0], [base, { ...base, id: 8, completed: true }], sections, true);
+    const root = html.match(/^<div\b[^>]*>/)?.[0];
+    assert.ok(root);
+    assert.match(root, /class="section-group"/);
+    assert.doesNotMatch(root, /\b(?:rounded-\w+|border|bg-white|shadow\S*|mb-\d+)\b/, 'the section wrapper carries no card styling');
+    assert.doesNotMatch(html, /rounded-b-xl/, 'the bought footer is not a card bottom');
+    const heading = html.match(/<h3\b[^]*?\sclass="([^"]*)"/)?.[1];
+    assert.match(heading, /\btext-base font-semibold\b/, 'headings are modestly emphasised over text-sm item names');
+    assert.match(html, /item-name text-sm/);
+    assert.match(html, /divide-y divide-stone-100 dark:divide-stone-700 active-items/, 'items keep subtle row separators');
 });

@@ -45,4 +45,34 @@
         border-color: theme('colors.pink.400');
         background-color: theme('colors.pink.400');
     }
+
+    /* Grouped shopping list: all sections share one continuous surface.
+       Sections themselves carry no card styling; a divider between
+       consecutive visible sections marks the grouping. A section counts as
+       visible unless it is empty (.hidden) or filtered out by search
+       (Alpine's x-show writes display: none). The surface only appears
+       while some section is visible, so empty states stay unboxed. */
+    .section-list:has(> .section-group:not(.hidden):not([style*="display: none"])) {
+        background-color: theme('colors.white');
+        border: 1px solid theme('colors.stone.200');
+        border-radius: theme('borderRadius.xl');
+    }
+    .dark .section-list:has(> .section-group:not(.hidden):not([style*="display: none"])) {
+        background-color: theme('colors.stone.800');
+        border-color: theme('colors.stone.700');
+    }
+    .section-group:not(.hidden):not([style*="display: none"])
+        ~ .section-group:not(.hidden):not([style*="display: none"]) {
+        border-top: 1px solid theme('colors.stone.200');
+    }
+    .dark .section-group:not(.hidden):not([style*="display: none"])
+        ~ .section-group:not(.hidden):not([style*="display: none"]) {
+        border-top-color: theme('colors.stone.700');
+    }
+    /* Keep the shaded "bought" footer inside the surface's rounded corners
+       when it ends the list. */
+    .section-group:not(:has(~ .section-group:not(.hidden):not([style*="display: none"]))) .completed-wrapper {
+        border-bottom-left-radius: theme('borderRadius.xl');
+        border-bottom-right-radius: theme('borderRadius.xl');
+    }
 }
