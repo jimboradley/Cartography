@@ -1987,10 +1987,11 @@ function shoppingList() {
         async cacheSuggestions() {
             // Keep workspace history and every list's assignment available offline.
             if (!this.isOnline) return;
+            const revision = this._suggestionCacheRevision || 0;
 
             try {
                 const globalResponse = await fetch('/api/suggestions?limit=100');
-                if (globalResponse.ok) {
+                if (globalResponse.ok && revision === (this._suggestionCacheRevision || 0)) {
                     await window.offlineStorage.saveSuggestions(await globalResponse.json());
                 }
 
@@ -1999,7 +2000,7 @@ function shoppingList() {
                 const lists = await listsResponse.json();
                 await Promise.all(lists.map(async list => {
                     const response = await fetch(`/api/suggestions?limit=100&list_id=${encodeURIComponent(list.id)}`);
-                    if (response.ok) {
+                    if (response.ok && revision === (this._suggestionCacheRevision || 0)) {
                         await window.offlineStorage.saveSuggestions(await response.json(), list.id);
                     }
                 }));
