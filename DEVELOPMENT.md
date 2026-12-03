@@ -2,7 +2,7 @@
 
 ## Fast local checks
 
-Requirements: Go 1.26.6, Node.js 22, npm, and Bash (Git Bash works on Windows).
+Requirements: Go 1.26.6, Node.js 22, npm, and Bash. The script has been exercised on Linux; on Windows use a Bash shell such as Git Bash or WSL.
 
 Run the standard pre-PR checks with one command from the repository root:
 
@@ -34,8 +34,8 @@ After the standard checks, this mirrors the CI `browser` job:
 
 1. Installs Playwright 1.58.2 into a cache directory outside the repository (default `~/.cache/cartography-verify/playwright-1.58.2`, override with `CARTOGRAPHY_PLAYWRIGHT_PREFIX`) and runs `playwright install chromium`. A different globally installed Playwright version is not used.
 2. Builds a fresh production Docker image from the `Dockerfile`.
-3. Starts an isolated container with `DISABLE_AUTH=true` and a disposable database at `/data/shopping.db`, published on `127.0.0.1:8080` (override with `CARTOGRAPHY_E2E_PORT`).
-4. Waits up to 60 seconds for `/login`, then runs `node --test e2e/*.test.cjs` against it with a 5-minute timeout.
+3. Starts an isolated container with `DISABLE_AUTH=true` and a disposable database at `/data/shopping.db`, published on `127.0.0.1:8080` (override with `CARTOGRAPHY_E2E_PORT`). The script fails before building anything if that port is already in use.
+4. Waits up to 60 seconds for `/login`, then runs `node --test e2e/*.test.cjs` against it, with a 5-minute timeout when the `timeout` command is available (it is not installed by default on macOS; the script warns and runs without the limit).
 
 The image and container names include the script's process ID, so concurrent runs do not collide (use different `CARTOGRAPHY_E2E_PORT` values for concurrent runs). Both are removed when the script exits, whether it passes, fails, or is interrupted. Application logs are printed if the browser tests fail.
 

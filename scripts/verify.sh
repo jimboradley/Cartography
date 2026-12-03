@@ -106,9 +106,14 @@ step "Check browser-suite tools"
 require_command docker
 require_command curl
 docker info >/dev/null
+if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+    echo "verify.sh: port $port on 127.0.0.1 is already in use; stop that service or set CARTOGRAPHY_E2E_PORT to a free port" >&2
+    exit 1
+fi
 
 step "Install Playwright $PLAYWRIGHT_VERSION and Chromium"
-installed_version="$(node -p "require('$playwright_prefix/node_modules/playwright/package.json').version" 2>/dev/null || true)"
+installed_version="$(node -p 'require(process.argv[1]).version' \
+    "$playwright_prefix/node_modules/playwright/package.json" 2>/dev/null || true)"
 if [ "$installed_version" != "$PLAYWRIGHT_VERSION" ]; then
     mkdir -p "$playwright_prefix"
     npm install --prefix "$playwright_prefix" --no-save --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSION"
@@ -131,7 +136,7 @@ docker run --detach --name "$container" \
 step "Wait for application"
 ready=false
 for _ in $(seq 1 30); do
-    if curl --fail --silent "$base_url/login" >/dev/null; then
+    if curl --fail --silent --max-time 5 "$base_url/login" >/dev/null; then
         ready=true
         break
     fi
@@ -146,13 +151,21 @@ fi
 step "Run browser tests (node --test e2e/*.test.cjs)"
 timeout_cmd=()
 if command -v timeout >/dev/null 2>&1; then
-    timeout_cmd=(timeout 5m)
+    # --foreground keeps the tests in the terminal's process group so Ctrl-C reaches them.
+    timeout_cmd=(timeout --foreground 5m)
+else
+    echo "verify.sh: warning: 'timeout' not found; running browser tests without the 5-minute limit CI uses" >&2
 fi
-if ! ${timeout_cmd[@]+"${timeout_cmd[@]}"} env NODE_PATH="$playwright_prefix/node_modules" BASE_URL="$base_url" \
-    node --test e2e/*.test.cjs; then
+e2e_status=0
+${timeout_cmd[@]+"${timeout_cmd[@]}"} env NODE_PATH="$playwright_prefix/node_modules" BASE_URL="$base_url" \
+    node --test e2e/*.test.cjs || e2e_status=$?
+if [ "$e2e_status" -ne 0 ]; then
+    if [ "$e2e_status" -eq 124 ] && [ "${#timeout_cmd[@]}" -gt 0 ]; then
+        echo "verify.sh: browser tests timed out after 5 minutes" >&2
+    fi
     echo "verify.sh: application logs:" >&2
     docker logs "$container" >&2 || true
-    exit 1
+    exit "$e2e_status"
 fi
 
 current_step=""
