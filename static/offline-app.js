@@ -124,10 +124,30 @@
             this._queueWrites = (this._queueWrites || 0) + 1;
             this._crudLocalMutation = true;
             try {
-                const op = await this._crud.mutateMany(operations);
+                const results = await this._crud.mutateMany(operations);
+                const state = this.crudState();
+                for (const mutation of results) {
+                    if (mutation.entity !== 'item' || mutation.action === 'delete') continue;
+                    if (mutation.action !== 'create' &&
+                        !Object.prototype.hasOwnProperty.call(mutation.values || {}, 'name') &&
+                        !Object.prototype.hasOwnProperty.call(mutation.values || {}, 'section_id')) continue;
+
+                    const item = this.crudFind('item', mutation.entity_id);
+                    const section = item && state.sections.find(row => row.id === item.section_id);
+                    if (!item || !section) continue;
+                    try {
+                        await window.offlineStorage.recordSuggestion({
+                            name: item.name,
+                            last_section_id: section.id,
+                            last_section_name: section.name
+                        }, section.list_id);
+                    } catch (error) {
+                        console.warn('[OfflineCRUD] Could not update local autocomplete history:', error);
+                    }
+                }
                 this._mutationRevision = (this._mutationRevision || 0) + 1;
                 this.renderCRUD();
-                return op;
+                return results;
             } catch (error) {
                 window.Toast?.show(t('error.update_failed'), 'warning');
                 throw error;
