@@ -60,6 +60,7 @@ Report exactly which checks ran and which did not. Never describe a build as bro
 - Address actionable correctness, regression, security, accessibility, and maintainability findings.
 - Re-run affected checks after every fix.
 - Do not merge unless required CI checks pass and the user has authorized the merge.
+- For issue-to-PR work with a separate coder and reviewer, follow [`docs/agent-workflow.md`](docs/agent-workflow.md): handoff template, independent review checklist, fix → re-review → CI sequence, and when to split PRs.
 
 ## Completion report
 
