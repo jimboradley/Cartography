@@ -158,27 +158,22 @@ func GetActiveList(workspaceID int64) (*List, error) {
 	return &l, nil
 }
 
-// CreateList creates a new shopping list
+// CreateList creates a new shopping list and its fallback section atomically.
 func CreateList(workspaceID int64, name, icon string) (*List, error) {
-	var maxOrder int
-	DB.QueryRow("SELECT COALESCE(MAX(sort_order), -1) FROM lists WHERE workspace_id = ?", workspaceID).Scan(&maxOrder)
-
-	if icon == "" {
-		icon = "🛒"
-	}
-
-	result, err := DB.Exec(`
-		INSERT INTO lists (name, icon, sort_order, is_active, workspace_id) VALUES (?, ?, ?, FALSE, ?)
-	`, name, icon, maxOrder+1, workspaceID)
+	tx, err := DB.Begin()
 	if err != nil {
 		return nil, err
 	}
+	defer tx.Rollback()
 
-	id, _ := result.LastInsertId()
-	if _, err := CreateSectionForList(id, "Uncategorized"); err != nil {
+	list, err := CreateListTx(tx, workspaceID, name, icon)
+	if err != nil {
 		return nil, err
 	}
-	return GetListByID(id)
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return GetListByID(list.ID)
 }
 
 // ListNameExists checks if a list with the given name already exists (case-insensitive)
