@@ -2837,11 +2837,16 @@ function shoppingList() {
         // search without touching its saved open/closed state, so the "Found"
         // count only ever points at rows the user can see, and the footer
         // collapses again once the search is cleared or stops matching there.
+        // Collapsing a footer the search revealed only hides it until the
+        // query changes; it is not saved (see the footer's searchCollapsed).
         searchRevealsBought(el) {
             if (!this.searchQuery || this.searchQuery.length < 2 || !this.searchedQuery) return false;
+            // Read the results before looking at the rows, so the footer
+            // re-checks when a match is ticked into a footer that was empty.
+            const results = new Set(this.searchResults);
             const container = el?.closest('.completed-wrapper')?.querySelector('.completed-items');
             if (!container) return false;
-            return Array.from(container.querySelectorAll('[data-item-id]')).some(row => this.searchResults.includes(row.dataset.itemId));
+            return Array.from(container.querySelectorAll('[data-item-id]')).some(row => results.has(row.dataset.itemId));
         },
 
         expandToFullModal(sectionId) {
