@@ -176,7 +176,9 @@ func TestRoutesRefuseAnotherWorkspacesData(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(snapshot.Lists) != 1 || snapshot.Lists[0].Name != "beta list" ||
-		len(snapshot.Sections) != 1 || snapshot.Sections[0].Name != "beta section" ||
+		len(snapshot.Sections) != 2 ||
+		(snapshot.Sections[0].Name != "beta section" && snapshot.Sections[1].Name != "beta section") ||
+		(snapshot.Sections[0].Name != "Uncategorized" && snapshot.Sections[1].Name != "Uncategorized") ||
 		len(snapshot.Items) != 1 || snapshot.Items[0].Name != "beta milk" || snapshot.Items[0].Completed {
 		t.Fatalf("workspace B was modified by the attacks: %#v", snapshot)
 	}
