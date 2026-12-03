@@ -241,6 +241,14 @@
             --mobile-sheet-offset: 1rem;
         }
 
+        @supports (height: 100dvh) {
+            :root { --app-viewport-height: 100dvh; }
+        }
+
+        .page-viewport {
+            min-height: var(--app-viewport-height, 100vh);
+        }
+
         [x-cloak] { display: none !important; }
         .htmx-request .htmx-indicator { display: inline-block; }
         .htmx-indicator { display: none; }
@@ -542,7 +550,7 @@
          styles above so utilities keep winning ties in the cascade. -->
     <link rel="stylesheet" href="{{asset "app.css"}}">
 </head>
-<body class="bg-gray-100 dark:bg-stone-900 min-h-screen transition-colors duration-200">
+<body class="bg-gray-100 dark:bg-stone-900 page-viewport transition-colors duration-200">
     <!-- Refresh overlay -->
     <div id="refresh-overlay" class="refresh-overlay"></div>
 
