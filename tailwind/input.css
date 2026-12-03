@@ -26,6 +26,14 @@
         /* Gap between the bar and the bottom edge; the home indicator area
            replaces the gap rather than adding to it. */
         --mobile-bottom-bar-offset: max(0.75rem, env(safe-area-inset-bottom, 0px));
+        /* Visible viewport height for .app-shell, .min-h-viewport and mobile
+           sheets. static/viewport.js overrides it with visualViewport.height
+           on pages that load it; defined here so pages that don't (login)
+           still get 100dvh rather than the 100vh fallback. */
+        --app-viewport-height: 100vh;
+    }
+    @supports (height: 100dvh) {
+        :root { --app-viewport-height: 100dvh; }
     }
     @media (min-width: 768px) {
         :root {
