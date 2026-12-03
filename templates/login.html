@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title id="page-title">Login - Koffan</title>
 
     <!-- Dark mode initialization (must run before body renders to prevent flash) -->
@@ -81,7 +81,7 @@
     </script>
     <link rel="stylesheet" href="{{asset "app.css"}}">
 </head>
-<body class="bg-stone-50 dark:bg-stone-900 page-viewport flex items-center justify-center px-4 transition-colors duration-200" x-data>
+<body class="bg-stone-50 dark:bg-stone-900 min-h-viewport flex items-center justify-center px-4 transition-colors duration-200" x-data>
     <div class="bg-white dark:bg-stone-800 p-8 rounded-2xl border border-stone-200 dark:border-stone-700 shadow-sm w-full max-w-sm">
         <div class="text-center mb-8">
             <img src="/static/koffan-logo.webp" alt="Koffan Logo" class="h-16 mx-auto mb-4">

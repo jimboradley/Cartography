@@ -1,5 +1,5 @@
 {{define "list"}}
-<div x-data="shoppingList()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak @refresh-list.window="refreshList()" class="page-viewport pb-28 md:pb-8 bg-stone-50 dark:bg-stone-900 transition-colors" data-list-id="{{.List.ID}}" data-show-completed="{{.ShowCompleted}}" data-sort-mode="{{.List.SortMode}}">
+<div x-data="shoppingList()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak @refresh-list.window="refreshList()" class="app-shell mobile-bottom-bar-clearance md:pb-8 bg-stone-50 dark:bg-stone-900 transition-colors" data-list-id="{{.List.ID}}" data-show-completed="{{.ShowCompleted}}" data-sort-mode="{{.List.SortMode}}">
     <div x-show="crudError" x-cloak role="alert" class="mx-auto max-w-4xl p-3 text-sm bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100">
         <span x-text="crudError"></span>
         <button @click="crudRetry()" class="underline ml-2" x-text="t('offline.retry')"></button>
@@ -9,9 +9,9 @@
     <!-- Hidden input for iOS keyboard trick -->
     <input type="text" id="ios-keyboard-trigger" class="absolute opacity-0 pointer-events-none" style="position: absolute; top: -9999px; left: -9999px;" tabindex="-1" aria-hidden="true">
     <!-- Header -->
-    <header class="sticky top-0 z-30 bg-stone-50 dark:bg-stone-900 pt-3 transition-colors">
+    <header class="app-header sticky top-0 z-30 bg-stone-50 dark:bg-stone-900 transition-colors">
         <div class="container mx-auto max-w-4xl px-4">
-            <div class="flex items-center justify-between h-14 mb-4 gap-3">
+            <div class="app-header-row flex items-center justify-between mb-2 md:mb-4 gap-3">
                 <!-- Logo and List Name -->
                 <div class="flex items-center gap-2 md:gap-3 overflow-hidden">
                     <a href="/" class="hover:opacity-80 transition-opacity flex-shrink-0" :title="t('nav.back_to_lists')">
@@ -334,7 +334,7 @@
     </div>
 
     <!-- Mobile Bottom Navigation Bar -->
-    <div class="md:hidden fixed bottom-6 left-5 right-5 z-40 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl safe-area-pb">
+    <div class="mobile-bottom-bar md:hidden fixed z-40 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 shadow-xl rounded-2xl">
         <div class="flex items-center justify-between px-4 py-3">
             <!-- Stats -->
             <div class="flex items-center gap-2">
@@ -530,7 +530,7 @@
     <!-- Mobile Action Modal -->
     <div x-show="mobileActionItem" x-cloak class="fixed inset-0 z-50 flex items-end justify-center md:hidden">
         <div class="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm" @click="mobileActionItem = null"></div>
-        <div class="relative bg-white dark:bg-stone-800 rounded-t-2xl w-full p-6">
+        <div class="mobile-sheet mobile-sheet-scroll relative bg-white dark:bg-stone-800 rounded-t-2xl w-full p-6">
             <div class="w-10 h-1 bg-stone-200 dark:bg-stone-600 rounded-full mx-auto mb-4"></div>
             <h3 class="font-medium text-stone-800 dark:text-stone-100 break-words" x-text="mobileActionItem?.name"></h3>
             <p x-show="mobileActionItem?.description" x-cloak
@@ -628,7 +628,7 @@
     <!-- Edit Item Modal -->
     <div x-show="editingItem" x-cloak class="fixed inset-0 z-50 flex items-end md:items-center justify-center">
         <div class="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm" @click="editingItem = null"></div>
-        <div class="relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-md p-6">
+        <div class="mobile-sheet mobile-sheet-scroll relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-md p-6">
             <h3 class="text-lg font-semibold text-stone-800 dark:text-stone-100 mb-4" x-text="t('common.edit')"></h3>
             <form @submit.prevent="submitEditItem()" class="space-y-4">
                 <input type="text" x-model="editItemName" :placeholder="t('items.name')" maxlength="200" required
@@ -674,7 +674,7 @@
     <!-- Offline Modal -->
     <div x-show="showOfflineModal" x-cloak class="fixed inset-0 z-50 flex items-end md:items-center justify-center">
         <div class="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm" @click="showOfflineModal = false"></div>
-        <div class="relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-sm p-6"
+        <div class="mobile-sheet mobile-sheet-scroll relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-sm p-6"
              x-transition:enter="transition ease-out duration-200"
              x-transition:enter-start="translate-y-full md:translate-y-0 md:scale-95 opacity-0"
              x-transition:enter-end="translate-y-0 md:scale-100 opacity-100">
@@ -1093,7 +1093,7 @@
         x-transition:leave="transition ease-in duration-75"
         x-transition:leave-start="opacity-100 scale-100"
         x-transition:leave-end="opacity-0 scale-95"
-        class="fixed top-16 left-4 md:left-auto md:ml-4 min-w-[240px] max-w-[300px] max-h-[60vh] overflow-y-auto bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl shadow-lg z-50"
+        class="fixed below-app-header left-4 md:left-auto md:ml-4 min-w-[240px] max-w-[300px] max-h-[60vh] overflow-y-auto bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl shadow-lg z-50"
         style="margin-left: max(1rem, calc((100vw - 56rem) / 2 + 1rem));"
     >
         <div id="crud-list-options" class="py-2">

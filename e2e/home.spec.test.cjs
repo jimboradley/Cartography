@@ -753,6 +753,130 @@ test('search ignores hidden bought items and finds them once bought items are sh
     }
 });
 
+test('search reveals matches in collapsed bought footers without changing their saved state', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const { sections, items } = await openGroupedList(page, 'Search Collapsed Bought', [
+            // More than five items, so the search bar is offered.
+            { name: 'Produce', items: [{ name: 'Apples' }, { name: 'Carrots' }, { name: 'Leeks' }, { name: 'Onions' }] },
+            { name: 'Bakery', items: [{ name: 'Rye bread' }, { name: 'Quince tart', completed: true }] },
+            { name: 'Pantry', items: [{ name: 'Rice' }, { name: 'Quince jam', completed: true }, { name: 'Oats', completed: true }] }
+        ]);
+        const app = listComponent(page);
+        assert.equal(await app.get('showCompleted'), true);
+        const saved = () => page.evaluate(() => localStorage.getItem('completedSections'));
+        const savedBefore = await saved();
+        const row = name => page.locator(`#item-${items[name]}`);
+        const search = page.locator('input[x-model="searchQuery"]');
+        const found = page.locator('p', { hasText: 'Found:' });
+
+        // Both bought footers start collapsed.
+        assert.equal(await row('Quince tart').isVisible(), false);
+        assert.equal(await row('Quince jam').isVisible(), false);
+
+        await search.fill('Quince');
+        await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).searchedQuery === 'Quince');
+        assert.match(await found.innerText(), /Found:\s*2/);
+        await row('Quince tart').waitFor({ state: 'visible' });
+        await row('Quince jam').waitFor({ state: 'visible' });
+        assert.equal(await row('Oats').isVisible(), false, 'non-matching bought rows stay filtered');
+        assert.equal(await row('Rye bread').isVisible(), false);
+        assert.equal(await saved(), savedBefore, 'revealing matches does not change the saved footer state');
+
+        // Collapsing a footer the search revealed hides it for this query only.
+        const header = name => page.locator(`#section-${sections[name]} .completed-wrapper > button`);
+        assert.equal(await header('Bakery').getAttribute('aria-expanded'), 'true');
+        await header('Bakery').click();
+        await row('Quince tart').waitFor({ state: 'hidden' });
+        assert.equal(await header('Bakery').getAttribute('aria-expanded'), 'false');
+        assert.equal(await saved(), savedBefore, 'collapsing a revealed footer is not saved');
+        await header('Bakery').click();
+        await row('Quince tart').waitFor({ state: 'visible' });
+        assert.equal(await saved(), savedBefore);
+
+        // A query that no longer matches in a footer collapses it again.
+        await search.fill('Rice');
+        await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).searchedQuery === 'Rice');
+        await row('Quince jam').waitFor({ state: 'hidden' });
+        assert.equal(await row('Quince tart').isVisible(), false);
+        assert.match(await found.innerText(), /Found:\s*1/);
+        await row('Rice').waitFor({ state: 'visible' });
+
+        // Opening a footer the search did not reveal is a real choice and is kept.
+        assert.equal(await header('Pantry').getAttribute('aria-expanded'), 'false');
+        await header('Pantry').click();
+        assert.equal(await header('Pantry').getAttribute('aria-expanded'), 'true');
+        assert.equal(await row('Oats').isVisible(), false, 'non-matching bought rows stay filtered in an opened footer');
+
+        // Closing a saved-open footer during a search and then opening it
+        // again leaves it saved open.
+        const pantryOpen = async () => JSON.parse(await saved() || '{}')[`section-${sections.Pantry}`];
+        await search.fill('Quince');
+        await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).searchedQuery === 'Quince');
+        await row('Quince jam').waitFor({ state: 'visible' });
+        await header('Pantry').click();
+        await row('Quince jam').waitFor({ state: 'hidden' });
+        assert.equal(await pantryOpen(), false);
+        await header('Pantry').click();
+        await row('Quince jam').waitFor({ state: 'visible' });
+        assert.equal(await pantryOpen(), true, "the user's last action, opening, is saved");
+
+        // Clearing the search restores each footer's own state.
+        await search.fill('');
+        await row('Oats').waitFor({ state: 'visible' });
+        await row('Quince jam').waitFor({ state: 'visible' });
+        await row('Quince tart').waitFor({ state: 'hidden' });
+        const state = JSON.parse(await saved() || '{}');
+        assert.equal(state[`section-${sections.Pantry}`], true);
+        assert.ok(!state[`section-${sections.Bakery}`], 'the revealed footer was never saved as open');
+
+        // The restored state survives a reload.
+        await reloadList(page);
+        await row('Oats').waitFor({ state: 'visible' });
+        assert.equal(await row('Quince tart').isVisible(), false);
+    } finally {
+        await browser.close();
+    }
+});
+
+test('a search match ticked into an empty bought footer stays visible and counted', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const { items } = await openGroupedList(page, 'Search Tick Into Footer', [
+            // More than five items, so the search bar is offered.
+            { name: 'Produce', items: [{ name: 'Apples' }, { name: 'Carrots' }, { name: 'Leeks' }, { name: 'Quince fresh' }] },
+            { name: 'Bakery', items: [{ name: 'Rye bread' }, { name: 'Quince tart' }] }
+        ]);
+        const app = listComponent(page);
+        assert.equal(await app.get('showCompleted'), true);
+        const row = name => page.locator(`#item-${items[name]}`);
+        const inFooter = name => page.evaluate(id => !!document.getElementById(`item-${id}`).closest('.completed-items'), items[name]);
+        const found = page.locator('p', { hasText: 'Found:' });
+
+        await page.locator('input[x-model="searchQuery"]').fill('Quince');
+        await page.waitForFunction(() => Alpine.$data(document.querySelector('[data-list-id]')).searchedQuery === 'Quince');
+        assert.match(await found.innerText(), /Found:\s*2/);
+
+        // Ticked here: the row moves into its section's collapsed footer.
+        await page.locator(`#item-${items['Quince fresh']} button[role="checkbox"]`).click();
+        await page.waitForFunction(id => !!document.getElementById(`item-${id}`).closest('.completed-items'), items['Quince fresh']);
+        await row('Quince fresh').waitFor({ state: 'visible' });
+        assert.match(await found.innerText(), /Found:\s*2/);
+
+        // Ticked on another device; the change arrives in realtime.
+        assert.equal((await page.request.post(`${baseURL}/items/${items['Quince tart']}/toggle`, { form: { completed: 'true' } })).status(), 200);
+        await page.waitForFunction(id => !!document.getElementById(`item-${id}`)?.closest('.completed-items'), items['Quince tart']);
+        await row('Quince tart').waitFor({ state: 'visible' });
+        assert.equal(await inFooter('Quince tart'), true);
+        assert.match(await found.innerText(), /Found:\s*2/);
+        assert.equal(await row('Rye bread').isVisible(), false);
+    } finally {
+        await browser.close();
+    }
+});
+
 // Opens a list with bought items hidden and searches it, returning helpers
 // for the search status lines.
 async function searchWithBoughtHidden(page, prefix, spec, query) {
@@ -931,6 +1055,75 @@ test('drag drop targets sit inside the list surface as separate rounded zones', 
             assert.equal((await sectionState(page, sections['Spare A'])).display, 'none');
             assert.equal((await sectionState(page, sections.Produce)).display, 'block');
             await page.close();
+        }
+    } finally {
+        await browser.close();
+    }
+});
+
+test('phone layouts keep the last row reachable above the bottom bar inside safe areas', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const setup = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const items = Array.from({ length: 12 }, (_, i) => ({ name: `Row ${i + 1}` }));
+        await openGroupedList(setup, 'Viewport Space', [{ name: 'Produce', items }]);
+        const listURL = setup.url();
+        await setup.close();
+
+        // A small phone in the browser, and a notched phone as an installed
+        // app (status bar and home indicator as safe-area insets).
+        const phones = [
+            { label: 'small phone', width: 375, height: 667, insets: null },
+            { label: 'notched phone', width: 430, height: 932, insets: { top: 59, bottom: 34, left: 0, right: 0 } }
+        ];
+        for (const phone of phones) {
+            const context = await browser.newContext({ viewport: { width: phone.width, height: phone.height }, isMobile: true, hasTouch: true });
+            const page = await context.newPage();
+            if (phone.insets) {
+                const cdp = await context.newCDPSession(page);
+                await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: phone.insets });
+            }
+            await page.goto(listURL, { waitUntil: 'networkidle' });
+            await page.locator('#sections-list .shopping-item').first().waitFor({ state: 'visible' });
+
+            const top = await page.evaluate(() => ({
+                headerTop: document.querySelector('header').getBoundingClientRect().top,
+                logoTop: document.querySelector('header .app-logo-header').getBoundingClientRect().top
+            }));
+            const insetTop = phone.insets?.top || 0;
+            assert.ok(top.logoTop >= insetTop, `${phone.label}: the header clears the status bar (${top.logoTop}px)`);
+            assert.ok(top.logoTop - insetTop <= 16, `${phone.label}: no stacked spacing above the header (${top.logoTop - insetTop}px)`);
+
+            await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+            const bottom = await page.evaluate(() => {
+                const rows = Array.from(document.querySelectorAll('#sections-list .shopping-item'));
+                const last = rows[rows.length - 1].getBoundingClientRect();
+                const bar = document.getElementById('mobile-add-item-btn').closest('.fixed').getBoundingClientRect();
+                // The page reserves --mobile-bottom-bar-height for the bar;
+                // resolve it to pixels to catch drift from the real bar.
+                const probe = document.createElement('div');
+                probe.style.height = 'var(--mobile-bottom-bar-height)';
+                document.body.appendChild(probe);
+                const reserved = probe.getBoundingClientRect().height;
+                probe.remove();
+                return {
+                    barHeight: bar.height,
+                    reserved,
+                    lastBottom: last.bottom,
+                    barTop: bar.top,
+                    barBottom: bar.bottom,
+                    viewport: window.innerHeight,
+                    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth
+                };
+            });
+            const insetBottom = phone.insets?.bottom || 0;
+            assert.equal(bottom.overflow, false, `${phone.label}: no horizontal scrolling`);
+            assert.ok(Math.abs(bottom.barHeight - bottom.reserved) < 1, `${phone.label}: --mobile-bottom-bar-height (${bottom.reserved}px) matches the bar (${bottom.barHeight}px)`);
+            assert.ok(bottom.lastBottom <= bottom.barTop, `${phone.label}: the last row scrolls fully above the bottom bar (${bottom.lastBottom} > ${bottom.barTop})`);
+            assert.ok(bottom.barTop - bottom.lastBottom <= 24, `${phone.label}: no wasted space between the last row and the bar (${bottom.barTop - bottom.lastBottom}px)`);
+            assert.ok(bottom.viewport - bottom.barBottom >= insetBottom, `${phone.label}: the bar stays above the home indicator`);
+            assert.ok(bottom.viewport - bottom.barBottom <= Math.max(insetBottom, 16), `${phone.label}: the bar sits close to the bottom edge (${bottom.viewport - bottom.barBottom}px)`);
+            await context.close();
         }
     } finally {
         await browser.close();

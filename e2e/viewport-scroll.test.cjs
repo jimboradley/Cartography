@@ -18,7 +18,7 @@ async function assertPageDoesNotScroll(page, label) {
         layoutViewport: document.documentElement.clientHeight,
         document: document.documentElement.scrollHeight,
         body: document.body.scrollHeight,
-        page: document.querySelector('.page-viewport')?.getBoundingClientRect().height
+        page: document.querySelector('.app-shell')?.getBoundingClientRect().height
     }));
     assert.ok(
         metrics.visualViewport === visualViewportHeight,
