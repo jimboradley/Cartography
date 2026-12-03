@@ -58,7 +58,7 @@ test('short home and empty-list pages do not gain phantom vertical scroll when b
         const row = page.locator('#lists-container [id^="home-list-"]').first();
         await row.waitFor({ state: 'visible' });
         await row.locator('a[href^="/lists/"]').first().click();
-        await page.waitForURL(/\\/lists\\/\\d+/);
+        await page.waitForURL(url => url.pathname.startsWith('/lists/') && url.pathname.slice(7).length > 0);
         await page.waitForFunction(() => {
             const app = document.querySelector('[data-list-id]');
             return app && (Alpine.$data(app)._crudReady || Alpine.$data(app)._crudShown);
