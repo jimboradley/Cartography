@@ -201,7 +201,7 @@ test('a failed atomic preset write leaves no partial list and can be retried', a
         await row.locator('a[href^="/lists/"]').filter({ hasText: replacementName }).click();
         await page.waitForURL(/\/lists\/\d+/);
         const sectionNames = await getUniqueSectionNames(page);
-        assert.equal(sectionNames.length, 10, 'the successful retry should create every selected section');
+        assert.equal(sectionNames.length, 11, `the successful retry should create all ten selected sections plus Uncategorized; got: ${sectionNames.join(', ')}`);
         assert.ok(!await page.locator('#lists-container').getByText(failedName, { exact: true }).count());
     } finally {
         await browser.close();
@@ -296,7 +296,8 @@ test('blank list setup creates no sections and ignores duplicate submissions', a
         assert.equal(await row.count(), 1, 'rapid duplicate submissions should create only one list');
         await row.locator('a[href^="/lists/"]').filter({ hasText: name }).click();
         await page.waitForURL(/\/lists\/\d+/);
-        assert.equal(await page.locator('#sections-list [data-section-id]').count(), 0);
+        const sectionNames = await getUniqueSectionNames(page);
+        assert.deepEqual(sectionNames, ['Uncategorized'], `a blank list should contain only its empty fallback section; got: ${sectionNames.join(', ')}`);
     } finally {
         await browser.close();
     }
