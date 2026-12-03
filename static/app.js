@@ -525,7 +525,6 @@ function shoppingList() {
                 console.error('[App] Offline storage unavailable:', error);
             }
             this._onOnline = () => {
-                this.isOnline = true;
                 this.connect();
                 this.fullRefresh();
             };
