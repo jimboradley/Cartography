@@ -8,8 +8,9 @@
 {{$percentage := 0}}
 {{if gt $totalItems 0}}{{$percentage = div (mul $completedItems 100) $totalItems}}{{end}}
 
-<!-- Always render section for offline support - hidden when empty via CSS -->
-<div id="section-{{.Section.ID}}" class="section-group {{if eq $totalItems 0}}hidden{{end}}" data-section-id="{{.Section.ID}}" data-sort-mode="{{.Section.SortMode}}" x-show="isSectionVisible({{.Section.ID}})" x-transition>
+<!-- Always render section for offline support - hidden via CSS when it has no
+     rows to show (no items, or only bought items while they are hidden) -->
+<div id="section-{{.Section.ID}}" class="section-group {{if or (eq $totalItems 0) (and (not .ShowCompleted) (eq $activeItems 0))}}hidden{{end}}" data-section-id="{{.Section.ID}}" data-sort-mode="{{.Section.SortMode}}" x-show="isSectionVisible({{.Section.ID}})" x-transition>
     <!-- Section Header -->
     <div class="px-4 pt-3 pb-2 border-b border-stone-100 dark:border-stone-700 flex items-center justify-between"
          x-data="{ editingSection: false, editSectionName: '{{.Section.Name | js}}' }">

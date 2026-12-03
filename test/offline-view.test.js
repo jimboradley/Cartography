@@ -243,3 +243,11 @@ test('sections render as plain groups of one continuous list rather than separat
     assert.match(html, /item-name text-sm/);
     assert.match(html, /divide-y divide-stone-100 dark:divide-stone-700 active-items/, 'items keep subtle row separators');
 });
+
+test('a section with only bought items is hidden while bought items are hidden', () => {
+    const bought = [{ ...base, completed: true }, { ...base, id: 8, completed: true }];
+    const root = html => html.match(/^<div\b[^>]*>/)?.[0];
+    assert.match(root(view.section(sections[0], bought, sections, false)), /class="section-group hidden"/, 'no bare header when nothing is left to show');
+    assert.match(root(view.section(sections[0], bought, sections, true)), /class="section-group"/, 'the bought footer is shown when bought items are shown');
+    assert.match(root(view.section(sections[0], [base, ...bought], sections, false)), /class="section-group"/, 'active items keep the section visible');
+});

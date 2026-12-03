@@ -290,6 +290,10 @@ function shoppingList() {
         // Search
         searchQuery: '',
         searchResults: [],
+        // The query searchResults were computed for. Results arrive after a
+        // debounce, so filtering waits for them instead of hiding everything
+        // while the typed query is ahead of its results.
+        searchedQuery: '',
 
         // Track pending local actions to avoid WebSocket race conditions
         pendingLocalActions: {},
@@ -1160,11 +1164,10 @@ function shoppingList() {
                 counter.textContent = `${completedItems}/${totalItems}`;
             }
 
-            if (totalItems === 0) {
-                section.classList.add('hidden');
-            } else {
-                section.classList.remove('hidden');
-            }
+            // A section with nothing to show (no rows, or only bought rows while
+            // they are hidden) would otherwise render as a bare header.
+            const visibleItems = activeItems + (this.showCompleted ? completedItems : 0);
+            section.classList.toggle('hidden', visibleItems === 0);
         },
 
         updateCompletedCount(section) {
@@ -2794,6 +2797,7 @@ function shoppingList() {
         performSearch(query) {
             if (!query || query.length < 2) {
                 this.searchResults = [];
+                this.searchedQuery = '';
                 return;
             }
 
@@ -2812,20 +2816,22 @@ function shoppingList() {
 
             results.sort((a, b) => b.score - a.score);
             this.searchResults = results.map(r => r.id);
+            this.searchedQuery = query;
         },
 
         clearSearch() {
             this.searchQuery = '';
             this.searchResults = [];
+            this.searchedQuery = '';
         },
 
         isItemVisible(itemId) {
-            if (!this.searchQuery || this.searchQuery.length < 2) return true;
+            if (!this.searchQuery || this.searchQuery.length < 2 || !this.searchedQuery) return true;
             return this.searchResults.includes(String(itemId));
         },
 
         isSectionVisible(sectionId) {
-            if (!this.searchQuery || this.searchQuery.length < 2) return true;
+            if (!this.searchQuery || this.searchQuery.length < 2 || !this.searchedQuery) return true;
 
             // Check if any item in section matches
             const sectionEl = document.getElementById('section-' + sectionId);

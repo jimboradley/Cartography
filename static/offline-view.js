@@ -94,7 +94,7 @@
         const ordered = sortItems(items.filter(entry => id(entry.section_id) === sectionId));
         const active = ordered.filter(entry => !completed(entry.completed));
         const done = ordered.filter(entry => completed(entry.completed));
-        return `<div id="section-${sectionId}" data-section-id="${sectionId}" data-sort-mode="${order}" class="section-group${ordered.length ? '' : ' hidden'}" x-show="isSectionVisible(${sectionId})">
+        return `<div id="section-${sectionId}" data-section-id="${sectionId}" data-sort-mode="${order}" class="section-group${active.length || (showCompleted && done.length) ? '' : ' hidden'}" x-show="isSectionVisible(${sectionId})">
     <div data-name="${escape(value.name)}" x-data="{editing:false,editName:$el.dataset.name}" class="px-4 pt-3 pb-2 border-b border-stone-100 dark:border-stone-700 flex items-center justify-between">
         <div class="flex items-center gap-3 flex-1 min-w-0"><h3 x-show="!editing" @dblclick="editing=true; $nextTick(()=>$refs.sectionName.focus())" class="text-base font-semibold text-stone-800 dark:text-stone-100 truncate">${escape(value.name)}</h3>
         <form x-show="editing" x-cloak @submit.prevent="crudUpdateSection(${sectionId},editName); editing=false" class="flex-1 flex items-center gap-1"><input x-ref="sectionName" x-model="editName" name="name" required maxlength="100" @keydown.escape="editing=false" class="${fieldClass}"><button type="submit" class="${actionClass}" :aria-label="t('common.save')">${svg('check')}</button></form>
