@@ -7,8 +7,10 @@ name: Notify Home Assistant add-on
 #
 # Optional: without the HA_DISPATCH_TOKEN secret this workflow does nothing, and
 # the Home Assistant repository's daily scheduled run picks up main instead.
-# HA_DISPATCH_TOKEN: fine-grained token limited to jimboradley/cartography-home-assistant
-# with Contents: Read and write (required by GitHub for repository_dispatch).
+# HA_DISPATCH_TOKEN (opt-in): fine-grained token limited to
+# jimboradley/cartography-home-assistant with Contents: Read and write (required
+# by GitHub for repository_dispatch). That is effectively push access to that
+# repository: give it a short expiry and keep its main branch non-bypassable.
 
 on:
   workflow_run:
