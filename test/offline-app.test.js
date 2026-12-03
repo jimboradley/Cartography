@@ -456,3 +456,18 @@ test('a failed show-completed toggle does not block later toggles', async () => 
     await second;
     assert.equal(app.crudFind('list', 1).show_completed, false);
 });
+
+test('the offline shell toggles bought items for the list in its URL, including unsynced lists', async () => {
+    const { app, context } = await modelHarness();
+    context.location.pathname = '/offline/list';
+    context.location.search = '?list_id=1';
+    await app.toggleShowCompleted(0);
+    assert.equal(app.crudFind('list', 1).show_completed, false);
+
+    const created = await app._crud.mutate({ entity: 'list', action: 'create', values: { name: 'Hardware' } });
+    assert.ok(created.entity_id < 0);
+    context.location.search = `?list_id=${created.entity_id}`;
+    await Promise.all([app.toggleShowCompleted(0), app.toggleShowCompleted(0), app.toggleShowCompleted(0)]);
+    assert.equal(app.crudFind('list', created.entity_id).show_completed, false);
+    assert.equal(app.crudFind('list', 1).show_completed, false);
+});

@@ -575,8 +575,9 @@
             toggleShowCompleted(id) {
                 const work = (this._showCompletedToggle || Promise.resolve()).then(async () => {
                     await this.initCRUD();
-                    const list = this.crudFind('list',id);
-                    if (!list) return;
+                    // The offline shell renders the button with list ID 0; use the list in the URL.
+                    const list = this.crudFind('list', Number(id) || this.currentListId());
+                    if (!list) { console.warn('[OfflineCRUD] Cannot toggle bought items: list not found', id); return; }
                     await this.crudMutate('list','update',list.id,{show_completed:!list.show_completed});
                 });
                 this._showCompletedToggle = work.catch(() => {});
