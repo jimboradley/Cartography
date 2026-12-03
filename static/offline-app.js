@@ -127,6 +127,18 @@
                 const results = await this._crud.mutateMany(operations);
                 const state = this.crudState();
                 for (const mutation of results) {
+                    if (mutation.entity === 'section' && mutation.action === 'update' &&
+                        Object.prototype.hasOwnProperty.call(mutation.values || {}, 'name')) {
+                        const section = this.crudFind('section', mutation.entity_id);
+                        if (section) {
+                            try {
+                                await window.offlineStorage.renameSuggestionSection(section.id, section.name);
+                            } catch (error) {
+                                console.warn('[OfflineCRUD] Could not update renamed section history:', error);
+                            }
+                        }
+                        continue;
+                    }
                     if (mutation.entity !== 'item' || mutation.action === 'delete') continue;
                     if (mutation.action !== 'create' &&
                         !Object.prototype.hasOwnProperty.call(mutation.values || {}, 'name') &&
