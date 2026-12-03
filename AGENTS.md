@@ -18,7 +18,7 @@
 
 ## Required verification
 
-Run the checks relevant to the change:
+Run the checks relevant to the change. `scripts/verify.sh` runs all of the following in order and stops at the first failure, naming the failing step:
 
 - `npm ci`
 - `npm run build:css`
@@ -26,7 +26,7 @@ Run the checks relevant to the change:
 - `go test ./...`
 - `go build ./...`
 
-For UI, responsive-layout, drag-and-drop, offline, or browser-interaction changes, also run the browser suite against a fresh production Docker image. The CI workflow installs Playwright 1.58.2 and runs `node --test e2e/*.test.cjs` against an isolated container. See `DEVELOPMENT.md` for local commands.
+For UI, responsive-layout, drag-and-drop, offline, or browser-interaction changes, also run the browser suite against a fresh production Docker image. The CI workflow installs Playwright 1.58.2 and runs `node --test e2e/*.test.cjs` against an isolated container. `scripts/verify.sh --browser` runs the standard checks followed by that browser suite. See `DEVELOPMENT.md` for requirements and manual commands.
 
 For changes to Home Assistant packaging, branding, add-on configuration, or startup behavior, also verify the corresponding add-on build and startup smoke test in `jimboradley/cartography-home-assistant`.
 

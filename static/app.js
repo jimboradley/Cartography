@@ -2832,6 +2832,23 @@ function shoppingList() {
             return Array.from(items).some(el => this.searchResults.includes(el.dataset.itemId));
         },
 
+        // True while the active search matches a bought row in this element's
+        // "Bought" footer. The footer shows those rows for the duration of the
+        // search without touching its saved open/closed state, so the "Found"
+        // count only ever points at rows the user can see, and the footer
+        // collapses again once the search is cleared or stops matching there.
+        // Collapsing a footer the search revealed only hides it until the
+        // query changes; it is not saved (see the footer's searchCollapsed).
+        searchRevealsBought(el) {
+            if (!this.searchQuery || this.searchQuery.length < 2 || !this.searchedQuery) return false;
+            // Read the results before looking at the rows, so the footer
+            // re-checks when a match is ticked into a footer that was empty.
+            const results = new Set(this.searchResults);
+            const container = el?.closest('.completed-wrapper')?.querySelector('.completed-items');
+            if (!container) return false;
+            return Array.from(container.querySelectorAll('[data-item-id]')).some(row => results.has(row.dataset.itemId));
+        },
+
         expandToFullModal(sectionId) {
             const currentName = this.quickAddName;
             this.closeQuickAdd();
