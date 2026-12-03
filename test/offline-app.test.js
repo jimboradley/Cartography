@@ -176,9 +176,10 @@ test('browser offline events probe Cartography without forcing the app offline',
 
 test('the legacy offline event handler also probes instead of forcing offline state', () => {
     const source = fs.readFileSync(require.resolve('../static/app.js'), 'utf8');
-    const handler = source.match(/this\\._onOffline = \\(\\) => \\{([\\s\\S]*?)\\n            \\};/);
+    const handler = source.match(/this\._onOffline = \(\) => \{([\s\S]*?)\n            \};/);
     assert.ok(handler, 'legacy offline handler exists');
-    assert.match(handler[1], /this\\.fullRefresh\\(\\)/);
+    assert.match(handler[1], /this\.fullRefresh\(\)/);
+    assert.doesNotMatch(handler[1], /isOnline = false|_realtime\?\.pause/);
     assert.doesNotMatch(handler[1], /isOnline = false|_realtime\\?\\.pause/);
 });
 
