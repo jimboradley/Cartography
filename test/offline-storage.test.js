@@ -155,6 +155,47 @@ test('recording an offline item mutation updates global and list-specific autoco
     assert.equal(listRows.has('10:oat milk'), false, 'another list must not inherit this list-specific assignment');
 });
 
+
+test('renaming a section updates its labels in global and every list-specific suggestion cache', async () => {
+    const storage = loadStorage();
+    const globalRows = [{ name: 'Milk', last_section_id: 2, last_section_name: 'Produce' }];
+    const listRows = [
+        { key: '10:milk', list_id: '10', name: 'Milk', last_section_id: 2, last_section_name: 'Produce' },
+        { key: '20:milk', list_id: '20', name: 'Milk', last_section_id: 3, last_section_name: 'Produce' }
+    ];
+    const requests = [];
+    let tx;
+    storage.db = {
+        transaction(names, mode) {
+            assert.equal(names.join(','), 'suggestions,list_suggestions');
+            assert.equal(mode, 'readwrite');
+            tx = {
+                objectStore(name) {
+                    const rows = name === 'suggestions' ? globalRows : listRows;
+                    return {
+                        getAll() { const request = { result: rows.map(row => ({ ...row })) }; requests.push(request); return request; },
+                        put(value) {
+                            const index = rows.findIndex(row => row.name === value.name && (name === 'suggestions' || row.key === value.key));
+                            if (index >= 0) rows[index] = value;
+                        }
+                    };
+                }
+            };
+            return tx;
+        }
+    };
+
+    const renamed = storage.renameSuggestionSection(2, 'Fresh');
+    requests[0].onsuccess();
+    requests[1].onsuccess();
+    tx.oncomplete();
+    await renamed;
+
+    assert.equal(globalRows[0].last_section_name, 'Fresh');
+    assert.equal(listRows[0].last_section_name, 'Fresh');
+    assert.equal(listRows[1].last_section_name, 'Produce', 'unrelated list assignment stays unchanged');
+});
+
 function sectionsFixture(initial) {
     const storage = loadStorage();
     const records = new Map(initial.map(section => [section.id, structuredClone(section)]));
