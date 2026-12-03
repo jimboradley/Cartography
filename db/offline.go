@@ -254,6 +254,17 @@ func applyOfflineOperation(tx *sql.Tx, workspaceID int64, clientID string, opera
 				err := tx.QueryRow("SELECT id FROM sections WHERE list_id = ? AND name = 'Uncategorized' COLLATE NOCASE", values["list_id"]).Scan(&existingSectionID)
 				if err == nil {
 					result.ServerID = existingSectionID
+					if sortOrder, supplied := values["sort_order"]; supplied {
+						updated, err := tx.Exec("UPDATE sections SET sort_order = ? WHERE id = ? AND sort_order IS NOT ?", sortOrder, existingSectionID, sortOrder)
+						if err != nil {
+							return result, false, err
+						}
+						count, err := updated.RowsAffected()
+						if err != nil {
+							return result, false, err
+						}
+						changed = count > 0
+					}
 					if _, err := tx.Exec(`INSERT INTO offline_entity_ids (client_id, entity, temporary_id, server_id) VALUES (?, ?, ?, ?)`, clientID, operation.Entity, operation.EntityID, result.ServerID); err != nil {
 						return result, false, err
 					}
