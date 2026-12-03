@@ -975,7 +975,16 @@ test('phone layouts keep the last row reachable above the bottom bar inside safe
                 const rows = Array.from(document.querySelectorAll('#sections-list .shopping-item'));
                 const last = rows[rows.length - 1].getBoundingClientRect();
                 const bar = document.getElementById('mobile-add-item-btn').closest('.fixed').getBoundingClientRect();
+                // The page reserves --mobile-bottom-bar-height for the bar;
+                // resolve it to pixels to catch drift from the real bar.
+                const probe = document.createElement('div');
+                probe.style.height = 'var(--mobile-bottom-bar-height)';
+                document.body.appendChild(probe);
+                const reserved = probe.getBoundingClientRect().height;
+                probe.remove();
                 return {
+                    barHeight: bar.height,
+                    reserved,
                     lastBottom: last.bottom,
                     barTop: bar.top,
                     barBottom: bar.bottom,
@@ -985,6 +994,7 @@ test('phone layouts keep the last row reachable above the bottom bar inside safe
             });
             const insetBottom = phone.insets?.bottom || 0;
             assert.equal(bottom.overflow, false, `${phone.label}: no horizontal scrolling`);
+            assert.ok(Math.abs(bottom.barHeight - bottom.reserved) < 1, `${phone.label}: --mobile-bottom-bar-height (${bottom.reserved}px) matches the bar (${bottom.barHeight}px)`);
             assert.ok(bottom.lastBottom <= bottom.barTop, `${phone.label}: the last row scrolls fully above the bottom bar (${bottom.lastBottom} > ${bottom.barTop})`);
             assert.ok(bottom.barTop - bottom.lastBottom <= 24, `${phone.label}: no wasted space between the last row and the bar (${bottom.barTop - bottom.lastBottom}px)`);
             assert.ok(bottom.viewport - bottom.barBottom >= insetBottom, `${phone.label}: the bar stays above the home indicator`);

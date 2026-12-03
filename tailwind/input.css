@@ -15,12 +15,23 @@
        system UI (status bar, notch, home indicator) is handled here through
        the safe-area insets rather than by stacked margins. */
     :root {
+        /* Sticky page header: the status bar inset is the top spacing on
+           phones; without one, keep a small gap. */
+        --app-header-padding-top: max(0.25rem, env(safe-area-inset-top, 0px));
+        /* Height of the list page's header row (h-12 phone, h-14 desktop). */
+        --app-header-row-height: 3rem;
         /* The floating mobile bar: py-3 around a 3rem button, plus borders.
            Kept in rem so it follows the UI size setting. */
         --mobile-bottom-bar-height: calc(4.5rem + 2px);
         /* Gap between the bar and the bottom edge; the home indicator area
            replaces the gap rather than adding to it. */
         --mobile-bottom-bar-offset: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    }
+    @media (min-width: 768px) {
+        :root {
+            --app-header-padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+            --app-header-row-height: 3.5rem;
+        }
     }
 }
 
@@ -40,19 +51,20 @@
         padding-right: env(safe-area-inset-right, 0px);
     }
 
-    /* Sticky page header: on phones the status bar inset is the top spacing;
-       without one, keep a small gap. */
     .app-header {
-        padding-top: max(0.25rem, env(safe-area-inset-top, 0px));
+        padding-top: var(--app-header-padding-top);
     }
-    @media (min-width: 768px) {
-        .app-header {
-            padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
-        }
+    .app-header-row {
+        height: var(--app-header-row-height);
+    }
+    /* Popovers anchored under the list header (overlapping its row by
+       0.25rem, as on desktop before). */
+    .below-app-header {
+        top: calc(var(--app-header-padding-top) + var(--app-header-row-height) - 0.25rem);
     }
 
-    /* Pages without a fixed bottom bar: a small end gap above the home
-       indicator. */
+    /* Phone pages without a fixed bottom bar: a small end gap above the
+       home indicator (desktop keeps its own md:pb-* value). */
     .page-end-safe {
         padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
     }
@@ -61,6 +73,8 @@
        last row can scroll fully above it (md:pb-* overrides on desktop). */
     .mobile-bottom-bar {
         bottom: var(--mobile-bottom-bar-offset);
+        left: max(1.25rem, env(safe-area-inset-left, 0px));
+        right: max(1.25rem, env(safe-area-inset-right, 0px));
     }
     .mobile-bottom-bar-clearance {
         padding-bottom: calc(var(--mobile-bottom-bar-height) + var(--mobile-bottom-bar-offset) + 0.75rem);
