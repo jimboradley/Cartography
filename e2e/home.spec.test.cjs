@@ -1060,3 +1060,72 @@ test('drag drop targets sit inside the list surface as separate rounded zones', 
         await browser.close();
     }
 });
+
+test('phone layouts keep the last row reachable above the bottom bar inside safe areas', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const setup = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        const items = Array.from({ length: 12 }, (_, i) => ({ name: `Row ${i + 1}` }));
+        await openGroupedList(setup, 'Viewport Space', [{ name: 'Produce', items }]);
+        const listURL = setup.url();
+        await setup.close();
+
+        // A small phone in the browser, and a notched phone as an installed
+        // app (status bar and home indicator as safe-area insets).
+        const phones = [
+            { label: 'small phone', width: 375, height: 667, insets: null },
+            { label: 'notched phone', width: 430, height: 932, insets: { top: 59, bottom: 34, left: 0, right: 0 } }
+        ];
+        for (const phone of phones) {
+            const context = await browser.newContext({ viewport: { width: phone.width, height: phone.height }, isMobile: true, hasTouch: true });
+            const page = await context.newPage();
+            if (phone.insets) {
+                const cdp = await context.newCDPSession(page);
+                await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: phone.insets });
+            }
+            await page.goto(listURL, { waitUntil: 'networkidle' });
+            await page.locator('#sections-list .shopping-item').first().waitFor({ state: 'visible' });
+
+            const top = await page.evaluate(() => ({
+                headerTop: document.querySelector('header').getBoundingClientRect().top,
+                logoTop: document.querySelector('header .app-logo-header').getBoundingClientRect().top
+            }));
+            const insetTop = phone.insets?.top || 0;
+            assert.ok(top.logoTop >= insetTop, `${phone.label}: the header clears the status bar (${top.logoTop}px)`);
+            assert.ok(top.logoTop - insetTop <= 16, `${phone.label}: no stacked spacing above the header (${top.logoTop - insetTop}px)`);
+
+            await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+            const bottom = await page.evaluate(() => {
+                const rows = Array.from(document.querySelectorAll('#sections-list .shopping-item'));
+                const last = rows[rows.length - 1].getBoundingClientRect();
+                const bar = document.getElementById('mobile-add-item-btn').closest('.fixed').getBoundingClientRect();
+                // The page reserves --mobile-bottom-bar-height for the bar;
+                // resolve it to pixels to catch drift from the real bar.
+                const probe = document.createElement('div');
+                probe.style.height = 'var(--mobile-bottom-bar-height)';
+                document.body.appendChild(probe);
+                const reserved = probe.getBoundingClientRect().height;
+                probe.remove();
+                return {
+                    barHeight: bar.height,
+                    reserved,
+                    lastBottom: last.bottom,
+                    barTop: bar.top,
+                    barBottom: bar.bottom,
+                    viewport: window.innerHeight,
+                    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth
+                };
+            });
+            const insetBottom = phone.insets?.bottom || 0;
+            assert.equal(bottom.overflow, false, `${phone.label}: no horizontal scrolling`);
+            assert.ok(Math.abs(bottom.barHeight - bottom.reserved) < 1, `${phone.label}: --mobile-bottom-bar-height (${bottom.reserved}px) matches the bar (${bottom.barHeight}px)`);
+            assert.ok(bottom.lastBottom <= bottom.barTop, `${phone.label}: the last row scrolls fully above the bottom bar (${bottom.lastBottom} > ${bottom.barTop})`);
+            assert.ok(bottom.barTop - bottom.lastBottom <= 24, `${phone.label}: no wasted space between the last row and the bar (${bottom.barTop - bottom.lastBottom}px)`);
+            assert.ok(bottom.viewport - bottom.barBottom >= insetBottom, `${phone.label}: the bar stays above the home indicator`);
+            assert.ok(bottom.viewport - bottom.barBottom <= Math.max(insetBottom, 16), `${phone.label}: the bar sits close to the bottom edge (${bottom.viewport - bottom.barBottom}px)`);
+            await context.close();
+        }
+    } finally {
+        await browser.close();
+    }
+});

@@ -1,6 +1,6 @@
 {{define "home"}}
 
-<div x-data="homePage()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak class="min-h-screen bg-stone-50 dark:bg-stone-900">
+<div x-data="homePage()" x-init="init()" x-show="_crudReady || _crudShown" x-cloak class="app-shell bg-stone-50 dark:bg-stone-900">
     <div x-show="crudError" x-cloak role="alert" class="mx-auto max-w-4xl p-3 text-sm bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100">
         <span x-text="crudError"></span>
         <button @click="crudRetry()" class="underline ml-2" x-text="t('offline.retry')"></button>
@@ -8,9 +8,9 @@
     </div>
 
     <!-- Header -->
-    <header class="sticky top-0 z-30 bg-stone-50 dark:bg-stone-900 pt-3">
+    <header class="app-header sticky top-0 z-30 bg-stone-50 dark:bg-stone-900">
         <div class="container mx-auto max-w-4xl px-4">
-            <div class="flex items-center justify-between h-14 mb-4">
+            <div class="flex items-center justify-between h-14 mb-2 md:mb-4">
                 <!-- Logo -->
                 <a href="/" class="hover:opacity-80 transition-opacity">
                     <img src="/static/koffan-logo.webp" alt="Koffan Logo" class="app-logo-home">
@@ -62,7 +62,7 @@
         </div>
     </header>
 
-    <div class="container mx-auto px-4 max-w-4xl pb-24">
+    <div class="container mx-auto px-4 max-w-4xl page-end-safe md:pb-24">
         {{if .Lists}}
         <!-- Lists exist - show them -->
         <div class="mb-6">
@@ -272,7 +272,7 @@
     <!-- New/Edit List Modal -->
     <div x-show="showNewListModal || editingList" x-cloak class="fixed inset-0 z-50 flex items-end md:items-center justify-center">
         <div class="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm" @click="closeListModal()"></div>
-        <div class="relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-md max-h-[60vh] md:max-h-[80vh] overflow-y-auto overscroll-contain p-6"
+        <div class="mobile-sheet mobile-sheet-scroll relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-md max-h-[60vh] md:max-h-[80vh] overflow-y-auto overscroll-contain p-6"
              x-transition:enter="transition ease-out duration-200"
              x-transition:enter-start="translate-y-full md:translate-y-0 md:scale-95 opacity-0"
              x-transition:enter-end="translate-y-0 md:scale-100 opacity-100">
@@ -675,7 +675,7 @@
     <!-- Clear Database Confirmation Modal -->
     <div x-show="showClearDatabaseModal" x-cloak class="fixed inset-0 z-50 flex items-end md:items-center justify-center">
         <div class="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm" @click="showClearDatabaseModal = false; clearDatabaseInput = ''"></div>
-        <div class="relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-md p-6"
+        <div class="mobile-sheet mobile-sheet-scroll relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-md p-6"
              x-transition:enter="transition ease-out duration-200"
              x-transition:enter-start="translate-y-full md:translate-y-0 md:scale-95 opacity-0"
              x-transition:enter-end="translate-y-0 md:scale-100 opacity-100">
