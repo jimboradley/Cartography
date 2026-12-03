@@ -268,7 +268,7 @@ func TestOfflineSyncHTTPCreatesPresetListAndSectionsAtomically(t *testing.T) {
 	if err := json.Unmarshal(second, &replay); err != nil {
 		t.Fatal(err)
 	}
-	if len(replay.Snapshot.Lists) != 1 || len(replay.Snapshot.Sections) != 3 || !reflect.DeepEqual(response.Results, replay.Results) {
+	if len(replay.Snapshot.Lists) != 1 || len(replay.Snapshot.Sections) != 4 || !reflect.DeepEqual(response.Results, replay.Results) {
 		t.Fatalf("retry duplicated or changed the preset: %s", second)
 	}
 	var lists, sections int
