@@ -307,6 +307,11 @@ func applyOfflineOperation(tx *sql.Tx, workspaceID int64, clientID string, opera
 			if _, err := tx.Exec(`INSERT INTO offline_entity_ids (client_id, entity, temporary_id, server_id) VALUES (?, ?, ?, ?)`, clientID, operation.Entity, operation.EntityID, result.ServerID); err != nil {
 				return result, false, err
 			}
+			if operation.Entity == "list" {
+				if _, err := tx.Exec(`INSERT INTO sections (name, sort_order, list_id) VALUES ('Uncategorized', 0, ?)`, result.ServerID); err != nil {
+					return result, false, err
+				}
+			}
 			changed = true
 			if operation.Entity == "item" {
 				if _, err := tx.Exec(`INSERT INTO item_history (workspace_id, name, last_section_id, usage_count) VALUES (?, ?, ?, 1)
