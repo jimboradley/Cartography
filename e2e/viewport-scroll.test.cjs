@@ -15,6 +15,7 @@ async function emulateCollapsedBrowserChrome(page) {
 async function assertPageDoesNotScroll(page, label) {
     const metrics = await page.evaluate(() => ({
         visualViewport: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-viewport-height')),
+        layoutViewport: document.documentElement.clientHeight,
         document: document.documentElement.scrollHeight,
         body: document.body.scrollHeight,
         page: document.querySelector('.page-viewport')?.getBoundingClientRect().height
@@ -24,7 +25,10 @@ async function assertPageDoesNotScroll(page, label) {
         `visual viewport emulation should be active: ${JSON.stringify(metrics)}`
     );
     assert.ok(
-        Math.max(metrics.document, metrics.body) <= metrics.visualViewport + 1,
+        metrics.layoutViewport === layoutViewportHeight &&
+        metrics.document <= metrics.layoutViewport + 1 &&
+        metrics.body <= metrics.visualViewport + 1 &&
+        metrics.page <= metrics.visualViewport + 1,
         `${label} should not scroll within the visible viewport: ${JSON.stringify(metrics)}`
     );
 }
