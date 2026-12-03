@@ -53,7 +53,12 @@
                 this.offlineStorageReady = true;
                 this._pendingActionCount = this._crud.pendingCount;
                 this.renderCRUD();
-                this._crudOnline = () => { this._syncNeedsLogin = false; this.fullRefresh(); };
+                this._crudOnline = () => {
+                    this._syncNeedsLogin = false;
+                    this.fullRefresh().then(() => {
+                        if (this.isOnline && !document.hidden) this._realtime?.reconnect();
+                    });
+                };
                 this._crudOffline = () => { this.fullRefresh(); };
                 window.addEventListener('online', this._crudOnline);
                 window.addEventListener('offline', this._crudOffline);
