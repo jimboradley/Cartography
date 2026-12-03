@@ -429,3 +429,30 @@ test('a failed network request marks the app offline and pauses realtime', () =>
     assert.equal(app.connected, false);
     assert.equal(paused, true);
 });
+
+test('rapid show-completed toggles each flip the latest state', async () => {
+    const { app } = await modelHarness();
+    const shown = [];
+    app.renderCRUD = () => { shown.push(app.crudFind('list', 1).show_completed); };
+    await Promise.all([app.toggleShowCompleted(1), app.toggleShowCompleted(1)]);
+    assert.equal(app.crudFind('list', 1).show_completed, true);
+    assert.equal(shown.at(-1), true);
+    await Promise.all([app.toggleShowCompleted(1), app.toggleShowCompleted(1), app.toggleShowCompleted(1)]);
+    assert.equal(app.crudFind('list', 1).show_completed, false);
+    assert.equal(shown.at(-1), false);
+});
+
+test('a failed show-completed toggle does not block later toggles', async () => {
+    const { app } = await modelHarness();
+    const mutateMany = app._crud.mutateMany.bind(app._crud);
+    let fail = true;
+    app._crud.mutateMany = async inputs => {
+        if (fail) { fail = false; throw Error('storage unavailable'); }
+        return mutateMany(inputs);
+    };
+    const first = app.toggleShowCompleted(1);
+    const second = app.toggleShowCompleted(1);
+    await assert.rejects(first, /storage unavailable/);
+    await second;
+    assert.equal(app.crudFind('list', 1).show_completed, false);
+});
