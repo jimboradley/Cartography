@@ -433,6 +433,37 @@ class OfflineStorage {
         });
     }
 
+    // Keep learned section labels accurate when a section is renamed offline.
+    async renameSuggestionSection(sectionId, sectionName) {
+        if (!this.db) await this.init();
+        return new Promise((resolve, reject) => {
+            const tx = this.db.transaction(['suggestions', 'list_suggestions'], 'readwrite');
+            const stores = ['suggestions', 'list_suggestions'].map(name => tx.objectStore(name));
+            const requests = stores.map(store => store.getAll());
+            let ready = 0;
+
+            const updateWhenReady = () => {
+                ready++;
+                if (ready !== requests.length) return;
+                requests.forEach((request, index) => {
+                    for (const suggestion of request.result || []) {
+                        if (Number(suggestion.last_section_id) === Number(sectionId)) {
+                            stores[index].put({ ...suggestion, last_section_name: sectionName });
+                        }
+                    }
+                });
+            };
+
+            requests.forEach(request => {
+                request.onsuccess = updateWhenReady;
+                request.onerror = () => reject(request.error);
+            });
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+            tx.onabort = () => reject(tx.error || new Error('Offline section history update aborted'));
+        });
+    }
+
     async getSuggestions(query, listId = null) {
         if (!this.db) await this.init();
 
