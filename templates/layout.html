@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Koffan Shopping List</title>
 
     <!-- Favicon & PWA -->
@@ -238,7 +238,11 @@
         .dark .shopping-item[data-completed="true"] .item-description { color: #78716c; }
         :root {
             --app-viewport-height: 100vh;
-            --mobile-sheet-offset: 1rem;
+            /* Sheets stop below the status bar / notch in the installed app. */
+            --mobile-sheet-offset: calc(1rem + env(safe-area-inset-top, 0px));
+        }
+        @supports (height: 100dvh) {
+            :root { --app-viewport-height: 100dvh; }
         }
 
         [x-cloak] { display: none !important; }
@@ -418,11 +422,6 @@
             opacity: 0;
         }
 
-        /* Safe area for bottom navigation on notched devices */
-        .safe-area-pb {
-            padding-bottom: env(safe-area-inset-bottom, 0);
-        }
-
         @media (max-width: 767px) {
             .mobile-sheet {
                 max-height: calc(var(--app-viewport-height, 100vh) - var(--mobile-sheet-offset));
@@ -542,7 +541,7 @@
          styles above so utilities keep winning ties in the cascade. -->
     <link rel="stylesheet" href="{{asset "app.css"}}">
 </head>
-<body class="bg-gray-100 dark:bg-stone-900 min-h-screen transition-colors duration-200">
+<body class="bg-gray-100 dark:bg-stone-900 min-h-viewport transition-colors duration-200">
     <!-- Refresh overlay -->
     <div id="refresh-overlay" class="refresh-overlay"></div>
 

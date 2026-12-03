@@ -10,7 +10,61 @@
     [hidden]:where(:not([hidden=until-found])) { display: none; }
 }
 
+@layer base {
+    /* Phone layout metrics (issue #17). The page uses viewport-fit=cover, so
+       system UI (status bar, notch, home indicator) is handled here through
+       the safe-area insets rather than by stacked margins. */
+    :root {
+        /* The floating mobile bar: py-3 around a 3rem button, plus borders.
+           Kept in rem so it follows the UI size setting. */
+        --mobile-bottom-bar-height: calc(4.5rem + 2px);
+        /* Gap between the bar and the bottom edge; the home indicator area
+           replaces the gap rather than adding to it. */
+        --mobile-bottom-bar-offset: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    }
+}
+
 @layer components {
+    /* Full viewport height: the dynamic viewport where supported (100vh
+       overshoots behind mobile browser toolbars), 100vh otherwise. */
+    .min-h-viewport {
+        min-height: 100vh;
+        min-height: 100dvh;
+    }
+
+    /* Page root: full height plus side padding for the notch in landscape. */
+    .app-shell {
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding-left: env(safe-area-inset-left, 0px);
+        padding-right: env(safe-area-inset-right, 0px);
+    }
+
+    /* Sticky page header: on phones the status bar inset is the top spacing;
+       without one, keep a small gap. */
+    .app-header {
+        padding-top: max(0.25rem, env(safe-area-inset-top, 0px));
+    }
+    @media (min-width: 768px) {
+        .app-header {
+            padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+        }
+    }
+
+    /* Pages without a fixed bottom bar: a small end gap above the home
+       indicator. */
+    .page-end-safe {
+        padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* The list page leaves exactly enough room for the floating bar so the
+       last row can scroll fully above it (md:pb-* overrides on desktop). */
+    .mobile-bottom-bar {
+        bottom: var(--mobile-bottom-bar-offset);
+    }
+    .mobile-bottom-bar-clearance {
+        padding-bottom: calc(var(--mobile-bottom-bar-height) + var(--mobile-bottom-bar-offset) + 0.75rem);
+    }
     /* Pink checkbox with a white tick. The browser's own accent-coloured
        checkbox picks a dark tick on pink, so draw it ourselves. */
     .check-pink {
