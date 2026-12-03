@@ -2123,7 +2123,7 @@ function shoppingList() {
                     } else {
                         // If the typed name exactly matches history, apply its learned
                         // section before the form's normal Enter submission.
-                        const normalize = value => String(value || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase();
+                        const normalize = value => String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
                         const typedName = normalize(event.target?.value);
                         const exactSuggestion = this.suggestions.find(suggestion =>
                             normalize(suggestion.name) === typedName
