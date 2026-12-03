@@ -285,7 +285,7 @@ class OfflineStorage {
                     for (const suggestion of suggestions) {
                         store.put({
                             ...suggestion,
-                            key: `${listId}:${String(suggestion.name).trim().replace(/\\s+/g, ' ').toLowerCase()}`,
+                            key: `${listId}:${String(suggestion.name).trim().replace(/\s+/g, ' ').toLowerCase()}`,
                             list_id: String(listId)
                         });
                     }
@@ -378,7 +378,7 @@ class OfflineStorage {
     // stays useful while the device is offline and before the next server refresh.
     async recordSuggestion(suggestion, listId) {
         if (!this.db) await this.init();
-        const name = String(suggestion?.name || '').trim().replace(/\\s+/g, ' ');
+        const name = String(suggestion?.name || '').trim().replace(/\s+/g, ' ');
         const normalized = name.toLocaleLowerCase();
         if (!normalized || listId === null || listId === undefined) return;
 
@@ -397,7 +397,7 @@ class OfflineStorage {
             const writeWhenReady = () => {
                 if (!globalReady || !listReady) return;
                 const existing = globalRows.find(row =>
-                    String(row.name || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase() === normalized
+                    String(row.name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase() === normalized
                 );
                 const nextSuggestion = {
                     ...existing,
