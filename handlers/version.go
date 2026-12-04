@@ -14,7 +14,7 @@ import (
 var AppVersion = "dev"
 
 const (
-	githubTagsURL   = "https://api.github.com/repos/PanSalut/Koffan/tags"
+	githubTagsURL   = "https://api.github.com/repos/jimboradley/Cartography/tags"
 	versionCacheTTL = 1 * time.Hour
 )
 
@@ -47,7 +47,7 @@ func GetVersion(c *fiber.Ctx) error {
 	}
 
 	if updateAvailable && latest != "unknown" {
-		response.ReleaseURL = "https://github.com/PanSalut/Koffan/releases/tag/" + latest
+		response.ReleaseURL = "https://github.com/jimboradley/Cartography/releases/tag/" + latest
 	}
 
 	return c.JSON(response)
