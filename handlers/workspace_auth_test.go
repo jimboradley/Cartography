@@ -659,6 +659,22 @@ func TestPeopleCanChangeTheirOwnPassword(t *testing.T) {
 	if _, err := db.Authenticate("alpha", "brand new secret"); err != nil {
 		t.Fatal("the new password does not work")
 	}
+
+	// The database is the source of truth after bootstrap. Reopening the same
+	// persistent database must retain the changed password, and a changed
+	// installation-time APP_PASSWORD must not overwrite an existing account.
+	t.Setenv("APP_PASSWORD", "replacement bootstrap password")
+	db.Close()
+	db.Init()
+	if err := db.EnsureBootstrapAdmin("alpha", os.Getenv("APP_PASSWORD")); err != nil {
+		t.Fatalf("bootstrap after restart: %v", err)
+	}
+	if _, err := db.Authenticate("alpha", "brand new secret"); err != nil {
+		t.Fatal("the changed password did not survive database restart")
+	}
+	if _, err := db.Authenticate("alpha", "replacement bootstrap password"); err == nil {
+		t.Fatal("the bootstrap password overwrote the existing account password")
+	}
 	if _, err := db.Authenticate("alpha", "correct horse battery"); err == nil {
 		t.Fatal("the old password still works")
 	}
