@@ -9,6 +9,21 @@
 - The Home Assistant add-on packaging and branding live in the separate `jimboradley/cartography-home-assistant` repository.
 - Preserve upstream attribution and license terms. Do not remove or weaken the Commons Clause notice.
 
+## Architecture boundary: core versus integrations
+
+Cartography's core must remain deployment-platform agnostic. Home Assistant is one integration and distribution target, not an architectural dependency or the assumed runtime.
+
+- Keep application behavior in this repository: authentication, authorization, business rules, persistence, migrations, HTTP/API behavior, UI, and application lifecycle.
+- Keep platform-specific packaging and orchestration in the relevant integration repository. For Home Assistant, that includes add-on metadata, Supervisor options, ingress configuration, HA service/API interactions, lifecycle hooks, storage mounts, backups, and HA-specific health checks.
+- The core must build, test, and run independently without Home Assistant installed, configured, or reachable.
+- Do not add Home Assistant libraries, imports, API calls, Supervisor assumptions, HA-specific startup branches, or HA-specific configuration names to core application code.
+- Core configuration and deployment interfaces must be generic and documented. Environment variables such as `DB_PATH` are acceptable when they describe application needs rather than a particular host. An integration translates its platform's settings into those generic interfaces.
+- Do not make core behavior conditional on which integration launched it. If a capability is genuinely platform-specific, implement it in the integration or define a narrow, platform-neutral interface that the core can use without knowing the host.
+- Keep core unit, integration, and browser tests in this repository. Keep tests of platform packaging, platform lifecycle, platform configuration translation, and platform-specific persistence mounts in the integration repository.
+- When changing a core interface used by integrations, document the contract and consider all known integration consumers. Do not move integration-specific concerns into core merely to simplify one integration.
+
+A useful test of this boundary: a person should be able to deploy and use Cartography without knowing that the Home Assistant add-on exists. Conversely, the Home Assistant add-on should be able to package and configure Cartography through its documented generic interfaces without forking or embedding core application logic.
+
 ## Before changing code
 
 1. Read the relevant implementation and its existing tests.
