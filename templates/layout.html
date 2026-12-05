@@ -237,12 +237,8 @@
         .dark .shopping-item[data-completed="true"] .item-quantity,
         .dark .shopping-item[data-completed="true"] .item-description { color: #78716c; }
         :root {
-            --app-viewport-height: 100vh;
             /* Sheets stop below the status bar / notch in the installed app. */
             --mobile-sheet-offset: calc(1rem + env(safe-area-inset-top, 0px));
-        }
-        @supports (height: 100dvh) {
-            :root { --app-viewport-height: 100dvh; }
         }
 
         [x-cloak] { display: none !important; }
