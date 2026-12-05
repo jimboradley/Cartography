@@ -89,6 +89,8 @@ func main() {
 			if password == handlers.DefaultPassword {
 				log.Printf("WARNING: administrator %q uses the built-in default password; sign in and change it under Your account on the Workspaces page", admin)
 			}
+		} else if os.Getenv("APP_PASSWORD") != "" {
+			log.Println("Existing accounts found; APP_PASSWORD is only used to bootstrap the first administrator and does not override account passwords")
 		}
 	}
 
