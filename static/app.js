@@ -2159,7 +2159,7 @@ function shoppingList() {
             event.preventDefault();
             if (this.mobileAddSubmitting) return;
 
-            const normalize = value => String(value || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase();
+            const normalize = value => String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
             const selectedSuggestion = this.selectedSuggestionIndex >= 0
                 ? this.suggestions[this.selectedSuggestionIndex]
                 : this.suggestions.find(suggestion =>
