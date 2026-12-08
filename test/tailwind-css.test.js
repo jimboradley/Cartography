@@ -16,3 +16,13 @@ test('static/app.css matches the templates', { skip: !fs.existsSync(cli) && 'run
     assert.ok(fs.readFileSync(output, 'utf8') === fs.readFileSync(path.join(root, 'static', 'app.css'), 'utf8'),
         'static/app.css is out of date; run `npm run build:css`');
 });
+
+// .app-shell and .min-h-viewport size to var(--app-viewport-height, 100vh).
+// The stylesheet itself must define the variable (100dvh where supported), so
+// pages that don't load layout.html or viewport.js, such as login, don't fall
+// back to 100vh and gain phantom scroll behind mobile browser toolbars.
+test('static/app.css defines the viewport height variable for every page', () => {
+    const css = fs.readFileSync(path.join(root, 'static', 'app.css'), 'utf8');
+    assert.match(css, /:root\{[^}]*--app-viewport-height:100vh[;}]/);
+    assert.match(css, /@supports \(height:100dvh\)\{:root\{--app-viewport-height:100dvh\}\}/);
+});
