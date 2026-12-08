@@ -227,9 +227,9 @@ function shoppingList() {
         // Modals
         showManageSections: false,
         showAddItem: false,
-        addMore: false,
         addItemQuantity: 0,
         addItemQuantityEditing: false,
+        mobileAddSubmitting: false,
         showEditModal: false,
         showSettings: false,
         showOfflineModal: false,
@@ -2147,6 +2147,35 @@ function shoppingList() {
             }
         },
 
+        // The mobile name field uses the keyboard's Done key as Add. Handle
+        // suggestion navigation first, then submit the same form used by the
+        // visible Add button so Enter never tabs into the optional fields.
+        handleMobileAddItemKeydown(event) {
+            if (event.key !== 'Enter') {
+                this.handleSuggestionKeydown(event);
+                return;
+            }
+
+            event.preventDefault();
+            if (this.mobileAddSubmitting) return;
+
+            const normalize = value => String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+            const selectedSuggestion = this.selectedSuggestionIndex >= 0
+                ? this.suggestions[this.selectedSuggestionIndex]
+                : this.suggestions.find(suggestion =>
+                    normalize(suggestion.name) === normalize(event.target?.value)
+                );
+
+            if (selectedSuggestion) {
+                this.selectSuggestion(selectedSuggestion, event.target, this.$refs.mobileSectionSelect);
+            }
+
+            this.showSuggestions = false;
+            this.selectedSuggestionIndex = -1;
+            const form = event.target?.form;
+            if (form) this.submitAddItemFormMobile(form);
+        },
+
         hideSuggestionsDelayed() {
             // Delay to allow click on suggestion
             setTimeout(() => {
@@ -2594,95 +2623,110 @@ function shoppingList() {
             setTimeout(() => form.querySelector('input[name="name"]')?.focus(), 50);
         },
 
-        // Mobile add item form (modal with add-more toggle)
+        // Mobile add item form. Both the Add button and the keyboard's Done
+        // action arrive here; guard the request so a fast double tap/key press
+        // cannot create duplicate submissions.
         async submitAddItemFormMobile(form) {
+            if (this.mobileAddSubmitting) return;
+
             const formData = new FormData(form);
             const sectionId = formData.get('section_id');
             const name = formData.get('name')?.trim();
             const description = formData.get('description')?.trim() || '';
-            if (!name) return;
-
-            this.markLocalAction('item_created');
-
-            // Offline: optimistic insert + queue, then reset the modal like the online path.
-            if (!this.isOnline) {
-                this.addItemOffline(sectionId, name, description, new URLSearchParams(formData).toString());
-                this._resetMobileAddForm(form);
-                window.Toast?.show(t('offline.queued'), 'info', 2000);
+            if (!name) {
+                this.$refs.itemNameInput?.focus();
                 return;
             }
 
+            this.mobileAddSubmitting = true;
+            this.markLocalAction('item_created');
+
             try {
+                if (!this.isOnline) {
+                    this.addItemOffline(sectionId, name, description, new URLSearchParams(formData).toString());
+                    this._resetMobileAddForm(form);
+                    window.Toast?.show(t('offline.queued'), 'info', 2000);
+                    return;
+                }
+
                 const response = await fetch('/items', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                     body: new URLSearchParams(formData).toString()
                 });
 
-                if (response.ok) {
-                    const reactivated = response.headers.get('X-Item-Reactivated') === 'true';
-                    const alreadyActive = response.headers.get('X-Item-Already-Active') === 'true';
+                if (!response.ok) {
+                    window.Toast?.show(t('error.generic'), 'error', 3000);
+                    return;
+                }
 
-                    if (reactivated) {
-                        await this.refreshSection(sectionId);
-                    } else if (alreadyActive) {
-                        const existingId = response.headers.get('X-Item-Existing-ID');
-                        if (existingId) {
-                            const existingEl = document.getElementById(`item-${existingId}`);
-                            if (existingEl) {
-                                existingEl.classList.add('ring-2', 'ring-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20');
-                                setTimeout(() => {
-                                    existingEl.classList.remove('ring-2', 'ring-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20');
-                                }, 1500);
-                                existingEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                            }
-                        }
-                    } else {
-                        const html = await response.text();
-                        const section = document.getElementById(`section-${sectionId}`);
-                        if (section && html) {
-                            const activeContainer = section.querySelector('.active-items');
-                            if (activeContainer) {
-                                this.insertItemHTML(activeContainer, html);
-                            }
-                            document.getElementById('empty-no-products')?.remove();
-                            section.classList.remove('hidden');
-                            this.updateSectionCounter(section);
+                const reactivated = response.headers.get('X-Item-Reactivated') === 'true';
+                const alreadyActive = response.headers.get('X-Item-Already-Active') === 'true';
+
+                if (reactivated) {
+                    await this.refreshSection(sectionId);
+                } else if (alreadyActive) {
+                    const existingId = response.headers.get('X-Item-Existing-ID');
+                    if (existingId) {
+                        const existingEl = document.getElementById(`item-${existingId}`);
+                        if (existingEl) {
+                            existingEl.classList.add('ring-2', 'ring-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20');
+                            setTimeout(() => {
+                                existingEl.classList.remove('ring-2', 'ring-pink-400', 'bg-pink-50', 'dark:bg-pink-900/20');
+                            }, 1500);
+                            existingEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                         }
                     }
-
-                    this._resetMobileAddForm(form);
-
-                    this.refreshStats();
-                    this.$nextTick(() => this.initMobileSortable());
+                } else {
+                    const html = await response.text();
+                    const section = document.getElementById(`section-${sectionId}`);
+                    if (section && html) {
+                        const activeContainer = section.querySelector('.active-items');
+                        if (activeContainer) {
+                            this.insertItemHTML(activeContainer, html);
+                        }
+                        document.getElementById('empty-no-products')?.remove();
+                        section.classList.remove('hidden');
+                        this.updateSectionCounter(section);
+                    }
                 }
+
+                this._resetMobileAddForm(form);
+                this.refreshStats();
+                this.$nextTick(() => this.initMobileSortable());
             } catch (error) {
-                // Network failed mid-request: fall back to the offline path.
+                // Network failed mid-request: queue the item and keep the quick-entry
+                // flow available just as the normal offline path does.
                 console.error('[AddItemMobile] Failed, queuing offline:', error);
                 this.addItemOffline(sectionId, name, description, new URLSearchParams(formData).toString());
                 this._resetMobileAddForm(form);
                 window.Toast?.show(t('offline.queued'), 'info', 2000);
+            } finally {
+                this.mobileAddSubmitting = false;
             }
         },
 
-        // Reset the mobile add modal after a submit, honoring the add-more toggle.
+        // Clear the mobile form and keep it ready for the next item. The name
+        // input stays focused so repeated additions require only typing + Enter.
         _resetMobileAddForm(form) {
             this.addItemQuantity = 0;
-            if (!this.addMore) {
-                form.reset();
-                const sectionSelect = form.querySelector('[name=section_id]');
-                const fallback = Array.from(sectionSelect.options).find(option => option.textContent.trim().toLowerCase() === 'uncategorized');
-                if (fallback) sectionSelect.value = fallback.value;
-                this.showAddItem = false;
-            } else {
-                form.querySelector('[name=name]').value = '';
-                const sectionSelect = form.querySelector('[name=section_id]');
-                const fallback = Array.from(sectionSelect.options).find(option => option.textContent.trim().toLowerCase() === 'uncategorized');
-                if (fallback) sectionSelect.value = fallback.value;
-                const descInput = form.querySelector('[name=description]');
-                if (descInput) descInput.value = '';
-                setTimeout(() => form.querySelector('[name=name]')?.focus(), 150);
-            }
+            const nameInput = form.querySelector('[name=name]');
+            const descriptionInput = form.querySelector('[name=description]');
+            if (nameInput) nameInput.value = '';
+            if (descriptionInput) descriptionInput.value = '';
+
+            const sectionSelect = form.querySelector('[name=section_id]');
+            const fallback = Array.from(sectionSelect.options).find(option =>
+                option.textContent.trim().toLowerCase() === 'uncategorized'
+            );
+            if (fallback) sectionSelect.value = fallback.value;
+            const quantityInput = form.querySelector('[name=quantity]');
+            if (quantityInput) quantityInput.value = '0';
+
+            this.showSuggestions = false;
+            this.suggestions = [];
+            this.selectedSuggestionIndex = -1;
+            this.$nextTick(() => nameInput?.focus());
         },
 
         async fetchQuickAddSuggestions(query) {
