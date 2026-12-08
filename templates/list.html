@@ -374,7 +374,7 @@
 
 
     <!-- Mobile Add Item Modal -->
-    <div x-show="showAddItem" x-cloak class="fixed inset-0 z-50 flex items-end md:items-center justify-center">
+    <div x-show="showAddItem" x-cloak class="fixed inset-0 z-50 flex items-end md:items-center justify-center" style="height: var(--app-viewport-height, 100vh); bottom: auto;">
         <div class="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm" @click="showAddItem = false; $nextTick(() => refreshSectionsAndSelects())"></div>
         <div class="mobile-sheet mobile-sheet-scroll relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-md p-6"
              x-transition:enter="transition ease-out duration-200"
@@ -391,9 +391,9 @@
                     {{end}}
                 </select>
                 <div class="relative">
-                    <input type="text" name="name" x-ref="itemNameInput" x-effect="if (showAddItem) $nextTick(() => $el.focus())" :placeholder="t('items.what_to_buy')" maxlength="200" required
+                    <input type="text" name="name" x-ref="itemNameInput" x-effect="if (showAddItem) $nextTick(() => $el.focus())" :placeholder="t('items.what_to_buy')" maxlength="200" required enterkeyhint="done"
                         @input="fetchSuggestions($event.target.value)"
-                        @keydown="handleSuggestionKeydown($event)"
+                        @keydown="handleMobileAddItemKeydown($event)"
                         @blur="hideSuggestionsDelayed()"
                         @focus="$event.target.value.length >= 2 && fetchSuggestions($event.target.value)"
                         autocomplete="off"
@@ -448,21 +448,14 @@
                     </button>
                     <input type="hidden" name="quantity" :value="addItemQuantity">
                 </div>
-                <label class="flex items-center justify-between py-2 cursor-pointer select-none">
-                    <span class="text-sm text-stone-600 dark:text-stone-300" x-text="t('items.add_more')"></span>
-                    <div class="relative">
-                        <input type="checkbox" x-model="addMore" class="sr-only peer">
-                        <div class="w-10 h-6 bg-stone-200 dark:bg-stone-600 rounded-full peer peer-checked:bg-pink-400 transition-colors"></div>
-                        <div class="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-4"></div>
-                    </div>
-                </label>
-                <div class="flex gap-3 pt-2">
+                <div class="mobile-add-actions flex gap-3 pt-2">
                     <button type="button" @click="showAddItem = false; $nextTick(() => refreshSectionsAndSelects())"
                         class="flex-1 border border-stone-200 dark:border-stone-600 text-stone-600 dark:text-stone-300 py-3 rounded-lg text-sm font-medium hover:bg-stone-50 dark:hover:bg-stone-700 transition-colors"
                         x-text="t('common.cancel')">
                     </button>
-                    <button type="submit"
-                        class="flex-1 bg-pink-400 hover:bg-pink-500 text-white py-3 rounded-lg text-sm font-medium transition-colors"
+                    <button type="submit" :disabled="mobileAddSubmitting"
+                        :class="mobileAddSubmitting ? 'opacity-60 cursor-wait' : 'hover:bg-pink-500'"
+                        class="flex-1 bg-pink-400 text-white py-3 rounded-lg text-sm font-medium transition-colors"
                         x-text="t('common.add')">
                     </button>
                 </div>

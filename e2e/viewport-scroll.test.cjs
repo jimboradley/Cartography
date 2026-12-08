@@ -154,3 +154,57 @@ test('short home and empty-list pages do not gain phantom vertical scroll when b
         await browser.close();
     }
 });
+
+
+test('mobile add keeps Add visible above the keyboard and Enter adds without closing the form', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({
+            viewport: { width: 390, height: layoutViewportHeight },
+            isMobile: true
+        });
+        await installVisibleViewportControl(page);
+
+        await page.goto(baseURL, { waitUntil: 'networkidle' });
+        await page.waitForFunction(() => {
+            const app = document.querySelector('[data-list-id]');
+            return app && (Alpine.$data(app)._crudReady || Alpine.$data(app)._crudShown);
+        });
+
+        await page.locator('#mobile-add-item-btn').click();
+        const modal = page.locator('.mobile-add-overlay');
+        await modal.waitFor({ state: 'visible' });
+
+        // Emulate the visual viewport resize caused by the Android software keyboard.
+        const keyboardHeight = 390;
+        await page.evaluate(height => {
+            window.__emulatedVisibleViewportHeight = height;
+            window.visualViewport.dispatchEvent(new Event('resize'));
+        }, keyboardHeight);
+        await page.waitForFunction(height =>
+            Math.abs(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-viewport-height')) - height) < 1,
+        keyboardHeight);
+
+        const addAction = modal.locator('.mobile-add-actions');
+        const bounds = await addAction.boundingBox();
+        assert.ok(bounds, 'mobile Add action should have a layout box');
+        assert.ok(bounds.y + bounds.height <= keyboardHeight + 1,
+            `Add action should remain above the keyboard: ${JSON.stringify(bounds)}`);
+
+        const name = `Keyboard item ${process.pid} ${Date.now()}`;
+        const input = modal.locator('input[name="name"]');
+        await input.fill(name);
+        await input.press('Enter');
+
+        await page.waitForFunction(value =>
+            Array.from(document.querySelectorAll('.shopping-item')).some(item =>
+                item.textContent.includes(value)
+            ), name);
+        assert.equal(await modal.isVisible(), true, 'the add form should remain open for the next item');
+        assert.equal(await input.inputValue(), '', 'successful Enter submission should clear the name');
+        assert.equal(await input.evaluate(element => document.activeElement === element), true,
+            'the name field should stay focused for rapid consecutive additions');
+    } finally {
+        await browser.close();
+    }
+});
