@@ -2623,7 +2623,6 @@ function shoppingList() {
             setTimeout(() => form.querySelector('input[name="name"]')?.focus(), 50);
         },
 
-        // Mobile add item form (modal with add-more toggle)
         // Mobile add item form. Both the Add button and the keyboard's Done
         // action arrive here; guard the request so a fast double tap/key press
         // cannot create duplicate submissions.
@@ -2721,6 +2720,8 @@ function shoppingList() {
                 option.textContent.trim().toLowerCase() === 'uncategorized'
             );
             if (fallback) sectionSelect.value = fallback.value;
+            const quantityInput = form.querySelector('[name=quantity]');
+            if (quantityInput) quantityInput.value = '0';
 
             this.showSuggestions = false;
             this.suggestions = [];

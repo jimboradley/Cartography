@@ -167,6 +167,21 @@ test('mobile add keeps Add visible above the keyboard and Enter adds without clo
 
         await page.goto(baseURL, { waitUntil: 'networkidle' });
         await page.waitForFunction(() => {
+            const app = document.querySelector('[x-data="homePage()"]');
+            return app && (Alpine.$data(app)._crudReady || Alpine.$data(app)._crudShown);
+        });
+
+        const listName = `Keyboard flow ${process.pid} ${Date.now()}`;
+        await page.locator('[data-testid="create-list-button"]:visible').first().click();
+        const createModal = page.locator('.fixed.inset-0').filter({ has: page.locator('form') }).first();
+        await createModal.locator('input[type="text"]').fill(listName);
+        await createModal.locator('form button[type="submit"]').click();
+        await createModal.waitFor({ state: 'hidden' });
+        const listRow = page.locator('#lists-container [id^="home-list-"]').filter({ hasText: listName }).first();
+        await listRow.waitFor({ state: 'visible' });
+        await listRow.locator('a[href^="/lists/"]').first().click();
+        await page.waitForURL(url => url.pathname.startsWith('/lists/') && url.pathname.slice(7).length > 0);
+        await page.waitForFunction(() => {
             const app = document.querySelector('[data-list-id]');
             return app && (Alpine.$data(app)._crudReady || Alpine.$data(app)._crudShown);
         });

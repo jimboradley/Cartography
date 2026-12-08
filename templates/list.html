@@ -374,7 +374,7 @@
 
 
     <!-- Mobile Add Item Modal -->
-    <div x-show="showAddItem" x-cloak class="fixed inset-0 z-50 flex items-end md:items-center justify-center" style="height: var(--app-viewport-height, 100vh); bottom: auto;">
+    <div x-show="showAddItem" x-cloak class="mobile-add-overlay fixed inset-0 z-50 flex items-end md:items-center justify-center" style="height: var(--app-viewport-height, 100vh); bottom: auto;">
         <div class="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm" @click="showAddItem = false; $nextTick(() => refreshSectionsAndSelects())"></div>
         <div class="mobile-sheet mobile-sheet-scroll relative bg-white dark:bg-stone-800 rounded-t-2xl md:rounded-2xl w-full md:max-w-md p-6"
              x-transition:enter="transition ease-out duration-200"
