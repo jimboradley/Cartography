@@ -2656,7 +2656,7 @@ function shoppingList() {
                 });
 
                 if (!response.ok) {
-                    window.Toast?.show(t('common.error'), 'error', 3000);
+                    window.Toast?.show(t('error.generic'), 'error', 3000);
                     return;
                 }
 
