@@ -17,7 +17,7 @@ func Health(c *fiber.Ctx) error {
 		return c.Status(http.StatusServiceUnavailable).Type("text").SendString("unhealthy")
 	}
 
-	ctx, cancel := context.WithTimeout(c.Context(), time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	if err := db.DB.PingContext(ctx); err != nil {
 		return c.Status(http.StatusServiceUnavailable).Type("text").SendString("unhealthy")
