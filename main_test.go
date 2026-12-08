@@ -82,7 +82,7 @@ func TestHTTPReadBufferSize(t *testing.T) {
 			baseURL := "http://" + address
 			ready := false
 			for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); {
-				response, err := client.Get(baseURL + "/login")
+				response, err := client.Get(baseURL + "/health")
 				if err == nil {
 					// Consume the response before closing it. Closing a non-empty
 					// response early can make the server log a broken pipe while
@@ -99,7 +99,7 @@ func TestHTTPReadBufferSize(t *testing.T) {
 			if !ready {
 				t.Fatal("server did not become ready")
 			}
-			for _, path := range []string{"/", "/login", "/static/sw.js"} {
+			for _, path := range []string{"/", "/login", "/health", "/static/sw.js"} {
 				for _, check := range []struct{ size, status int }{
 					{tc.accepted, http.StatusOK}, {tc.rejected, http.StatusRequestHeaderFieldsTooLarge},
 				} {
