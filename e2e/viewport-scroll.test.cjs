@@ -89,6 +89,26 @@ async function assertPageDoesNotScroll(page, label, { requireShort }) {
     );
 }
 
+// Negative control: prove this fixture would expose the original 100vh bug.
+// Forcing the old sizing rule on the short empty-list page must make the shell
+// taller than the emulated visible viewport, even though the layout viewport
+// remains 900px. This guards against silently losing the visual-viewport
+// emulation and having the regression test pass without exercising the bug.
+async function assertLegacyViewportWouldOverflow(page) {
+    const legacyHeight = await page.evaluate(() => {
+        const shell = document.querySelector('.app-shell');
+        const previousMinHeight = shell.style.minHeight;
+        shell.style.minHeight = '100vh';
+        const height = shell.getBoundingClientRect().height;
+        shell.style.minHeight = previousMinHeight;
+        return height;
+    });
+    assert.ok(
+        legacyHeight > visibleViewportHeight + 1,
+        `legacy 100vh sizing should recreate the phantom overflow: shell=${legacyHeight}px, visible=${visibleViewportHeight}px`
+    );
+}
+
 test('short home and empty-list pages do not gain phantom vertical scroll when browser chrome is visible', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
@@ -129,6 +149,7 @@ test('short home and empty-list pages do not gain phantom vertical scroll when b
         assert.equal(await page.locator('.shopping-item').count(), 0, 'new list should be empty');
         await showBrowserChrome(page);
         await assertPageDoesNotScroll(page, 'empty list page', { requireShort: true });
+        await assertLegacyViewportWouldOverflow(page);
     } finally {
         await browser.close();
     }
