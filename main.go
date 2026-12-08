@@ -266,7 +266,9 @@ func main() {
 	// REST API (before auth middleware - uses token auth)
 	api.Register(app)
 
-	// Public endpoints (no auth required)
+	// Public endpoints (no auth required). Health checks must bypass auth so
+	// infrastructure monitoring never creates sessions or emits auth logs.
+	app.Get("/health", handlers.Health)
 	app.Get("/api/version", handlers.GetVersion)
 
 	// Auth middleware for all other routes
