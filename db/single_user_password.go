@@ -2,6 +2,7 @@ package db
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -25,7 +26,7 @@ const legacySHA256HashPrefix = "legacy-sha256:"
 
 func hashLegacySingleUserPassword(password string) (string, error) {
 	digest := sha256.Sum256([]byte(password))
-	hash, err := bcrypt.GenerateFromPassword(digest[:], bcrypt.DefaultCost)
+	hash, err := bcrypt.GenerateFromPassword([]byte(hex.EncodeToString(digest[:])), bcrypt.DefaultCost)
 	if err != nil {
 		return "", err
 	}
@@ -95,7 +96,7 @@ func AuthenticateSingleUserPassword(password string) error {
 
 	if strings.HasPrefix(hash, legacySHA256HashPrefix) {
 		digest := sha256.Sum256([]byte(password))
-		if bcrypt.CompareHashAndPassword([]byte(strings.TrimPrefix(hash, legacySHA256HashPrefix)), digest[:]) != nil {
+		if bcrypt.CompareHashAndPassword([]byte(strings.TrimPrefix(hash, legacySHA256HashPrefix)), []byte(hex.EncodeToString(digest[:]))) != nil {
 			return ErrInvalidCredentials
 		}
 		return nil
