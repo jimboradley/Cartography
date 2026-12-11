@@ -1,7 +1,6 @@
 package db
 
 import (
-	"database/sql"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -241,4 +240,3 @@ func TestConcurrentLegacyPasswordMigrationKeepsOneCredential(t *testing.T) {
 	}
 }
 
-var _ = sql.ErrNoRows
