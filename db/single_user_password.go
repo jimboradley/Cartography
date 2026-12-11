@@ -2,8 +2,8 @@ package db
 
 import (
 	"crypto/sha256"
-	"encoding/hex"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -12,9 +12,9 @@ import (
 )
 
 var (
-	ErrSingleUserPasswordNotConfigured = errors.New("single-user password is not configured")
+	ErrSingleUserPasswordNotConfigured     = errors.New("single-user password is not configured")
 	ErrSingleUserPasswordAlreadyConfigured = errors.New("single-user password is already configured")
-	ErrSingleUserPasswordEmpty = errors.New("single-user password cannot be empty")
+	ErrSingleUserPasswordEmpty              = errors.New("single-user password cannot be empty")
 )
 
 // Legacy passwords longer than bcrypt's 72-byte input limit are stored as
