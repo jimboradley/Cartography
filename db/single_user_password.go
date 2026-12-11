@@ -1,65 +1,111 @@
 package db
 
 import (
-	"crypto/sha256"
+	"crypto/rand"
+	"crypto/subtle"
 	"database/sql"
-	"encoding/hex"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
 
+	"golang.org/x/crypto/argon2"
 	"golang.org/x/crypto/bcrypt"
 )
 
 var (
 	ErrSingleUserPasswordNotConfigured     = errors.New("single-user password is not configured")
 	ErrSingleUserPasswordAlreadyConfigured = errors.New("single-user password is already configured")
-	ErrSingleUserPasswordEmpty              = errors.New("single-user password cannot be empty")
+	ErrSingleUserPasswordEmpty             = errors.New("single-user password cannot be empty")
 )
 
-// Legacy passwords longer than bcrypt's 72-byte input limit are stored as
-// bcrypt(SHA-256(password)). The marker lets authentication preserve the exact
-// legacy password during upgrade without storing plaintext or weakening the
-// bcrypt protection. New passwords always use bcrypt directly and retain the
-// normal 72-byte limit.
-const legacySHA256HashPrefix = "legacy-sha256:"
+const (
+	legacyArgon2IDHashPrefix = "legacy-argon2id$"
+	legacyArgon2Time         = 2
+	legacyArgon2Memory       = 19 * 1024
+	legacyArgon2Threads      = 1
+	legacyArgon2KeyLength    = 32
+	legacyArgon2SaltLength   = 16
+)
 
-func hashLegacySingleUserPassword(password string) (string, error) {
-	digest := sha256.Sum256([]byte(password))
-	hash, err := bcrypt.GenerateFromPassword([]byte(hex.EncodeToString(digest[:])), bcrypt.DefaultCost)
-	if err != nil {
+// hashLegacyLongPassword uses Argon2id because bcrypt silently ignores bytes
+// after byte 72. This format is only for passwords imported from the old
+// APP_PASSWORD setting; newly chosen passwords retain the bcrypt 72-byte cap.
+func hashLegacyLongPassword(password string) (string, error) {
+	salt := make([]byte, legacyArgon2SaltLength)
+	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	return legacySHA256HashPrefix + string(hash), nil
+	hash := argon2.IDKey([]byte(password), salt, legacyArgon2Time, legacyArgon2Memory, legacyArgon2Threads, legacyArgon2KeyLength)
+	return fmt.Sprintf("%sv=19$m=%d,t=%d,p=%d$%s$%s",
+		legacyArgon2IDHashPrefix,
+		legacyArgon2Memory, legacyArgon2Time, legacyArgon2Threads,
+		base64.RawStdEncoding.EncodeToString(salt),
+		base64.RawStdEncoding.EncodeToString(hash)), nil
+}
+
+func verifyLegacyLongPassword(encoded, password string) bool {
+	parts := strings.Split(encoded, "$")
+	if len(parts) != 5 || parts[0] != "legacy-argon2id" || parts[1] != "v=19" ||
+		parts[2] != fmt.Sprintf("m=%d,t=%d,p=%d", legacyArgon2Memory, legacyArgon2Time, legacyArgon2Threads) {
+		return false
+	}
+	salt, err := base64.RawStdEncoding.DecodeString(parts[3])
+	if err != nil || len(salt) != legacyArgon2SaltLength {
+		return false
+	}
+	expected, err := base64.RawStdEncoding.DecodeString(parts[4])
+	if err != nil || len(expected) != legacyArgon2KeyLength {
+		return false
+	}
+	actual := argon2.IDKey([]byte(password), salt, legacyArgon2Time, legacyArgon2Memory, legacyArgon2Threads, legacyArgon2KeyLength)
+	return subtle.ConstantTimeCompare(actual, expected) == 1
 }
 
 func migrateSingleUserPassword(legacyPassword string, multiUser bool) error {
 	if _, err := DB.Exec(`
 		CREATE TABLE IF NOT EXISTS single_user_credentials (
 			id INTEGER PRIMARY KEY CHECK (id = 1),
-			password_hash TEXT NOT NULL,
+			password_hash TEXT,
+			legacy_migration_complete BOOLEAN NOT NULL DEFAULT FALSE,
 			updated_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
 		)
 	`); err != nil {
 		return err
 	}
-	if multiUser || legacyPassword == "" {
-		return nil
+	// Keep a singleton row even before setup. Its migration flag records that
+	// APP_PASSWORD must never be imported later after a multi-user install is
+	// switched back to single-user mode.
+	if _, err := DB.Exec(`
+		INSERT OR IGNORE INTO single_user_credentials (id) VALUES (1)
+	`); err != nil {
+		return err
 	}
 
-	var exists int
-	if err := DB.QueryRow(`SELECT 1 FROM single_user_credentials WHERE id = 1`).Scan(&exists); err == nil {
-		return nil
-	} else if !errors.Is(err, sql.ErrNoRows) {
+	// A password created or migrated previously always wins over environment
+	// changes. Mark it complete so a later mode switch cannot import a value.
+	if _, err := DB.Exec(`
+		UPDATE single_user_credentials SET legacy_migration_complete = TRUE
+		WHERE id = 1 AND password_hash IS NOT NULL AND legacy_migration_complete = FALSE
+	`); err != nil {
 		return err
+	}
+	if multiUser {
+		_, err := DB.Exec(`
+			UPDATE single_user_credentials SET legacy_migration_complete = TRUE WHERE id = 1
+		`)
+		return err
+	}
+	if legacyPassword == "" {
+		// Leave migration eligible: a single-user operator may still supply the
+		// legacy setting on a later startup before completing first-run setup.
+		return nil
 	}
 
 	var hash string
 	var err error
 	if len(legacyPassword) > MaxPasswordBytes {
-		// Existing APP_PASSWORD values were not subject to bcrypt's input
-		// limit. Preserve those installations instead of making startup fail.
-		hash, err = hashLegacySingleUserPassword(legacyPassword)
+		hash, err = hashLegacyLongPassword(legacyPassword)
 	} else {
 		var encoded []byte
 		encoded, err = bcrypt.GenerateFromPassword([]byte(legacyPassword), bcrypt.DefaultCost)
@@ -69,17 +115,22 @@ func migrateSingleUserPassword(legacyPassword string, multiUser bool) error {
 		return fmt.Errorf("hash legacy single-user password: %w", err)
 	}
 
-	// A single INSERT OR IGNORE is atomic across competing startup processes.
+	// The conditional update is the migration's atomic claim. If another
+	// startup or first-run setup wins first, this process cannot replace it.
 	_, err = DB.Exec(`
-		INSERT OR IGNORE INTO single_user_credentials (id, password_hash)
-		VALUES (1, ?)
+		UPDATE single_user_credentials
+		SET password_hash = ?, legacy_migration_complete = TRUE,
+		    updated_at = strftime('%s', 'now')
+		WHERE id = 1 AND password_hash IS NULL AND legacy_migration_complete = FALSE
 	`, hash)
 	return err
 }
 
 func SingleUserPasswordConfigured() (bool, error) {
 	var exists bool
-	err := DB.QueryRow(`SELECT EXISTS (SELECT 1 FROM single_user_credentials WHERE id = 1)`).Scan(&exists)
+	err := DB.QueryRow(`SELECT EXISTS (
+		SELECT 1 FROM single_user_credentials WHERE id = 1 AND password_hash IS NOT NULL
+	)`).Scan(&exists)
 	return exists, err
 }
 
@@ -87,24 +138,23 @@ func SingleUserPasswordConfigured() (bool, error) {
 // migration input for installations upgrading from the legacy shared password.
 func AuthenticateSingleUserPassword(password string) error {
 	var hash string
-	if err := DB.QueryRow(`SELECT password_hash FROM single_user_credentials WHERE id = 1`).Scan(&hash); err != nil {
+	if err := DB.QueryRow(`
+		SELECT password_hash FROM single_user_credentials
+		WHERE id = 1 AND password_hash IS NOT NULL
+	`).Scan(&hash); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrSingleUserPasswordNotConfigured
 		}
 		return err
 	}
 
-	if strings.HasPrefix(hash, legacySHA256HashPrefix) {
-		digest := sha256.Sum256([]byte(password))
-		if bcrypt.CompareHashAndPassword([]byte(strings.TrimPrefix(hash, legacySHA256HashPrefix)), []byte(hex.EncodeToString(digest[:]))) != nil {
+	if strings.HasPrefix(hash, legacyArgon2IDHashPrefix) {
+		if !verifyLegacyLongPassword(hash, password) {
 			return ErrInvalidCredentials
 		}
 		return nil
 	}
-	if len(password) > MaxPasswordBytes {
-		return ErrInvalidCredentials
-	}
-	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
+	if len(password) > MaxPasswordBytes || bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
 		return ErrInvalidCredentials
 	}
 	return nil
@@ -122,15 +172,20 @@ func hashSingleUserPassword(password string) (string, error) {
 }
 
 // CreateSingleUserPassword is the one-time first-run operation. The conditional
-// insert is atomic: concurrent setup attempts cannot replace the winning hash.
+// upsert is atomic: concurrent setup attempts cannot replace the winning hash.
 func CreateSingleUserPassword(password string) error {
 	hash, err := hashSingleUserPassword(password)
 	if err != nil {
 		return err
 	}
 	result, err := DB.Exec(`
-		INSERT OR IGNORE INTO single_user_credentials (id, password_hash, updated_at)
-		VALUES (1, ?, strftime('%s', 'now'))
+		INSERT INTO single_user_credentials (id, password_hash, legacy_migration_complete, updated_at)
+		VALUES (1, ?, TRUE, strftime('%s', 'now'))
+		ON CONFLICT(id) DO UPDATE SET
+			password_hash = excluded.password_hash,
+			legacy_migration_complete = TRUE,
+			updated_at = excluded.updated_at
+		WHERE single_user_credentials.password_hash IS NULL
 	`, hash)
 	if err != nil {
 		return err
@@ -145,8 +200,9 @@ func CreateSingleUserPassword(password string) error {
 	return nil
 }
 
-// SetSingleUserPassword changes an existing credential. It deliberately does
-// not create one; first-run setup must use CreateSingleUserPassword instead.
+// SetSingleUserPassword changes an existing credential. Callers must verify
+// the current password (AuthenticateSingleUserPassword) before invoking this.
+// Concurrent changes are intentionally last-write-wins.
 func SetSingleUserPassword(password string) error {
 	hash, err := hashSingleUserPassword(password)
 	if err != nil {
@@ -154,8 +210,9 @@ func SetSingleUserPassword(password string) error {
 	}
 	result, err := DB.Exec(`
 		UPDATE single_user_credentials
-		SET password_hash = ?, updated_at = strftime('%s', 'now')
-		WHERE id = 1
+		SET password_hash = ?, legacy_migration_complete = TRUE,
+		    updated_at = strftime('%s', 'now')
+		WHERE id = 1 AND password_hash IS NOT NULL
 	`, hash)
 	if err != nil {
 		return err

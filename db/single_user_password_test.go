@@ -81,7 +81,7 @@ func TestLegacyAPPPasswordLongerThanBcryptLimitRemainsUsable(t *testing.T) {
 	if err := DB.QueryRow(`SELECT password_hash FROM single_user_credentials WHERE id = 1`).Scan(&stored); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(stored, legacySHA256HashPrefix+"$2") || strings.Contains(stored, legacyPassword) {
+	if !strings.HasPrefix(stored, legacyArgon2IDHashPrefix) || strings.Contains(stored, legacyPassword) {
 		t.Fatal("long legacy password was not stored as a marked bcrypt hash")
 	}
 }
@@ -240,3 +240,40 @@ func TestConcurrentLegacyPasswordMigrationKeepsOneCredential(t *testing.T) {
 	}
 }
 
+
+func TestEmptySingleUserInstallCanMigratePasswordSuppliedLater(t *testing.T) {
+	initSingleUserPasswordDatabase(t, "", "false")
+	if err := migrateSingleUserPassword("added later", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := AuthenticateSingleUserPassword("added later"); err != nil {
+		t.Fatalf("password supplied after an initially empty startup did not migrate: %v", err)
+	}
+}
+
+func TestMalformedStoredPasswordHashesFailClosed(t *testing.T) {
+	initSingleUserPasswordDatabase(t, "", "false")
+	if err := CreateSingleUserPassword("valid password"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DB.Exec(`UPDATE single_user_credentials SET password_hash = 'not-a-valid-hash' WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if err := AuthenticateSingleUserPassword("valid password"); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("malformed hash authentication error = %v, want invalid credentials", err)
+	}
+	if _, err := DB.Exec(`UPDATE single_user_credentials SET password_hash = ? WHERE id = 1`, legacyArgon2IDHashPrefix+"malformed"); err != nil {
+		t.Fatal(err)
+	}
+	if err := AuthenticateSingleUserPassword("valid password"); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("malformed Argon2id hash authentication error = %v, want invalid credentials", err)
+	}
+}
+
+func TestSingleUserPasswordMigrationReturnsDatabaseErrors(t *testing.T) {
+	initSingleUserPasswordDatabase(t, "", "false")
+	Close()
+	if err := migrateSingleUserPassword("legacy password", false); err == nil {
+		t.Fatal("migration unexpectedly succeeded with a closed database")
+	}
+}
