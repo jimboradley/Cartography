@@ -121,7 +121,7 @@ func TestSingleUserPasswordCreationAndChangeUseBcrypt(t *testing.T) {
 		t.Fatalf("stored credential is not a bcrypt hash: %q", stored)
 	}
 
-	if err := SetSingleUserPassword("replacement password"); err != nil {
+	if err := SetSingleUserPassword("a new shared password", "replacement password"); err != nil {
 		t.Fatal(err)
 	}
 	if err := AuthenticateSingleUserPassword("a new shared password"); !errors.Is(err, ErrInvalidCredentials) {
@@ -132,14 +132,73 @@ func TestSingleUserPasswordCreationAndChangeUseBcrypt(t *testing.T) {
 	}
 }
 
+
+func TestPasswordChangeRejectsIncorrectCurrentPassword(t *testing.T) {
+	initSingleUserPasswordDatabase(t, "", "false")
+	if err := CreateSingleUserPassword("current password"); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetSingleUserPassword("wrong password", "replacement password"); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("change with wrong current password error = %v, want invalid credentials", err)
+	}
+	if err := AuthenticateSingleUserPassword("current password"); err != nil {
+		t.Fatal("incorrect current password changed the credential:", err)
+	}
+}
+
+func TestConcurrentPasswordChangesCannotBothUseSameCurrentPassword(t *testing.T) {
+	initSingleUserPasswordDatabase(t, "", "false")
+	if err := CreateSingleUserPassword("current password"); err != nil {
+		t.Fatal(err)
+	}
+
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for _, password := range []string{"replacement one", "replacement two"} {
+		go func(next string) {
+			<-start
+			results <- SetSingleUserPassword("current password", next)
+		}(password)
+	}
+	close(start)
+
+	succeeded := 0
+	for i := 0; i < 2; i++ {
+		if err := <-results; err == nil {
+			succeeded++
+		} else if !errors.Is(err, ErrInvalidCredentials) {
+			t.Fatalf("unexpected concurrent password change error: %v", err)
+		}
+	}
+	if succeeded != 1 {
+		t.Fatalf("successful concurrent password changes = %d, want exactly one", succeeded)
+	}
+	accepted := 0
+	for _, password := range []string{"replacement one", "replacement two"} {
+		if err := AuthenticateSingleUserPassword(password); err == nil {
+			accepted++
+		}
+	}
+	if accepted != 1 {
+		t.Fatalf("accepted %d replacement passwords, want exactly one", accepted)
+	}
+}
+
 func TestSingleUserPasswordRejectsEmptyAndOverlongNewPasswords(t *testing.T) {
 	initSingleUserPasswordDatabase(t, "", "false")
-	for _, create := range []func(string) error{CreateSingleUserPassword, SetSingleUserPassword} {
-		if err := create(""); !errors.Is(err, ErrSingleUserPasswordEmpty) {
-			t.Fatalf("empty password error = %v, want empty password error", err)
+	if err := CreateSingleUserPassword("valid current password"); err != nil {
+		t.Fatal(err)
+	}
+	for _, password := range []string{"", strings.Repeat("x", MaxPasswordBytes+1)} {
+		want := ErrSingleUserPasswordEmpty
+		if password != "" {
+			want = ErrPasswordTooLong
 		}
-		if err := create(strings.Repeat("x", MaxPasswordBytes+1)); !errors.Is(err, ErrPasswordTooLong) {
-			t.Fatalf("overlong password error = %v, want password too long", err)
+		if err := CreateSingleUserPassword(password); !errors.Is(err, want) {
+			t.Fatalf("create invalid password error = %v, want %v", err, want)
+		}
+		if err := SetSingleUserPassword("valid current password", password); !errors.Is(err, want) {
+			t.Fatalf("set invalid password error = %v, want %v", err, want)
 		}
 	}
 	configured, err := SingleUserPasswordConfigured()
