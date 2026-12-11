@@ -24,14 +24,6 @@ const (
 // DefaultPassword is used when APP_PASSWORD is unset (development only).
 const DefaultPassword = "shopping123"
 
-func getAppPassword() string {
-	pass := os.Getenv("APP_PASSWORD")
-	if pass == "" {
-		pass = DefaultPassword
-	}
-	return pass
-}
-
 func isAuthDisabled() bool {
 	return os.Getenv("DISABLE_AUTH") == "true"
 }
@@ -73,6 +65,18 @@ func LoginPage(c *fiber.Ctx) error {
 			return c.Redirect("/")
 		}
 	}
+	// Single-user installs without a persisted credential must complete
+	// first-run setup before the ordinary login form is available. Multi-user
+	// bootstrap and explicitly unauthenticated deployments keep their own flow.
+	if !MultiUser() && !isAuthDisabled() {
+		configured, err := db.SingleUserPasswordConfigured()
+		if err != nil {
+			return sendError(c, fiber.StatusServiceUnavailable, "error.database_unavailable")
+		}
+		if !configured {
+			return c.Redirect("/setup")
+		}
+	}
 	return c.Render("login", withPageI18n(c, fiber.Map{
 		"Error":     c.Query("error"),
 		"MultiUser": MultiUser(),
@@ -97,7 +101,18 @@ func Login(c *fiber.Ctx) error {
 			user, authenticated = u, true
 		}
 	} else {
-		authenticated = password == getAppPassword()
+		err := db.AuthenticateSingleUserPassword(password)
+		switch {
+		case err == nil:
+			authenticated = true
+		case errors.Is(err, db.ErrSingleUserPasswordNotConfigured):
+			return c.Redirect("/setup")
+		case errors.Is(err, db.ErrInvalidCredentials):
+			// Treat an incorrect password like any other failed login below.
+		default:
+			log.Printf("[AUTH] Single-user credential lookup failed: %v", err)
+			return sendError(c, fiber.StatusServiceUnavailable, "error.database_unavailable")
+		}
 	}
 
 	if !authenticated {
