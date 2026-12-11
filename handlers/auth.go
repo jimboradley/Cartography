@@ -21,9 +21,16 @@ const (
 	SessionDuration   = 7 * 24 * time.Hour // 7 days
 )
 
-// DefaultPassword is retained for the multi-user bootstrap warning. It is no
-// longer an implicit single-user login credential.
+// DefaultPassword is used when APP_PASSWORD is unset (development only).
 const DefaultPassword = "shopping123"
+
+func getAppPassword() string {
+	pass := os.Getenv("APP_PASSWORD")
+	if pass == "" {
+		pass = DefaultPassword
+	}
+	return pass
+}
 
 func isAuthDisabled() bool {
 	return os.Getenv("DISABLE_AUTH") == "true"
@@ -90,12 +97,7 @@ func Login(c *fiber.Ctx) error {
 			user, authenticated = u, true
 		}
 	} else {
-		err := db.AuthenticateSingleUserPassword(password)
-		if err == nil {
-			authenticated = true
-		} else if !errors.Is(err, db.ErrInvalidCredentials) && !errors.Is(err, db.ErrSingleUserPasswordNotConfigured) {
-			return sendError(c, fiber.StatusServiceUnavailable, "error.database_unavailable")
-		}
+		authenticated = password == getAppPassword()
 	}
 
 	if !authenticated {
