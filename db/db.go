@@ -228,6 +228,12 @@ func runMigrations() {
 	// Migration: users, workspaces and per-workspace data
 	migrateWorkspaces()
 
+	// Migrate the legacy shared password only once. The database remains the
+	// source of truth after this point, even if APP_PASSWORD changes.
+	if err := migrateSingleUserPassword(os.Getenv("APP_PASSWORD"), os.Getenv("MULTI_USER") == "true"); err != nil {
+		log.Fatal("Single-user password migration failed:", err)
+	}
+
 	// Ensure every list has an Uncategorized fallback. Empty sections are
 	// rendered hidden, so this only becomes visible when an item lands there.
 	if _, err := DB.Exec(`

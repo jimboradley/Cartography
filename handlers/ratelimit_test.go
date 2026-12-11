@@ -11,8 +11,10 @@ import (
 )
 
 func TestLoginRateLimitConfiguration(t *testing.T) {
-	initTestDatabase(t)
+	// APP_PASSWORD is a one-time migration input, so it must be configured
+	// before the test database is initialized.
 	t.Setenv("APP_PASSWORD", "test-password")
+	initTestDatabase(t)
 	t.Setenv("LOGIN_WINDOW_MINUTES", "15")
 	t.Setenv("LOGIN_LOCKOUT_MINUTES", "30")
 	originalLimiter := loginLimiter
