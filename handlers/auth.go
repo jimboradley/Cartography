@@ -21,7 +21,7 @@ const (
 	SessionDuration   = 7 * 24 * time.Hour // 7 days
 )
 
-// DefaultPassword is used when APP_PASSWORD is unset (development only).
+// DefaultPassword is the historical built-in password used by the multi-user bootstrap warning.
 const DefaultPassword = "shopping123"
 
 func isAuthDisabled() bool {
@@ -93,7 +93,7 @@ func Login(c *fiber.Ctx) error {
 	password := c.FormValue("password")
 
 	// With MULTI_USER the credentials are a username and that user's password;
-	// otherwise the single shared APP_PASSWORD.
+	// otherwise the persisted single-user credential.
 	var user *db.User
 	authenticated := false
 	if MultiUser() {
