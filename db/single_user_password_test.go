@@ -66,6 +66,27 @@ func TestLegacyAPPPasswordIsMigratedOnceAndSurvivesReinitialization(t *testing.T
 	}
 }
 
+func TestLegacyAPPPasswordLongerThanBcryptLimitRemainsUsable(t *testing.T) {
+	initSingleUserPasswordDatabase(t, "", "false")
+	legacyPassword := strings.Repeat("legacy-", 20) // 140 bytes
+	if err := migrateSingleUserPassword(legacyPassword, false); err != nil {
+		t.Fatalf("long legacy password migration failed: %v", err)
+	}
+	if err := AuthenticateSingleUserPassword(legacyPassword); err != nil {
+		t.Fatalf("long legacy password did not authenticate: %v", err)
+	}
+	if err := AuthenticateSingleUserPassword(legacyPassword + "-different"); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("different long password error = %v, want invalid credentials", err)
+	}
+	var stored string
+	if err := DB.QueryRow(`SELECT password_hash FROM single_user_credentials WHERE id = 1`).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(stored, legacySHA256HashPrefix+"$2") || strings.Contains(stored, legacyPassword) {
+		t.Fatal("long legacy password was not stored as a marked bcrypt hash")
+	}
+}
+
 func TestMultiUserBootstrapPasswordDoesNotCreateSharedCredential(t *testing.T) {
 	initSingleUserPasswordDatabase(t, "admin bootstrap password", "true")
 	configured, err := SingleUserPasswordConfigured()
@@ -77,26 +98,111 @@ func TestMultiUserBootstrapPasswordDoesNotCreateSharedCredential(t *testing.T) {
 	}
 }
 
-func TestSingleUserPasswordUsesBcryptAndRejectsLongInputs(t *testing.T) {
+func TestSingleUserPasswordCreationAndChangeUseBcrypt(t *testing.T) {
 	initSingleUserPasswordDatabase(t, "", "false")
-	if err := SetSingleUserPassword("a new shared password"); err != nil {
+	if err := CreateSingleUserPassword("a new shared password"); err != nil {
 		t.Fatal(err)
 	}
 	if err := AuthenticateSingleUserPassword("a new shared password"); err != nil {
 		t.Fatal(err)
 	}
-	if err := AuthenticateSingleUserPassword("a new shared password" + strings.Repeat("x", MaxPasswordBytes)); !errors.Is(err, ErrInvalidCredentials) {
-		t.Fatalf("overlong authentication error = %v, want invalid credentials", err)
-	}
-	if err := SetSingleUserPassword(strings.Repeat("x", MaxPasswordBytes+1)); !errors.Is(err, ErrPasswordTooLong) {
-		t.Fatalf("overlong set error = %v, want password too long", err)
-	}
 	var stored string
-	if err := DB.QueryRow(`SELECT password_hash FROM single_user_credentials WHERE id = 1`).Scan(&stored); err != nil && !errors.Is(err, sql.ErrNoRows) {
+	if err := DB.QueryRow(`SELECT password_hash FROM single_user_credentials WHERE id = 1`).Scan(&stored); err != nil {
 		t.Fatal(err)
 	}
-	if stored == strings.Repeat("x", MaxPasswordBytes+1) {
-		t.Fatal("plaintext password was stored")
+	if stored == "a new shared password" || !strings.HasPrefix(stored, "$2") {
+		t.Fatalf("stored credential is not a bcrypt hash: %q", stored)
+	}
+
+	if err := SetSingleUserPassword("replacement password"); err != nil {
+		t.Fatal(err)
+	}
+	if err := AuthenticateSingleUserPassword("a new shared password"); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("old password error = %v, want invalid credentials", err)
+	}
+	if err := AuthenticateSingleUserPassword("replacement password"); err != nil {
+		t.Fatalf("new password did not authenticate: %v", err)
+	}
+}
+
+func TestSingleUserPasswordRejectsEmptyAndOverlongNewPasswords(t *testing.T) {
+	initSingleUserPasswordDatabase(t, "", "false")
+	for _, create := range []func(string) error{CreateSingleUserPassword, SetSingleUserPassword} {
+		if err := create(""); !errors.Is(err, ErrSingleUserPasswordEmpty) {
+			t.Fatalf("empty password error = %v, want empty password error", err)
+		}
+		if err := create(strings.Repeat("x", MaxPasswordBytes+1)); !errors.Is(err, ErrPasswordTooLong) {
+			t.Fatalf("overlong password error = %v, want password too long", err)
+		}
+	}
+	configured, err := SingleUserPasswordConfigured()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if configured {
+		t.Fatal("invalid password unexpectedly created a credential")
+	}
+}
+
+func TestSetSingleUserPasswordRequiresExistingCredential(t *testing.T) {
+	initSingleUserPasswordDatabase(t, "", "false")
+	if err := SetSingleUserPassword("replacement password"); !errors.Is(err, ErrSingleUserPasswordNotConfigured) {
+		t.Fatalf("set without existing credential error = %v, want not configured", err)
+	}
+}
+
+func TestCreateSingleUserPasswordCannotOverwriteExistingCredential(t *testing.T) {
+	initSingleUserPasswordDatabase(t, "", "false")
+	if err := CreateSingleUserPassword("first password"); err != nil {
+		t.Fatal(err)
+	}
+	if err := CreateSingleUserPassword("second password"); !errors.Is(err, ErrSingleUserPasswordAlreadyConfigured) {
+		t.Fatalf("second create error = %v, want already configured", err)
+	}
+	if err := AuthenticateSingleUserPassword("first password"); err != nil {
+		t.Fatal("first password was overwritten:", err)
+	}
+}
+
+func TestConcurrentFirstRunCreationKeepsExactlyOnePassword(t *testing.T) {
+	initSingleUserPasswordDatabase(t, "", "false")
+	DB.SetMaxOpenConns(8)
+
+	const attempts = 8
+	var wg sync.WaitGroup
+	errs := make(chan error, attempts)
+	passwords := make([]string, attempts)
+	for i := range passwords {
+		passwords[i] = strings.Repeat(string(rune('a'+i)), 12)
+		wg.Add(1)
+		go func(password string) {
+			defer wg.Done()
+			errs <- CreateSingleUserPassword(password)
+		}(passwords[i])
+	}
+	wg.Wait()
+	close(errs)
+
+	created := 0
+	for err := range errs {
+		if err == nil {
+			created++
+		} else if !errors.Is(err, ErrSingleUserPasswordAlreadyConfigured) {
+			t.Fatalf("unexpected concurrent creation error: %v", err)
+		}
+	}
+	if created != 1 {
+		t.Fatalf("successful concurrent creations = %d, want exactly one", created)
+	}
+
+	accepted := 0
+	for _, password := range passwords {
+		if err := AuthenticateSingleUserPassword(password); err == nil {
+			accepted++
+		}
+	}
+	if accepted != 1 {
+		t.Fatalf("accepted %d concurrent setup passwords, want exactly one", accepted)
 	}
 }
 
@@ -131,6 +237,8 @@ func TestConcurrentLegacyPasswordMigrationKeepsOneCredential(t *testing.T) {
 		}
 	}
 	if accepted != 1 {
-		t.Fatalf("accepted %d concurrent bootstrap passwords, want exactly one", accepted)
+		t.Fatalf("accepted %d concurrent migration passwords, want exactly one", accepted)
 	}
 }
+
+var _ = sql.ErrNoRows
