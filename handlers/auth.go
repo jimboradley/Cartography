@@ -20,6 +20,10 @@ const (
 	SessionDuration   = 7 * 24 * time.Hour // 7 days
 )
 
+// DefaultPassword is retained for the multi-user bootstrap warning. It is no
+// longer an implicit single-user login credential.
+const DefaultPassword = "shopping123"
+
 func isAuthDisabled() bool {
 	return os.Getenv("DISABLE_AUTH") == "true"
 }
