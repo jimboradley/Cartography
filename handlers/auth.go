@@ -89,7 +89,12 @@ func Login(c *fiber.Ctx) error {
 			user, authenticated = u, true
 		}
 	} else {
-		authenticated = db.AuthenticateSingleUserPassword(password) == nil
+		err := db.AuthenticateSingleUserPassword(password)
+		if err == nil {
+			authenticated = true
+		} else if !errors.Is(err, db.ErrInvalidCredentials) && !errors.Is(err, db.ErrSingleUserPasswordNotConfigured) {
+			return sendError(c, fiber.StatusServiceUnavailable, "error.database_unavailable")
+		}
 	}
 
 	if !authenticated {
