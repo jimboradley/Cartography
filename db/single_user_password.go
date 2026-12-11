@@ -134,6 +134,19 @@ func SingleUserPasswordConfigured() (bool, error) {
 	return exists, err
 }
 
+func verifySingleUserPasswordHash(hash, password string) error {
+	if strings.HasPrefix(hash, legacyArgon2IDHashPrefix) {
+		if !verifyLegacyLongPassword(hash, password) {
+			return ErrInvalidCredentials
+		}
+		return nil
+	}
+	if len(password) > MaxPasswordBytes || bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
+		return ErrInvalidCredentials
+	}
+	return nil
+}
+
 // APP_PASSWORD is deliberately not consulted here. It is only a one-time
 // migration input for installations upgrading from the legacy shared password.
 func AuthenticateSingleUserPassword(password string) error {
@@ -147,17 +160,7 @@ func AuthenticateSingleUserPassword(password string) error {
 		}
 		return err
 	}
-
-	if strings.HasPrefix(hash, legacyArgon2IDHashPrefix) {
-		if !verifyLegacyLongPassword(hash, password) {
-			return ErrInvalidCredentials
-		}
-		return nil
-	}
-	if len(password) > MaxPasswordBytes || bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
-		return ErrInvalidCredentials
-	}
-	return nil
+	return verifySingleUserPasswordHash(hash, password)
 }
 
 func hashSingleUserPassword(password string) (string, error) {
@@ -200,11 +203,25 @@ func CreateSingleUserPassword(password string) error {
 	return nil
 }
 
-// SetSingleUserPassword changes an existing credential. Callers must verify
-// the current password (AuthenticateSingleUserPassword) before invoking this.
-// Concurrent changes are intentionally last-write-wins.
-func SetSingleUserPassword(password string) error {
-	hash, err := hashSingleUserPassword(password)
+// SetSingleUserPassword verifies the current credential and replaces it with
+// a compare-and-swap update. If another request changes the password after the
+// read, this update affects no rows and the stale request is rejected.
+func SetSingleUserPassword(currentPassword, newPassword string) error {
+	var currentHash string
+	if err := DB.QueryRow(`
+		SELECT password_hash FROM single_user_credentials
+		WHERE id = 1 AND password_hash IS NOT NULL
+	`).Scan(&currentHash); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrSingleUserPasswordNotConfigured
+		}
+		return err
+	}
+	if err := verifySingleUserPasswordHash(currentHash, currentPassword); err != nil {
+		return err
+	}
+
+	newHash, err := hashSingleUserPassword(newPassword)
 	if err != nil {
 		return err
 	}
@@ -212,8 +229,8 @@ func SetSingleUserPassword(password string) error {
 		UPDATE single_user_credentials
 		SET password_hash = ?, legacy_migration_complete = TRUE,
 		    updated_at = strftime('%s', 'now')
-		WHERE id = 1 AND password_hash IS NOT NULL
-	`, hash)
+		WHERE id = 1 AND password_hash = ?
+	`, newHash, currentHash)
 	if err != nil {
 		return err
 	}
@@ -222,7 +239,7 @@ func SetSingleUserPassword(password string) error {
 		return err
 	}
 	if updated == 0 {
-		return ErrSingleUserPasswordNotConfigured
+		return ErrInvalidCredentials
 	}
 	return nil
 }
