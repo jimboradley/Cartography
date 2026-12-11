@@ -82,7 +82,7 @@ func TestLegacyAPPPasswordLongerThanBcryptLimitRemainsUsable(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(stored, legacyArgon2IDHashPrefix) || strings.Contains(stored, legacyPassword) {
-		t.Fatal("long legacy password was not stored as a marked bcrypt hash")
+		t.Fatal("long legacy password was not stored as a marked Argon2id hash")
 	}
 }
 
@@ -94,6 +94,14 @@ func TestMultiUserBootstrapPasswordDoesNotCreateSharedCredential(t *testing.T) {
 	}
 	if configured {
 		t.Fatal("multi-user APP_PASSWORD was copied into the single-user credential")
+	}
+	// Switching back to single-user mode must not reinterpret the multi-user
+	// bootstrap password as a shared password.
+	if err := migrateSingleUserPassword("admin bootstrap password", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := AuthenticateSingleUserPassword("admin bootstrap password"); !errors.Is(err, ErrSingleUserPasswordNotConfigured) {
+		t.Fatalf("multi-user bootstrap password became a shared credential: %v", err)
 	}
 }
 
