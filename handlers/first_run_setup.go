@@ -27,6 +27,21 @@ func FirstRunSetupPageOrLogin(c *fiber.Ctx) error {
 	return LoginPage(c)
 }
 
+// FirstRunSetupLogin also protects direct POSTs to the ordinary login endpoint
+// while a fresh single-user installation is awaiting its initial credential.
+func FirstRunSetupLogin(c *fiber.Ctx) error {
+	if !MultiUser() && !isAuthDisabled() {
+		configured, err := db.SingleUserPasswordConfigured()
+		if err != nil {
+			return sendError(c, fiber.StatusServiceUnavailable, "error.database_unavailable")
+		}
+		if !configured {
+			return c.Redirect("/setup")
+		}
+	}
+	return Login(c)
+}
+
 // FirstRunSetupPage only exposes setup while the single-user credential is
 // absent. A configured installation can never use this page to replace it.
 func FirstRunSetupPage(c *fiber.Ctx) error {
