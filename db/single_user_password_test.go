@@ -201,18 +201,17 @@ func TestSingleUserPasswordRejectsEmptyAndOverlongNewPasswords(t *testing.T) {
 			t.Fatalf("set invalid password error = %v, want %v", err, want)
 		}
 	}
-	configured, err := SingleUserPasswordConfigured()
-	if err != nil {
-		t.Fatal(err)
+	if err := AuthenticateSingleUserPassword("valid current password"); err != nil {
+		t.Fatalf("invalid password attempt changed the existing credential: %v", err)
 	}
-	if configured {
-		t.Fatal("invalid password unexpectedly created a credential")
+	if err := AuthenticateSingleUserPassword("replacement password"); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("rejected replacement password error = %v, want invalid credentials", err)
 	}
 }
 
 func TestSetSingleUserPasswordRequiresExistingCredential(t *testing.T) {
 	initSingleUserPasswordDatabase(t, "", "false")
-	if err := SetSingleUserPassword("replacement password"); !errors.Is(err, ErrSingleUserPasswordNotConfigured) {
+	if err := SetSingleUserPassword("current password", "replacement password"); !errors.Is(err, ErrSingleUserPasswordNotConfigured) {
 		t.Fatalf("set without existing credential error = %v, want not configured", err)
 	}
 }
