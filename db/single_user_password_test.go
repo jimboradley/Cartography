@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -96,5 +97,40 @@ func TestSingleUserPasswordUsesBcryptAndRejectsLongInputs(t *testing.T) {
 	}
 	if stored == strings.Repeat("x", MaxPasswordBytes+1) {
 		t.Fatal("plaintext password was stored")
+	}
+}
+
+func TestConcurrentLegacyPasswordMigrationKeepsOneCredential(t *testing.T) {
+	initSingleUserPasswordDatabase(t, "", "false")
+	DB.SetMaxOpenConns(8)
+
+	const attempts = 8
+	var wg sync.WaitGroup
+	errs := make(chan error, attempts)
+	passwords := make([]string, attempts)
+	for i := range passwords {
+		passwords[i] = strings.Repeat(string(rune('a'+i)), 12)
+		wg.Add(1)
+		go func(password string) {
+			defer wg.Done()
+			errs <- migrateSingleUserPassword(password, false)
+		}(passwords[i])
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent migration failed: %v", err)
+		}
+	}
+
+	accepted := 0
+	for _, password := range passwords {
+		if err := AuthenticateSingleUserPassword(password); err == nil {
+			accepted++
+		}
+	}
+	if accepted != 1 {
+		t.Fatalf("accepted %d concurrent bootstrap passwords, want exactly one", accepted)
 	}
 }
