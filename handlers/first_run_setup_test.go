@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"html/template"
 	"net/http"
 	"net/url"
 	"strings"
@@ -13,7 +14,9 @@ import (
 )
 
 func firstRunSetupApp() *fiber.App {
-	app := fiber.New(fiber.Config{Views: html.New("../templates", ".html")})
+	engine := html.New("../templates", ".html")
+	engine.AddFuncMap(template.FuncMap{"asset": func(path string) string { return "/static/" + path }})
+	app := fiber.New(fiber.Config{Views: engine})
 	app.Get("/login", FirstRunSetupPageOrLogin)
 	app.Post("/login", FirstRunSetupLogin)
 	app.Get("/setup", FirstRunSetupPage)
