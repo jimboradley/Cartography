@@ -7,7 +7,6 @@ import (
 	"errors"
 	"log"
 	"net/url"
-	"os"
 	"shopping-list/db"
 	"strconv"
 	"strings"
@@ -20,17 +19,6 @@ const (
 	SessionCookieName = "session"
 	SessionDuration   = 7 * 24 * time.Hour // 7 days
 )
-
-// DefaultPassword is used when APP_PASSWORD is unset (development only).
-const DefaultPassword = "shopping123"
-
-func getAppPassword() string {
-	pass := os.Getenv("APP_PASSWORD")
-	if pass == "" {
-		pass = DefaultPassword
-	}
-	return pass
-}
 
 func isAuthDisabled() bool {
 	return os.Getenv("DISABLE_AUTH") == "true"
@@ -97,7 +85,7 @@ func Login(c *fiber.Ctx) error {
 			user, authenticated = u, true
 		}
 	} else {
-		authenticated = password == getAppPassword()
+		authenticated = db.AuthenticateSingleUserPassword(password) == nil
 	}
 
 	if !authenticated {
