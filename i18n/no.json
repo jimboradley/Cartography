@@ -80,6 +80,18 @@
     "mark_uncertain": "Marker som usikker"
   },
   "settings": {
+    "change_password": "Endre passord",
+    "current_password": "Nåværende passord",
+    "new_password": "Nytt passord",
+    "confirm_password": "Bekreft nytt passord",
+    "password_change_hint": "Bruk minst 8 tegn. Du blir logget ut av de andre enhetene dine.",
+    "password_change_success": "Passordet er endret. Du er logget ut av de andre enhetene dine.",
+    "password_change_mismatch": "De nye passordene samsvarer ikke.",
+    "password_change_wrong_current": "Det nåværende passordet er feil.",
+    "password_change_too_short": "Det nye passordet må inneholde minst 8 tegn.",
+    "password_change_too_long": "Det nye passordet er for langt (maksimalt 72 byte).",
+    "password_change_rate_limited": "For mange mislykkede forsøk. Prøv igjen senere.",
+    "password_change_failed": "Passordet kunne ikke endres. Prøv igjen.",
     "title": "Innstillinger",
     "theme": "Tema",
     "theme_light": "Lys",

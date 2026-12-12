@@ -80,6 +80,18 @@
     "mark_uncertain": "Marquer comme incertain"
   },
   "settings": {
+    "change_password": "Changer le mot de passe",
+    "current_password": "Mot de passe actuel",
+    "new_password": "Nouveau mot de passe",
+    "confirm_password": "Confirmer le nouveau mot de passe",
+    "password_change_hint": "Utilisez au moins 8 caractères. Vous serez déconnecté de vos autres appareils.",
+    "password_change_success": "Mot de passe modifié. Vous avez été déconnecté de vos autres appareils.",
+    "password_change_mismatch": "Les nouveaux mots de passe ne correspondent pas.",
+    "password_change_wrong_current": "Le mot de passe actuel est incorrect.",
+    "password_change_too_short": "Le nouveau mot de passe doit comporter au moins 8 caractères.",
+    "password_change_too_long": "Le nouveau mot de passe est trop long (72 octets maximum).",
+    "password_change_rate_limited": "Trop de tentatives échouées. Réessayez plus tard.",
+    "password_change_failed": "Impossible de modifier le mot de passe. Veuillez réessayer.",
     "title": "Paramètres",
     "theme": "Thème",
     "theme_light": "Clair",

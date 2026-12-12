@@ -80,6 +80,18 @@
     "mark_uncertain": "Pažymėti kaip neaišku"
   },
   "settings": {
+    "change_password": "Keisti slaptažodį",
+    "current_password": "Dabartinis slaptažodis",
+    "new_password": "Naujas slaptažodis",
+    "confirm_password": "Patvirtinti naują slaptažodį",
+    "password_change_hint": "Naudokite bent 8 simbolius. Kitose jūsų įrenginiuose bus atsijungta.",
+    "password_change_success": "Slaptažodis pakeistas. Kituose jūsų įrenginiuose buvo atsijungta.",
+    "password_change_mismatch": "Nauji slaptažodžiai nesutampa.",
+    "password_change_wrong_current": "Dabartinis slaptažodis neteisingas.",
+    "password_change_too_short": "Naują slaptažodį turi sudaryti bent 8 simboliai.",
+    "password_change_too_long": "Naujas slaptažodis per ilgas (daugiausia 72 baitai).",
+    "password_change_rate_limited": "Per daug nesėkmingų bandymų. Bandykite vėliau.",
+    "password_change_failed": "Nepavyko pakeisti slaptažodžio. Bandykite dar kartą.",
     "title": "Nustatymai",
     "theme": "Tema",
     "theme_light": "Šviesus",

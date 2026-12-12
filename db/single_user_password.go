@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	"golang.org/x/crypto/argon2"
 	"golang.org/x/crypto/bcrypt"
@@ -203,10 +204,31 @@ func CreateSingleUserPassword(password string) error {
 	return nil
 }
 
-// SetSingleUserPassword verifies the current credential and replaces it with
-// a compare-and-swap update. If another request changes the password after the
-// read, this update affects no rows and the stale request is rejected.
+// SetSingleUserPassword verifies and replaces the shared credential. It is
+// retained for callers that do not manage browser sessions.
 func SetSingleUserPassword(currentPassword, newPassword string) error {
+	return setSingleUserPassword(currentPassword, newPassword, "", false)
+}
+
+// ChangeSingleUserPassword atomically replaces the shared credential and
+// invalidates every other single-user session. The submitting session remains
+// valid. Multi-user account sessions are not touched.
+func ChangeSingleUserPassword(currentPassword, newPassword, keepSessionID string) error {
+	if keepSessionID == "" {
+		return errors.New("current session is required for a password change")
+	}
+	return setSingleUserPassword(currentPassword, newPassword, keepSessionID, true)
+}
+
+var singleUserPasswordChangeMu sync.Mutex
+
+func setSingleUserPassword(currentPassword, newPassword, keepSessionID string, invalidateOtherSessions bool) error {
+	// Serialize password updates in this process so concurrent requests do not
+	// race their read/verify/write sequence. The SQL compare-and-swap also
+	// protects against changes made by another process sharing the database.
+	singleUserPasswordChangeMu.Lock()
+	defer singleUserPasswordChangeMu.Unlock()
+
 	var currentHash string
 	if err := DB.QueryRow(`
 		SELECT password_hash FROM single_user_credentials
@@ -225,7 +247,17 @@ func SetSingleUserPassword(currentPassword, newPassword string) error {
 	if err != nil {
 		return err
 	}
-	result, err := DB.Exec(`
+
+	// Keep the credential update and session revocation in one transaction.
+	// The compare-and-swap protects against two concurrent password changes
+	// that both verified the same old hash before either began writing.
+	tx, err := DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	result, err := tx.Exec(`
 		UPDATE single_user_credentials
 		SET password_hash = ?, legacy_migration_complete = TRUE,
 		    updated_at = strftime('%s', 'now')
@@ -241,5 +273,13 @@ func SetSingleUserPassword(currentPassword, newPassword string) error {
 	if updated == 0 {
 		return ErrInvalidCredentials
 	}
-	return nil
+	if invalidateOtherSessions {
+		if _, err := tx.Exec(`
+			DELETE FROM sessions
+			WHERE COALESCE(user_id, 0) = 0 AND id <> ?
+		`, keepSessionID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }

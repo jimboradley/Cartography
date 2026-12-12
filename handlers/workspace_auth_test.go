@@ -693,8 +693,8 @@ func TestPeopleCanChangeTheirOwnPassword(t *testing.T) {
 	if err := db.CreateSession(shared, later); err != nil {
 		t.Fatal(err)
 	}
-	if r := authDo(t, app, shared, "POST", "/account/password", url.Values{}, nil); r.status != http.StatusNotFound {
-		t.Fatalf("without MULTI_USER there are no accounts to change a password for, got %d", r.status)
+	if r := authDo(t, app, shared, "POST", "/account/password", url.Values{}, nil); r.status != http.StatusSeeOther || r.location != "/setup" {
+		t.Fatalf("without a configured shared password the single-user route should direct to setup, got %d %q", r.status, r.location)
 	}
 }
 

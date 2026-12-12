@@ -80,6 +80,18 @@
     "mark_uncertain": "Označiť ako neisté"
   },
   "settings": {
+    "change_password": "Zmeniť heslo",
+    "current_password": "Aktuálne heslo",
+    "new_password": "Nové heslo",
+    "confirm_password": "Potvrdiť nové heslo",
+    "password_change_hint": "Použite aspoň 8 znakov. Na ostatných zariadeniach budete odhlásení.",
+    "password_change_success": "Heslo bolo zmenené. Na ostatných zariadeniach ste boli odhlásení.",
+    "password_change_mismatch": "Nové heslá sa nezhodujú.",
+    "password_change_wrong_current": "Aktuálne heslo je nesprávne.",
+    "password_change_too_short": "Nové heslo musí mať aspoň 8 znakov.",
+    "password_change_too_long": "Nové heslo je príliš dlhé (maximum je 72 bajtov).",
+    "password_change_rate_limited": "Príliš veľa neúspešných pokusov. Skúste to znova neskôr.",
+    "password_change_failed": "Heslo sa nepodarilo zmeniť. Skúste to znova.",
     "title": "Nastavenia",
     "theme": "Téma",
     "theme_light": "Svetlá",

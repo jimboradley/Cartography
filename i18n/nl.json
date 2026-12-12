@@ -80,6 +80,18 @@
     "mark_uncertain": "Als onzeker markeren"
   },
   "settings": {
+    "change_password": "Wachtwoord wijzigen",
+    "current_password": "Huidig wachtwoord",
+    "new_password": "Nieuw wachtwoord",
+    "confirm_password": "Nieuw wachtwoord bevestigen",
+    "password_change_hint": "Gebruik minimaal 8 tekens. Je wordt afgemeld op je andere aangemelde apparaten.",
+    "password_change_success": "Wachtwoord gewijzigd. Je bent afgemeld op je andere apparaten.",
+    "password_change_mismatch": "De nieuwe wachtwoorden komen niet overeen.",
+    "password_change_wrong_current": "Het huidige wachtwoord is onjuist.",
+    "password_change_too_short": "Het nieuwe wachtwoord moet minimaal 8 tekens bevatten.",
+    "password_change_too_long": "Het nieuwe wachtwoord is te lang (maximaal 72 bytes).",
+    "password_change_rate_limited": "Te veel mislukte pogingen. Probeer het later opnieuw.",
+    "password_change_failed": "Het wachtwoord kon niet worden gewijzigd. Probeer het opnieuw.",
     "title": "Instellingen",
     "theme": "Thema",
     "theme_light": "Licht",

@@ -80,6 +80,18 @@
     "mark_uncertain": "Marcar como incerto"
   },
   "settings": {
+    "change_password": "Alterar senha",
+    "current_password": "Senha atual",
+    "new_password": "Nova senha",
+    "confirm_password": "Confirmar nova senha",
+    "password_change_hint": "Use pelo menos 8 caracteres. Você será desconectado dos outros dispositivos.",
+    "password_change_success": "Senha alterada. Você foi desconectado dos outros dispositivos.",
+    "password_change_mismatch": "As novas senhas não coincidem.",
+    "password_change_wrong_current": "A senha atual está incorreta.",
+    "password_change_too_short": "A nova senha deve ter pelo menos 8 caracteres.",
+    "password_change_too_long": "A nova senha é muito longa (máximo de 72 bytes).",
+    "password_change_rate_limited": "Muitas tentativas malsucedidas. Tente novamente mais tarde.",
+    "password_change_failed": "Não foi possível alterar a senha. Tente novamente.",
     "title": "Definições",
     "theme": "Tema",
     "theme_light": "Claro",
