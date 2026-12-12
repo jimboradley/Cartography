@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	"golang.org/x/crypto/argon2"
 	"golang.org/x/crypto/bcrypt"
@@ -219,7 +220,15 @@ func ChangeSingleUserPassword(currentPassword, newPassword, keepSessionID string
 	return setSingleUserPassword(currentPassword, newPassword, keepSessionID, true)
 }
 
+var singleUserPasswordChangeMu sync.Mutex
+
 func setSingleUserPassword(currentPassword, newPassword, keepSessionID string, invalidateOtherSessions bool) error {
+	// Serialize password updates in this process so concurrent requests do not
+	// race their read/verify/write sequence. The SQL compare-and-swap also
+	// protects against changes made by another process sharing the database.
+	singleUserPasswordChangeMu.Lock()
+	defer singleUserPasswordChangeMu.Unlock()
+
 	var currentHash string
 	if err := DB.QueryRow(`
 		SELECT password_hash FROM single_user_credentials
