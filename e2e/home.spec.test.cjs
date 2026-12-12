@@ -1164,7 +1164,7 @@ test('list Settings identifies Cartography and displays the running build identi
         const name = uniqueListName('Build Identity');
         const row = await createList(page, name);
         await row.locator('a[href^="/lists/"]').filter({ hasText: name }).click();
-        await page.waitForURL(/\\/lists\\/\\d+/);
+        await page.waitForURL(/\/lists\/\d+/);
 
         const version = await page.evaluate(async () => {
             const response = await fetch('/api/version');
