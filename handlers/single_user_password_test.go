@@ -76,3 +76,42 @@ func TestSingleUserCanChangeSharedPasswordFromSettings(t *testing.T) {
 		t.Fatal("another browser session was not invalidated")
 	}
 }
+
+
+// TestSingleUserPasswordChangeReturnsToOriginatingList verifies both successful
+// and failed changes return to the list Settings page, while rejecting arbitrary
+// redirect destinations supplied by a forged form.
+func TestSingleUserPasswordChangeReturnsToOriginatingList(t *testing.T) {
+	t.Setenv("MULTI_USER", "false")
+	t.Setenv("APP_PASSWORD", "")
+	initTestDatabase(t)
+	originalLimiter := loginLimiter
+	loginLimiter = nil
+	t.Cleanup(func() { loginLimiter = originalLimiter })
+
+	if err := db.CreateSingleUserPassword("current shared password"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.CreateSession("list-browser", time.Now().Add(time.Hour).Unix()); err != nil {
+		t.Fatal(err)
+	}
+	app := authApp()
+	change := func(current, next, confirmation, returnTo string) authResult {
+		return authDo(t, app, "list-browser", http.MethodPost, "/account/password", url.Values{
+			"current_password": {current},
+			"new_password": {next},
+			"confirm_password": {confirmation},
+			"return_to_list_id": {returnTo},
+		}, nil)
+	}
+
+	if r := change("wrong current password", "replacement password", "replacement password", "42"); r.status != http.StatusSeeOther || r.location != "/lists/42?password_error=wrong_current" {
+		t.Fatalf("failed list password change: %d %q", r.status, r.location)
+	}
+	if r := change("current shared password", "replacement password", "replacement password", "42"); r.status != http.StatusSeeOther || r.location != "/lists/42?password_notice=changed" {
+		t.Fatalf("successful list password change: %d %q", r.status, r.location)
+	}
+	if r := change("replacement password", "another replacement", "another replacement", "https://evil.example"); r.status != http.StatusSeeOther || r.location != "/?password_notice=changed" {
+		t.Fatalf("untrusted return destination was not rejected: %d %q", r.status, r.location)
+	}
+}
