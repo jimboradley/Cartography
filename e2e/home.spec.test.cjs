@@ -1172,7 +1172,11 @@ test('list Settings identifies Cartography and displays the running build identi
             return response.json();
         });
 
-        await page.locator('header button[@click="showSettings = true"]').click();
+        await page.locator('header button').evaluateAll(buttons => {
+            const settingsButton = buttons.find(button => button.getAttribute('@click') === 'showSettings = true');
+            if (!settingsButton) throw new Error('Could not find the list Settings button');
+            settingsButton.click();
+        });
         const settings = page.locator('[x-data*="currentVersion"]').first();
         await settings.waitFor({ state: 'visible' });
         const content = await settings.innerText();
