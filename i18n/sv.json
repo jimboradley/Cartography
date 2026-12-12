@@ -80,6 +80,18 @@
     "mark_uncertain": "Markera som osäker"
   },
   "settings": {
+    "change_password": "Change password",
+    "current_password": "Current password",
+    "new_password": "New password",
+    "confirm_password": "Confirm new password",
+    "password_change_hint": "Use at least 8 characters. Your other signed-in devices will be signed out.",
+    "password_change_success": "Password changed. Your other signed-in devices have been signed out.",
+    "password_change_mismatch": "The new passwords do not match.",
+    "password_change_wrong_current": "The current password is incorrect.",
+    "password_change_too_short": "The new password must be at least 8 characters.",
+    "password_change_too_long": "The new password is too long (maximum 72 bytes).",
+    "password_change_rate_limited": "Too many failed attempts. Try again later.",
+    "password_change_failed": "The password could not be changed. Please try again.",
     "title": "Inställningar",
     "theme": "Tema",
     "theme_light": "Ljust",
