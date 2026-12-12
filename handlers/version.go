@@ -13,6 +13,9 @@ import (
 // AppVersion is set at build time via ldflags
 var AppVersion = "dev"
 
+// GitCommit is set at build time. Unknown is used when Git metadata is unavailable.
+var GitCommit = "unknown"
+
 const (
 	githubTagsURL   = "https://api.github.com/repos/jimboradley/Cartography/tags"
 	versionCacheTTL = 1 * time.Hour
@@ -30,6 +33,8 @@ type githubTag struct {
 
 type versionResponse struct {
 	Current         string `json:"current"`
+	Commit          string `json:"commit"`
+	ShortCommit     string `json:"short_commit"`
 	Latest          string `json:"latest"`
 	UpdateAvailable bool   `json:"update_available"`
 	ReleaseURL      string `json:"release_url,omitempty"`
@@ -42,6 +47,8 @@ func GetVersion(c *fiber.Ctx) error {
 
 	response := versionResponse{
 		Current:         AppVersion,
+		Commit:          GitCommit,
+		ShortCommit:     shortGitCommit(GitCommit),
 		Latest:          latest,
 		UpdateAvailable: updateAvailable,
 	}
@@ -134,4 +141,13 @@ func parseVersion(v string) [3]int {
 		result[i] = n
 	}
 	return result
+}
+
+// shortGitCommit returns a seven-character display identifier without inventing one
+// when the build did not include Git metadata.
+func shortGitCommit(commit string) string {
+	if commit == "" || commit == "unknown" || len(commit) < 7 {
+		return "unknown"
+	}
+	return commit[:7]
 }
