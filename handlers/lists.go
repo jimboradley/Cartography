@@ -80,6 +80,10 @@ func GetListView(c *fiber.Ctx) error {
 		"Sections":        []db.Section{},
 		"Stats":           list.Stats,
 		"ShowCompleted":   list.ShowCompleted,
+		"MinPassword":     MinPasswordLength,
+		"AuthDisabled":    isAuthDisabled(),
+		"PasswordNotice":  c.Query("password_notice"),
+		"PasswordError":   c.Query("password_error"),
 	}))
 }
 
