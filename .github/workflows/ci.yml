@@ -121,6 +121,8 @@ jobs:
           context: .
           load: true
           tags: cartography-ci
+          build-args: |
+            GIT_COMMIT=${{ github.sha }}
           cache-from: type=gha,scope=cartography-browser
           cache-to: type=gha,scope=cartography-browser,mode=max
 
@@ -143,6 +145,12 @@ jobs:
           done
           docker logs cartography-e2e
           exit 1
+
+      - name: Verify deployed version and commit metadata
+        run: |
+          response=$(curl --fail --silent http://127.0.0.1:8080/api/version)
+          echo "$response" | jq -e --arg version "$(cat VERSION)" --arg commit "$GITHUB_SHA" \
+            '.current == $version and .commit == $commit and .short_commit == ($commit[0:7])'
 
       - name: Run browser tests
         run: |
