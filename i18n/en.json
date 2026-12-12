@@ -80,6 +80,7 @@
     "mark_uncertain": "Mark as uncertain"
   },
   "settings": {
+    "change_password": "Change password",
     "current_password": "Current password",
     "new_password": "New password",
     "confirm_password": "Confirm new password",
