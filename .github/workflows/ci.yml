@@ -149,7 +149,7 @@ jobs:
       - name: Verify deployed version and commit metadata
         run: |
           response=$(curl --fail --silent http://127.0.0.1:8080/api/version)
-          echo "$response" | jq -e --arg version "$(cat cartography-source/VERSION)" --arg commit "$GITHUB_SHA" \
+          echo "$response" | jq -e --arg version "$(cat VERSION)" --arg commit "$GITHUB_SHA" \
             '.current == $version and .commit == $commit and .short_commit == ($commit[0:7])'
 
       - name: Run browser tests
@@ -254,7 +254,7 @@ jobs:
           echo "Unauthenticated redirect, valid login, and session persistence verified."
 
           version_response=$(curl --fail --silent http://127.0.0.1:8082/api/version)
-          echo "$version_response" | jq -e --arg version "$(cat VERSION)" --arg commit "$CARTOGRAPHY_REF" \
+          echo "$version_response" | jq -e --arg version "$(cat cartography-source/VERSION)" --arg commit "$CARTOGRAPHY_REF" \
             '.current == $version and .commit == $commit and .short_commit == ($commit[0:7])'
 
       - name: Show add-on logs on failure
