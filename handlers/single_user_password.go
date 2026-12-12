@@ -2,8 +2,8 @@ package handlers
 
 import (
 	"errors"
-	"log"
 	"fmt"
+	"log"
 	"strconv"
 	"shopping-list/db"
 
