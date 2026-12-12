@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -15,7 +16,14 @@ import (
 
 func firstRunSetupApp() *fiber.App {
 	engine := html.New("../templates", ".html")
-	engine.AddFuncMap(template.FuncMap{"asset": func(path string) string { return "/static/" + path }})
+	engine.AddFuncMap(template.FuncMap{
+		"asset": func(path string) string { return "/static/" + path },
+		"toJSON": func(v interface{}) template.JS {
+			b, err := json.Marshal(v)
+			if err != nil { return template.JS("{}") }
+			return template.JS(b)
+		},
+	})
 	app := fiber.New(fiber.Config{Views: engine})
 	app.Get("/login", FirstRunSetupPageOrLogin)
 	app.Post("/login", FirstRunSetupLogin)
