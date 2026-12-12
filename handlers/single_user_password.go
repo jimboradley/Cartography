@@ -27,6 +27,14 @@ func ChangeSingleUserPassword(c *fiber.Ctx) error {
 	if crossOriginRequest(c) {
 		return sendError(c, fiber.StatusForbidden, "error.forbidden")
 	}
+	configured, err := db.SingleUserPasswordConfigured()
+	if err != nil {
+		log.Printf("[AUTH] Single-user credential status lookup failed: %v", err)
+		return sendError(c, fiber.StatusServiceUnavailable, "error.database_unavailable")
+	}
+	if !configured {
+		return c.Redirect("/setup", fiber.StatusSeeOther)
+	}
 
 	ip := c.IP()
 	if loginLimiter != nil {
