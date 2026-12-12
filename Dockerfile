@@ -4,8 +4,6 @@
 ARG GO_VERSION=1.26.6
 ARG ALPINE_VERSION=3.23
 ARG NODE_VERSION=22
-ARG GIT_COMMIT=unknown
-
 # CSS stage: rebuild static/app.css so it always matches the templates.
 FROM node:${NODE_VERSION}-alpine AS css
 
