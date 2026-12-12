@@ -1129,3 +1129,63 @@ test('phone layouts keep the last row reachable above the bottom bar inside safe
         await browser.close();
     }
 });
+
+test('Settings identifies Cartography and displays the running build identity', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+        await page.goto(baseURL, { waitUntil: 'networkidle' });
+
+        const version = await page.evaluate(async () => {
+            const response = await fetch('/api/version');
+            if (!response.ok) throw new Error('Version endpoint returned ' + response.status);
+            return response.json();
+        });
+
+        await page.locator('header button').last().click();
+        const settings = page.locator('[x-data*="currentVersion"]').first();
+        await settings.waitFor({ state: 'visible' });
+        const content = await settings.innerText();
+
+        assert.match(content, new RegExp('Cartography\\s+' + version.current));
+        assert.ok(content.includes('Build ' + version.short_commit), 'Settings should show the short running commit SHA');
+        assert.ok(!content.includes('Koffan'), 'Settings version area should not use the inherited Koffan identity');
+        assert.equal(await settings.locator('a[href="https://github.com/jimboradley/Cartography/issues"]').count(), 1, 'Settings bug reports should go to Cartography');
+    } finally {
+        await browser.close();
+    }
+});
+
+
+test('list Settings identifies Cartography and displays the running build identity', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+        const name = uniqueListName('Build Identity');
+        const row = await createList(page, name);
+        await row.locator('a[href^="/lists/"]').filter({ hasText: name }).click();
+        await page.waitForURL(/\/lists\/\d+/);
+
+        const version = await page.evaluate(async () => {
+            const response = await fetch('/api/version');
+            if (!response.ok) throw new Error('Version endpoint returned ' + response.status);
+            return response.json();
+        });
+
+        await page.locator('header button').evaluateAll(buttons => {
+            const settingsButton = buttons.find(button => button.getAttribute('@click') === 'showSettings = true');
+            if (!settingsButton) throw new Error('Could not find the list Settings button');
+            settingsButton.click();
+        });
+        const settings = page.locator('[x-data*="currentVersion"]').first();
+        await settings.waitFor({ state: 'visible' });
+        const content = await settings.innerText();
+
+        assert.match(content, new RegExp('Cartography\\s+' + version.current));
+        assert.ok(content.includes('Build ' + version.short_commit), 'List Settings should show the short running commit SHA');
+        assert.ok(!content.includes('Koffan'), 'List Settings version area should not use the inherited Koffan identity');
+        assert.equal(await settings.locator('a[href="https://github.com/jimboradley/Cartography/issues"]').count(), 1, 'List Settings bug reports should go to Cartography');
+    } finally {
+        await browser.close();
+    }
+});

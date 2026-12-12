@@ -4,7 +4,6 @@
 ARG GO_VERSION=1.26.6
 ARG ALPINE_VERSION=3.23
 ARG NODE_VERSION=22
-
 # CSS stage: rebuild static/app.css so it always matches the templates.
 FROM node:${NODE_VERSION}-alpine AS css
 
@@ -21,6 +20,7 @@ RUN npm run build:css
 FROM golang:${GO_VERSION}-alpine${ALPINE_VERSION} AS builder
 
 WORKDIR /app
+ARG GIT_COMMIT=unknown
 
 # Install build dependencies for SQLite
 RUN apk add --no-cache gcc musl-dev
@@ -36,7 +36,7 @@ COPY --from=css /app/static/app.css ./static/app.css
 # Read version and build with ldflags
 RUN --mount=type=cache,target=/root/.cache/go-build \
     VERSION=$(cat VERSION | tr -d '\n') && \
-    GOCACHE=/root/.cache/go-build CGO_ENABLED=1 go build -ldflags "-X shopping-list/handlers.AppVersion=$VERSION" -o shopping-list .
+    GOCACHE=/root/.cache/go-build CGO_ENABLED=1 go build -ldflags "-X shopping-list/handlers.AppVersion=$VERSION -X shopping-list/handlers.GitCommit=$GIT_COMMIT" -o shopping-list .
 
 # Production stage
 FROM alpine:${ALPINE_VERSION}

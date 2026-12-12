@@ -121,6 +121,8 @@ jobs:
           context: .
           load: true
           tags: cartography-ci
+          build-args: |
+            GIT_COMMIT=${{ github.sha }}
           cache-from: type=gha,scope=cartography-browser
           cache-to: type=gha,scope=cartography-browser,mode=max
 
@@ -144,6 +146,12 @@ jobs:
           docker logs cartography-e2e
           exit 1
 
+      - name: Verify deployed version and commit metadata
+        run: |
+          response=$(curl --fail --silent http://127.0.0.1:8080/api/version)
+          echo "$response" | jq -e --arg version "$(cat VERSION)" --arg commit "$GITHUB_SHA" \
+            '.current == $version and .commit == $commit and .short_commit == ($commit[0:7])'
+
       - name: Run browser tests
         run: |
           timeout 5m env NODE_PATH="$(npm root --global)" node --test e2e/*.test.cjs
@@ -164,11 +172,18 @@ jobs:
       CARTOGRAPHY_REPO: ${{ github.event.pull_request.head.repo.clone_url || 'https://github.com/jimboradley/Cartography.git' }}
       CARTOGRAPHY_REF: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
+      - name: Check out Cartography source for version assertion
+        uses: actions/checkout@v5
+        with:
+          repository: jimboradley/Cartography
+          ref: ${{ env.CARTOGRAPHY_REF }}
+          path: cartography-source
+
       - name: Check out Home Assistant packaging
         uses: actions/checkout@v5
         with:
           repository: jimboradley/cartography-home-assistant
-          ref: 47557dfbbf5c9e10da90ea993b1a1cf3413ed061
+          ref: 3aea1f442fef276cdd720b6f56ff0d37af7563c6
           path: cartography-home-assistant
 
       - name: Set up Docker Buildx
@@ -237,6 +252,10 @@ jobs:
             exit 1
           fi
           echo "Unauthenticated redirect, valid login, and session persistence verified."
+
+          version_response=$(curl --fail --silent http://127.0.0.1:8082/api/version)
+          echo "$version_response" | jq -e --arg version "$(cat cartography-source/VERSION)" --arg commit "$CARTOGRAPHY_REF" \
+            '.current == $version and .commit == $commit and .short_commit == ($commit[0:7])'
 
       - name: Show add-on logs on failure
         if: failure()
