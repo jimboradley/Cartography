@@ -21,6 +21,28 @@ func singleUserAuthApp() *fiber.App {
 	return app
 }
 
+func TestAuthDisabledSkipsSingleUserLoginAndSetupFlow(t *testing.T) {
+	t.Setenv("MULTI_USER", "false")
+	t.Setenv("DISABLE_AUTH", "true")
+	t.Setenv("APP_PASSWORD", "")
+	initTestDatabase(t)
+	app := singleUserAuthApp()
+
+	page := authDo(t, app, "", http.MethodGet, "/login", nil, nil)
+	if page.status != http.StatusFound || page.location != "/" {
+		t.Fatalf("auth-disabled login page: status=%d location=%q", page.status, page.location)
+	}
+
+	post := authDo(t, app, "", http.MethodPost, "/login", url.Values{"password": {"anything"}}, nil)
+	if post.status != http.StatusFound || post.location != "/" || post.header.Get("Set-Cookie") != "" {
+		t.Fatalf("auth-disabled login submission: status=%d location=%q cookie=%q", post.status, post.location, post.header.Get("Set-Cookie"))
+	}
+
+	if configured, err := db.SingleUserPasswordConfigured(); err != nil || configured {
+		t.Fatalf("auth-disabled login unexpectedly changed credentials: configured=%v err=%v", configured, err)
+	}
+}
+
 func TestFreshSingleUserInstallIsDirectedToFirstRunSetup(t *testing.T) {
 	t.Setenv("MULTI_USER", "false")
 	t.Setenv("APP_PASSWORD", "")
