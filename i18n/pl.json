@@ -80,6 +80,18 @@
     "mark_uncertain": "Oznacz jako niepewne"
   },
   "settings": {
+    "change_password": "Zmień hasło",
+    "current_password": "Obecne hasło",
+    "new_password": "Nowe hasło",
+    "confirm_password": "Potwierdź nowe hasło",
+    "password_change_hint": "Użyj co najmniej 8 znaków. Na pozostałych urządzeniach nastąpi wylogowanie.",
+    "password_change_success": "Hasło zostało zmienione. Wylogowano Cię z pozostałych urządzeń.",
+    "password_change_mismatch": "Nowe hasła nie są zgodne.",
+    "password_change_wrong_current": "Obecne hasło jest nieprawidłowe.",
+    "password_change_too_short": "Nowe hasło musi mieć co najmniej 8 znaków.",
+    "password_change_too_long": "Nowe hasło jest za długie (maksymalnie 72 bajty).",
+    "password_change_rate_limited": "Zbyt wiele nieudanych prób. Spróbuj ponownie później.",
+    "password_change_failed": "Nie udało się zmienić hasła. Spróbuj ponownie.",
     "title": "Ustawienia",
     "theme": "Motyw",
     "theme_light": "Jasny",

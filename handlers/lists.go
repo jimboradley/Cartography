@@ -38,6 +38,10 @@ func GetListsPage(c *fiber.Ctx) error {
 		"Lists":           lists,
 		"Templates":       templates,
 		"OfflineSnapshot": snapshot,
+		"MinPassword":     MinPasswordLength,
+		"AuthDisabled":    isAuthDisabled(),
+		"PasswordNotice":  c.Query("password_notice"),
+		"PasswordError":   c.Query("password_error"),
 	}))
 }
 
@@ -76,6 +80,10 @@ func GetListView(c *fiber.Ctx) error {
 		"Sections":        []db.Section{},
 		"Stats":           list.Stats,
 		"ShowCompleted":   list.ShowCompleted,
+		"MinPassword":     MinPasswordLength,
+		"AuthDisabled":    isAuthDisabled(),
+		"PasswordNotice":  c.Query("password_notice"),
+		"PasswordError":   c.Query("password_error"),
 	}))
 }
 

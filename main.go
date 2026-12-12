@@ -256,8 +256,10 @@ func main() {
 	})
 
 	// Auth routes (before middleware)
-	app.Get("/login", handlers.LoginPage)
-	app.Post("/login", handlers.LoginRateLimitMiddleware, handlers.Login)
+	app.Get("/login", handlers.FirstRunSetupPageOrLogin)
+	app.Post("/login", handlers.LoginRateLimitMiddleware, handlers.FirstRunSetupLogin)
+	app.Get("/setup", handlers.FirstRunSetupPage)
+	app.Post("/setup", handlers.LoginRateLimitMiddleware, handlers.FirstRunSetup)
 	app.Post("/logout", handlers.Logout)
 
 	// i18n API (before auth middleware - needed for login page)

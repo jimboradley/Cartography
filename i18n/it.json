@@ -80,6 +80,18 @@
     "mark_uncertain": "Segna come incerto"
   },
   "settings": {
+    "change_password": "Cambia password",
+    "current_password": "Password attuale",
+    "new_password": "Nuova password",
+    "confirm_password": "Conferma nuova password",
+    "password_change_hint": "Usa almeno 8 caratteri. Verrà effettuata la disconnessione dagli altri dispositivi.",
+    "password_change_success": "Password modificata. La sessione è stata chiusa sugli altri dispositivi.",
+    "password_change_mismatch": "Le nuove password non corrispondono.",
+    "password_change_wrong_current": "La password attuale non è corretta.",
+    "password_change_too_short": "La nuova password deve contenere almeno 8 caratteri.",
+    "password_change_too_long": "La nuova password è troppo lunga (massimo 72 byte).",
+    "password_change_rate_limited": "Troppi tentativi non riusciti. Riprova più tardi.",
+    "password_change_failed": "Impossibile modificare la password. Riprova.",
     "title": "Impostazioni",
     "theme": "Tema",
     "theme_light": "Chiaro",

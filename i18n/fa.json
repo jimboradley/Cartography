@@ -80,6 +80,18 @@
     "mark_uncertain": "به عنوان نامشخص علامت بزن"
   },
   "settings": {
+    "change_password": "تغییر گذرواژه",
+    "current_password": "گذرواژه فعلی",
+    "new_password": "گذرواژه جدید",
+    "confirm_password": "تأیید گذرواژه جدید",
+    "password_change_hint": "حداقل از ۸ نویسه استفاده کنید. از سایر دستگاه‌های واردشده به حساب خارج خواهید شد.",
+    "password_change_success": "گذرواژه تغییر کرد. از سایر دستگاه‌های واردشده به حساب خارج شدید.",
+    "password_change_mismatch": "گذرواژه‌های جدید مطابقت ندارند.",
+    "password_change_wrong_current": "گذرواژه فعلی نادرست است.",
+    "password_change_too_short": "گذرواژه جدید باید حداقل ۸ نویسه داشته باشد.",
+    "password_change_too_long": "گذرواژه جدید بیش از حد طولانی است (حداکثر ۷۲ بایت).",
+    "password_change_rate_limited": "تعداد تلاش‌های ناموفق بیش از حد مجاز است. بعداً دوباره امتحان کنید.",
+    "password_change_failed": "تغییر گذرواژه انجام نشد. لطفاً دوباره تلاش کنید.",
     "title": "تنظیمات",
     "theme": "تم",
     "theme_light": "روشن",

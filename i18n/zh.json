@@ -80,6 +80,18 @@
     "mark_uncertain": "标记为不确定"
   },
   "settings": {
+    "change_password": "更改密码",
+    "current_password": "当前密码",
+    "new_password": "新密码",
+    "confirm_password": "确认新密码",
+    "password_change_hint": "请使用至少 8 个字符。您将在其他已登录的设备上退出登录。",
+    "password_change_success": "密码已更改。您已在其他设备上退出登录。",
+    "password_change_mismatch": "两次输入的新密码不一致。",
+    "password_change_wrong_current": "当前密码不正确。",
+    "password_change_too_short": "新密码至少需要 8 个字符。",
+    "password_change_too_long": "新密码过长（最多 72 字节）。",
+    "password_change_rate_limited": "失败次数过多，请稍后重试。",
+    "password_change_failed": "无法更改密码，请重试。",
     "title": "设置",
     "theme": "主题",
     "theme_light": "浅色",

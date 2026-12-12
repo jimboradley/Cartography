@@ -80,6 +80,18 @@
     "mark_uncertain": "Markera som osäker"
   },
   "settings": {
+    "change_password": "Ändra lösenord",
+    "current_password": "Nuvarande lösenord",
+    "new_password": "Nytt lösenord",
+    "confirm_password": "Bekräfta nytt lösenord",
+    "password_change_hint": "Använd minst 8 tecken. Du loggas ut från dina andra inloggade enheter.",
+    "password_change_success": "Lösenordet har ändrats. Du har loggats ut från dina andra enheter.",
+    "password_change_mismatch": "De nya lösenorden stämmer inte överens.",
+    "password_change_wrong_current": "Det nuvarande lösenordet är felaktigt.",
+    "password_change_too_short": "Det nya lösenordet måste innehålla minst 8 tecken.",
+    "password_change_too_long": "Det nya lösenordet är för långt (maximalt 72 byte).",
+    "password_change_rate_limited": "För många misslyckade försök. Försök igen senare.",
+    "password_change_failed": "Det gick inte att ändra lösenordet. Försök igen.",
     "title": "Inställningar",
     "theme": "Tema",
     "theme_light": "Ljust",

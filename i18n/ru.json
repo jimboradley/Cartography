@@ -216,6 +216,18 @@
     "feature_offline": "Автономный режим"
   },
   "settings": {
+    "change_password": "Изменить пароль",
+    "current_password": "Текущий пароль",
+    "new_password": "Новый пароль",
+    "confirm_password": "Подтвердите новый пароль",
+    "password_change_hint": "Используйте не менее 8 символов. На остальных устройствах сеанс будет завершён.",
+    "password_change_success": "Пароль изменён. На остальных устройствах сеанс завершён.",
+    "password_change_mismatch": "Новые пароли не совпадают.",
+    "password_change_wrong_current": "Текущий пароль неверен.",
+    "password_change_too_short": "Новый пароль должен содержать не менее 8 символов.",
+    "password_change_too_long": "Новый пароль слишком длинный (максимум 72 байта).",
+    "password_change_rate_limited": "Слишком много неудачных попыток. Повторите попытку позже.",
+    "password_change_failed": "Не удалось изменить пароль. Повторите попытку.",
     "title": "Настройки",
     "theme": "Тема",
     "theme_light": "Светлая",
