@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"shopping-list/db"
+	"shopping-list/i18n"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/template/html/v2"
@@ -17,11 +18,43 @@ import (
 func firstRunSetupApp() *fiber.App {
 	engine := html.New("../templates", ".html")
 	engine.AddFuncMap(template.FuncMap{
-		"asset": func(path string) string { return "/static/" + path },
+		"dict": func(values ...interface{}) map[string]interface{} {
+			if len(values)%2 != 0 {
+				return nil
+			}
+			result := make(map[string]interface{}, len(values)/2)
+			for i := 0; i < len(values); i += 2 {
+				key, ok := values[i].(string)
+				if !ok {
+					continue
+				}
+				result[key] = values[i+1]
+			}
+			return result
+		},
+		"add": func(a, b int) int { return a + b },
+		"sub": func(a, b int) int { return a - b },
+		"mul": func(a, b int) int { return a * b },
+		"div": func(a, b int) int {
+			if b == 0 { return 0 }
+			return a / b
+		},
+		"gt": func(a, b int) bool { return a > b },
+		"lt": func(a, b int) bool { return a < b },
+		"eq": func(a, b interface{}) bool { return a == b },
+		"ne": func(a, b interface{}) bool { return a != b },
+		"T": i18n.T,
 		"toJSON": func(v interface{}) template.JS {
 			b, err := json.Marshal(v)
 			if err != nil { return template.JS("{}") }
 			return template.JS(b)
+		},
+		"asset": func(path string) string { return "/static/" + path },
+		"initial": func(name string) string {
+			for _, r := range strings.TrimSpace(name) {
+				return strings.ToUpper(string(r))
+			}
+			return "?"
 		},
 	})
 	app := fiber.New(fiber.Config{Views: engine})
