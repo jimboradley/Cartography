@@ -113,7 +113,7 @@ func RegisterRoutes(app *fiber.App) {
 	app.Post("/admin/users", RequireMultiUser, RequireAdmin, CreateUserAccount)
 	app.Post("/admin/users/:id/delete", RequireMultiUser, RequireAdmin, DeleteUserAccount)
 	app.Post("/admin/users/:id/password", RequireMultiUser, RequireAdmin, ResetUserPassword)
-	app.Post("/account/password", RequireMultiUser, ChangeOwnPassword)
+	app.Post("/account/password", ChangeAccountPassword)
 
 	// Database management
 	app.Get("/api/database/csrf-token", GenerateCSRFToken)
