@@ -1181,7 +1181,7 @@ test('list Settings identifies Cartography and displays the running build identi
         await settings.waitFor({ state: 'visible' });
         const content = await settings.innerText();
 
-        assert.match(content, new RegExp('Cartography\\\\s+' + version.current));
+        assert.match(content, new RegExp('Cartography\\s+' + version.current));
         assert.ok(content.includes('Build ' + version.short_commit), 'List Settings should show the short running commit SHA');
         assert.ok(!content.includes('Koffan'), 'List Settings version area should not use the inherited Koffan identity');
         assert.equal(await settings.locator('a[href="https://github.com/jimboradley/Cartography/issues"]').count(), 1, 'List Settings bug reports should go to Cartography');
