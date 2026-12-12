@@ -57,6 +57,11 @@ func sessionIDPrefix(sessionID string) string {
 
 // LoginPage renders the login page
 func LoginPage(c *fiber.Ctx) error {
+	// Authentication-disabled deployments should enter the app directly rather
+	// than being sent through a login flow that cannot authenticate anyone.
+	if isAuthDisabled() {
+		return c.Redirect("/")
+	}
 	// Check if already logged in
 	sessionID := c.Cookies(SessionCookieName)
 	if sessionID != "" {
@@ -85,6 +90,10 @@ func LoginPage(c *fiber.Ctx) error {
 
 // Login handles login form submission
 func Login(c *fiber.Ctx) error {
+	// Keep direct POSTs consistent with the disabled-auth login-page route.
+	if isAuthDisabled() {
+		return c.Redirect("/")
+	}
 	if MultiUser() && crossOriginRequest(c) {
 		return sendError(c, fiber.StatusForbidden, "error.forbidden")
 	}
