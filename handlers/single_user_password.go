@@ -57,7 +57,7 @@ func ChangeSingleUserPassword(c *fiber.Ctx) error {
 	if sessionID == "" {
 		return redirectToLogin(c)
 	}
-	err := db.ChangeSingleUserPassword(c.FormValue("current_password"), newPassword, sessionID)
+	err = db.ChangeSingleUserPassword(c.FormValue("current_password"), newPassword, sessionID)
 	switch {
 	case err == nil:
 		if loginLimiter != nil {
