@@ -479,7 +479,7 @@
                     </select>
                 </div>
 
-                {{if not .MultiUser}}
+                {{if and (not .MultiUser) (not .AuthDisabled)}}
                 <!-- Shared account password -->
                 <div class="mb-6 pt-5 border-t border-stone-100 dark:border-stone-700">
                     <h4 class="text-sm font-semibold text-stone-700 dark:text-stone-200 mb-3" x-text="t('settings.change_password')"></h4>
