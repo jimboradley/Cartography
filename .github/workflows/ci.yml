@@ -149,7 +149,7 @@ jobs:
       - name: Verify deployed version and commit metadata
         run: |
           response=$(curl --fail --silent http://127.0.0.1:8080/api/version)
-          echo "$response" | jq -e --arg version "$(cat VERSION)" --arg commit "$GITHUB_SHA" \
+          echo "$response" | jq -e --arg version "$(cat cartography-source/VERSION)" --arg commit "$GITHUB_SHA" \
             '.current == $version and .commit == $commit and .short_commit == ($commit[0:7])'
 
       - name: Run browser tests
@@ -172,6 +172,13 @@ jobs:
       CARTOGRAPHY_REPO: ${{ github.event.pull_request.head.repo.clone_url || 'https://github.com/jimboradley/Cartography.git' }}
       CARTOGRAPHY_REF: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
+      - name: Check out Cartography source for version assertion
+        uses: actions/checkout@v5
+        with:
+          repository: jimboradley/Cartography
+          ref: ${{ env.CARTOGRAPHY_REF }}
+          path: cartography-source
+
       - name: Check out Home Assistant packaging
         uses: actions/checkout@v5
         with:
