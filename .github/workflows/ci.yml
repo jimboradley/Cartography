@@ -176,7 +176,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: jimboradley/cartography-home-assistant
-          ref: 47557dfbbf5c9e10da90ea993b1a1cf3413ed061
+          ref: 3aea1f442fef276cdd720b6f56ff0d37af7563c6
           path: cartography-home-assistant
 
       - name: Set up Docker Buildx
@@ -245,6 +245,10 @@ jobs:
             exit 1
           fi
           echo "Unauthenticated redirect, valid login, and session persistence verified."
+
+          version_response=$(curl --fail --silent http://127.0.0.1:8082/api/version)
+          echo "$version_response" | jq -e --arg version "$(cat VERSION)" --arg commit "$CARTOGRAPHY_REF" \
+            '.current == $version and .commit == $commit and .short_commit == ($commit[0:7])'
 
       - name: Show add-on logs on failure
         if: failure()
