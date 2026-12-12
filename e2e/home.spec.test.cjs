@@ -1150,6 +1150,7 @@ test('Settings identifies Cartography and displays the running build identity', 
         assert.match(content, new RegExp('Cartography\\s+' + version.current));
         assert.ok(content.includes('Build ' + version.short_commit), 'Settings should show the short running commit SHA');
         assert.ok(!content.includes('Koffan'), 'Settings version area should not use the inherited Koffan identity');
+        assert.equal(await settings.locator('a[href="https://github.com/jimboradley/Cartography/issues"]').count(), 1, 'Settings bug reports should go to Cartography');
     } finally {
         await browser.close();
     }
