@@ -58,9 +58,11 @@ func TestSingleUserLoginUsesMigratedCredentialAndPreservesCookieContract(t *test
 	}
 
 	cookie := ok.header.Get("Set-Cookie")
-	for _, expected := range []string{SessionCookieName + "=", "HttpOnly", "Secure", "SameSite=Lax", "Path=/"} {
-		if !strings.Contains(cookie, expected) {
-			t.Fatalf("session cookie %q does not contain %q", cookie, expected)
+	// net/http serializes cookie attributes using lowercase "secure".
+	cookieAttributes := strings.ToLower(cookie)
+	for _, expected := range []string{strings.ToLower(SessionCookieName + "="), "httponly", "secure", "samesite=lax", "path=/"} {
+		if !strings.Contains(cookieAttributes, expected) {
+			t.Fatalf("session cookie %q does not contain %q (case-insensitive)", cookie, expected)
 		}
 	}
 	sessionID := strings.TrimPrefix(strings.SplitN(cookie, ";", 2)[0], SessionCookieName+"=")
