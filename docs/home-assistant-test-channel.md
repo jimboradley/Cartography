@@ -40,8 +40,10 @@ never printed.
 - The HA workflow's concurrency group and compare-before-publish behavior make
   repeated dispatches safe. Its five-minute schedule remains enabled as a
   fallback for missing events or temporary token/configuration problems.
-- If `HA_DISPATCH_TOKEN` is absent or expired, the dispatcher logs a notice
-  and exits successfully; scheduled synchronization remains available.
+- If `HA_DISPATCH_TOKEN` is absent, the dispatcher logs a notice and exits
+  successfully; scheduled synchronization remains available. If the token is
+  expired, revoked, or lacks permission, the dispatch request fails and the
+  workflow reports that failure rather than silently treating it as a skip.
 
 ## Validation
 
