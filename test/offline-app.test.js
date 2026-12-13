@@ -471,3 +471,56 @@ test('the offline shell toggles bought items for the list in its URL, including 
     assert.equal(app.crudFind('list', created.entity_id).show_completed, false);
     assert.equal(app.crudFind('list', 1).show_completed, false);
 });
+
+
+test('rapid item completion toggles each flip the latest state', async () => {
+    const { app } = await modelHarness();
+    await Promise.all([app.toggleItem(7), app.toggleItem(7)]);
+    assert.equal(app.crudFind('item', 7).completed, false, 'two taps return to the starting state');
+    await Promise.all([app.toggleItem(7), app.toggleItem(7), app.toggleItem(7)]);
+    assert.equal(app.crudFind('item', 7).completed, true, 'three taps apply three flips');
+});
+
+test('rapid uncertain toggles each flip the latest state', async () => {
+    const { app } = await modelHarness();
+    await Promise.all([app.toggleUncertainFetch(7), app.toggleUncertainFetch(7)]);
+    assert.equal(app.crudFind('item', 7).uncertain, false, 'two taps return to the starting state');
+    await Promise.all([app.toggleUncertainFetch(7), app.toggleUncertainFetch(7), app.toggleUncertainFetch(7)]);
+    assert.equal(app.crudFind('item', 7).uncertain, true, 'three taps apply three flips');
+});
+
+test('a missing item can be toggled without throwing', async () => {
+    const { app } = await modelHarness();
+    await app.toggleItem(999);
+    await app.toggleUncertainFetch(999);
+});
+
+test('a failed item toggle does not block a later completion toggle', async () => {
+    const { app } = await modelHarness();
+    const mutateMany = app._crud.mutateMany.bind(app._crud);
+    let fail = true;
+    app._crud.mutateMany = async inputs => {
+        if (fail) { fail = false; throw Error('storage unavailable'); }
+        return mutateMany(inputs);
+    };
+    const first = app.toggleItem(7);
+    const second = app.toggleItem(7);
+    await assert.rejects(first, /storage unavailable/);
+    await second;
+    assert.equal(app.crudFind('item', 7).completed, true);
+});
+
+test('a failed uncertain toggle does not block a later uncertain toggle', async () => {
+    const { app } = await modelHarness();
+    const mutateMany = app._crud.mutateMany.bind(app._crud);
+    let fail = true;
+    app._crud.mutateMany = async inputs => {
+        if (fail) { fail = false; throw Error('storage unavailable'); }
+        return mutateMany(inputs);
+    };
+    const first = app.toggleUncertainFetch(7);
+    const second = app.toggleUncertainFetch(7);
+    await assert.rejects(first, /storage unavailable/);
+    await second;
+    assert.equal(app.crudFind('item', 7).uncertain, true);
+});
