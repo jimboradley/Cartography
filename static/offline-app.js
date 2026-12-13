@@ -470,10 +470,27 @@
                 this.mobileActionItem = null;
                 await this.moveItemToList(id, sectionId);
             },
+            // Serialize toggles for each item so rapid taps read the value
+            // written by the preceding tap. A failed write must not poison the queue.
+            queueItemToggle(id, field) {
+                const key = Number(id);
+                const queues = this._itemToggleQueues ||= new Map();
+                const previous = queues.get(key) || Promise.resolve();
+                const work = previous.catch(() => {}).then(async () => {
+                    await this.initCRUD();
+                    const item = this.crudFind('item', key);
+                    if (!item) return;
+                    await this.crudMutate('item', 'update', item.id, { [field]: !item[field] });
+                });
+                const settled = work.catch(() => {});
+                queues.set(key, settled);
+                settled.then(() => {
+                    if (queues.get(key) === settled) queues.delete(key);
+                });
+                return work;
+            },
             async toggleItem(id) {
-                await this.initCRUD();
-                const item = this.crudFind('item',id);
-                if (item) await this.crudMutate('item','update',item.id,{completed:!item.completed});
+                return this.queueItemToggle(id, 'completed');
             },
             async submitEditItem() {
                 if (!this.editingItem || !this.editItemName.trim()) return;
@@ -530,9 +547,7 @@
                 this.mobileActionItem.quantity = quantity;
             },
             async toggleUncertainFetch(id) {
-                await this.initCRUD();
-                const item = this.crudFind('item',id);
-                await this.crudMutate('item','update',item.id,{uncertain:!item.uncertain});
+                return this.queueItemToggle(id, 'uncertain');
             },
             async toggleUncertain() {
                 if (!this.mobileActionItem) return;
