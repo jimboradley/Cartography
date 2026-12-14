@@ -16,7 +16,7 @@ test('delete checked items is a first-class header action on desktop and mobile'
 test('online delete action retains confirmation, server deletion, feedback, and does not depend on Settings', () => {
     const app = read('../static/app.js');
     const start = app.indexOf('async deleteCompletedItems()');
-    const end = app.indexOf('removeAllCompletedItemsFromDOM()', start);
+    const end = app.indexOf('// Remove all completed items from DOM (no server fetch)', start);
     const method = app.slice(start, end);
     assert.match(method, /confirm\(t\('confirm\.delete_completed_items'\)\)/);
     assert.match(method, /fetch\('\/items\/delete-completed'/);
