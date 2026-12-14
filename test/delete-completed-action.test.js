@@ -8,16 +8,20 @@ test('delete checked items appears once in each responsive header', () => {
     const html = read('../templates/list.html');
     const desktopStart = html.indexOf('class="hidden md:flex items-center gap-3"');
     const mobileStart = html.indexOf('class="flex md:hidden items-center gap-2"');
-    const desktop = html.slice(desktopStart, mobileStart);
-    const mobile = html.slice(mobileStart, html.indexOf('<!-- Progress bar', mobileStart));
+    const progressStart = html.indexOf('<!-- Progress bar', mobileStart);
+    assert.notEqual(desktopStart, -1);
+    assert.notEqual(mobileStart, -1);
+    assert.notEqual(progressStart, -1);
 
+    const desktop = html.slice(desktopStart, mobileStart);
+    const mobile = html.slice(mobileStart, progressStart);
     for (const controls of [desktop, mobile]) {
-        assert.equal((controls.match(/@click="deleteCompletedItems\\(\\)"/g) || []).length, 1);
-        assert.equal((controls.match(/x-show="stats\\.completed > 0"/g) || []).length, 1);
-        assert.equal((controls.match(/:aria-label="t\\('settings\\.delete_completed'\\)"/g) || []).length, 1);
+        assert.equal(controls.split('@click="deleteCompletedItems()"').length - 1, 1);
+        assert.equal(controls.split('x-show="stats.completed > 0"').length - 1, 1);
+        assert.equal(controls.split(':aria-label="t(\'settings.delete_completed\')"').length - 1, 1);
     }
+    assert.equal(html.split('@click="deleteCompletedItems()"').length - 1, 2);
     assert.doesNotMatch(html, /<!-- Delete completed items -->/);
-    assert.doesNotMatch(html, /border-t border-stone-100 dark:border-stone-700 pt-6[\\s\\S]{0,700}deleteCompletedItems\\(\\)/);
 });
 
 test('online delete action retains confirmation, server deletion, feedback, and does not depend on Settings', () => {
