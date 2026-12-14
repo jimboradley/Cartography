@@ -470,10 +470,25 @@
                 this.mobileActionItem = null;
                 await this.moveItemToList(id, sectionId);
             },
-            async toggleItem(id) {
+            // Serialize all item toggles through one chain. Per-ID queues are
+            // unsafe because sync can replace a temporary ID with its canonical ID
+            // while a toggle is in flight, splitting one item's work across queues.
+            // Resolve the ID only when the queued operation runs, after prior toggles.
+            // A failed write must not poison later toggles.
+            async queueItemToggle(id, field) {
                 await this.initCRUD();
-                const item = this.crudFind('item',id);
-                if (item) await this.crudMutate('item','update',item.id,{completed:!item.completed});
+                const previous = this._itemToggleQueue || Promise.resolve();
+                const work = previous.catch(() => {}).then(async () => {
+                    const canonical = this._crud.resolveID?.('item', Number(id)) ?? Number(id);
+                    const item = this.crudFind('item', canonical);
+                    if (!item) return;
+                    await this.crudMutate('item', 'update', item.id, { [field]: !item[field] });
+                });
+                this._itemToggleQueue = work.catch(() => {});
+                return work;
+            },
+            async toggleItem(id) {
+                return this.queueItemToggle(id, 'completed');
             },
             async submitEditItem() {
                 if (!this.editingItem || !this.editItemName.trim()) return;
@@ -530,9 +545,7 @@
                 this.mobileActionItem.quantity = quantity;
             },
             async toggleUncertainFetch(id) {
-                await this.initCRUD();
-                const item = this.crudFind('item',id);
-                await this.crudMutate('item','update',item.id,{uncertain:!item.uncertain});
+                return this.queueItemToggle(id, 'uncertain');
             },
             async toggleUncertain() {
                 if (!this.mobileActionItem) return;

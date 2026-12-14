@@ -471,3 +471,100 @@ test('the offline shell toggles bought items for the list in its URL, including 
     assert.equal(app.crudFind('list', created.entity_id).show_completed, false);
     assert.equal(app.crudFind('list', 1).show_completed, false);
 });
+
+
+test('rapid item completion toggles each flip the latest state', async () => {
+    const { app } = await modelHarness();
+    await Promise.all([app.toggleItem(7), app.toggleItem(7)]);
+    assert.equal(app.crudFind('item', 7).completed, false, 'two taps return to the starting state');
+    await Promise.all([app.toggleItem(7), app.toggleItem(7), app.toggleItem(7)]);
+    assert.equal(app.crudFind('item', 7).completed, true, 'three taps apply three flips');
+});
+
+test('rapid uncertain toggles each flip the latest state', async () => {
+    const { app } = await modelHarness();
+    await Promise.all([app.toggleUncertainFetch(7), app.toggleUncertainFetch(7)]);
+    assert.equal(app.crudFind('item', 7).uncertain, false, 'two taps return to the starting state');
+    await Promise.all([app.toggleUncertainFetch(7), app.toggleUncertainFetch(7), app.toggleUncertainFetch(7)]);
+    assert.equal(app.crudFind('item', 7).uncertain, true, 'three taps apply three flips');
+});
+
+test('temporary-to-canonical ID remapping cannot split in-flight item toggle queues', async () => {
+    const { app } = await modelHarness();
+    const created = await app._crud.mutate({
+        entity: 'item', action: 'create',
+        values: { section_id: 2, name: 'Temporary item', quantity: 1 }
+    });
+    const temporaryId = created.entity_id;
+    assert.ok(temporaryId < 0);
+
+    // Pause the first toggle after it enters its queue but before its durable write.
+    const mutate = app.crudMutate.bind(app);
+    let enterFirst;
+    const firstEntered = new Promise(resolve => { enterFirst = resolve; });
+    let releaseFirst;
+    const firstGate = new Promise(resolve => { releaseFirst = resolve; });
+    let paused = false;
+    app.crudMutate = async (...args) => {
+        if (!paused) {
+            paused = true;
+            enterFirst();
+            await firstGate;
+        }
+        return mutate(...args);
+    };
+
+    const first = app.toggleItem(temporaryId);
+    await firstEntered;
+
+    // Simulate sync replacing the temporary ID while that toggle is in flight.
+    await app._crud._transact(record => {
+        record.aliases.item[String(temporaryId)] = 70;
+        record.state.items = record.state.items.map(item =>
+            item.id === temporaryId ? { ...item, id: 70 } : item
+        );
+        return { value: true };
+    });
+
+    const second = app.toggleItem(70);
+    releaseFirst();
+    await Promise.all([first, second]);
+    assert.equal(app.crudFind('item', 70).completed, false,
+        'the canonical-ID toggle must run after the in-flight temporary-ID toggle');
+});
+
+test('a missing item can be toggled without throwing', async () => {
+    const { app } = await modelHarness();
+    await app.toggleItem(999);
+    await app.toggleUncertainFetch(999);
+});
+
+test('a failed item toggle does not block a later completion toggle', async () => {
+    const { app } = await modelHarness();
+    const mutateMany = app._crud.mutateMany.bind(app._crud);
+    let fail = true;
+    app._crud.mutateMany = async inputs => {
+        if (fail) { fail = false; throw Error('storage unavailable'); }
+        return mutateMany(inputs);
+    };
+    const first = app.toggleItem(7);
+    const second = app.toggleItem(7);
+    await assert.rejects(first, /storage unavailable/);
+    await second;
+    assert.equal(app.crudFind('item', 7).completed, true);
+});
+
+test('a failed uncertain toggle does not block a later uncertain toggle', async () => {
+    const { app } = await modelHarness();
+    const mutateMany = app._crud.mutateMany.bind(app._crud);
+    let fail = true;
+    app._crud.mutateMany = async inputs => {
+        if (fail) { fail = false; throw Error('storage unavailable'); }
+        return mutateMany(inputs);
+    };
+    const first = app.toggleUncertainFetch(7);
+    const second = app.toggleUncertainFetch(7);
+    await assert.rejects(first, /storage unavailable/);
+    await second;
+    assert.equal(app.crudFind('item', 7).uncertain, true);
+});
