@@ -489,7 +489,7 @@ test('rapid uncertain toggles each flip the latest state', async () => {
     assert.equal(app.crudFind('item', 7).uncertain, true, 'three taps apply three flips');
 });
 
-test('temporary and canonical item IDs share the same toggle queue', async () => {
+test('temporary-to-canonical ID remapping cannot split in-flight item toggle queues', async () => {
     const { app } = await modelHarness();
     const created = await app._crud.mutate({
         entity: 'item', action: 'create',
@@ -497,7 +497,27 @@ test('temporary and canonical item IDs share the same toggle queue', async () =>
     });
     const temporaryId = created.entity_id;
     assert.ok(temporaryId < 0);
-    // Simulate synchronization replacing the temporary ID with its server ID.
+
+    // Pause the first toggle after it enters its queue but before its durable write.
+    const mutate = app.crudMutate.bind(app);
+    let enterFirst;
+    const firstEntered = new Promise(resolve => { enterFirst = resolve; });
+    let releaseFirst;
+    const firstGate = new Promise(resolve => { releaseFirst = resolve; });
+    let paused = false;
+    app.crudMutate = async (...args) => {
+        if (!paused) {
+            paused = true;
+            enterFirst();
+            await firstGate;
+        }
+        return mutate(...args);
+    };
+
+    const first = app.toggleItem(temporaryId);
+    await firstEntered;
+
+    // Simulate sync replacing the temporary ID while that toggle is in flight.
     await app._crud._transact(record => {
         record.aliases.item[String(temporaryId)] = 70;
         record.state.items = record.state.items.map(item =>
@@ -505,9 +525,12 @@ test('temporary and canonical item IDs share the same toggle queue', async () =>
         );
         return { value: true };
     });
-    await Promise.all([app.toggleItem(temporaryId), app.toggleItem(70)]);
+
+    const second = app.toggleItem(70);
+    releaseFirst();
+    await Promise.all([first, second]);
     assert.equal(app.crudFind('item', 70).completed, false,
-        'temporary and canonical references must serialize as two flips');
+        'the canonical-ID toggle must run after the in-flight temporary-ID toggle');
 });
 
 test('a missing item can be toggled without throwing', async () => {
