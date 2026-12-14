@@ -470,25 +470,21 @@
                 this.mobileActionItem = null;
                 await this.moveItemToList(id, sectionId);
             },
-            // Serialize toggles for each item so rapid taps read the value
-            // written by the preceding tap. A failed write must not poison the queue.
+            // Serialize all item toggles through one chain. Per-ID queues are
+            // unsafe because sync can replace a temporary ID with its canonical ID
+            // while a toggle is in flight, splitting one item's work across queues.
+            // Resolve the ID only when the queued operation runs, after prior toggles.
+            // A failed write must not poison later toggles.
             async queueItemToggle(id, field) {
                 await this.initCRUD();
-                // Temporary offline IDs can be aliased to server IDs after sync.
-                // Resolve before selecting the queue so both forms serialize together.
-                const key = this._crud.resolveID?.('item', Number(id)) ?? Number(id);
-                const queues = this._itemToggleQueues ||= new Map();
-                const previous = queues.get(key) || Promise.resolve();
+                const previous = this._itemToggleQueue || Promise.resolve();
                 const work = previous.catch(() => {}).then(async () => {
-                    const item = this.crudFind('item', key);
+                    const canonical = this._crud.resolveID?.('item', Number(id)) ?? Number(id);
+                    const item = this.crudFind('item', canonical);
                     if (!item) return;
                     await this.crudMutate('item', 'update', item.id, { [field]: !item[field] });
                 });
-                const settled = work.catch(() => {});
-                queues.set(key, settled);
-                settled.then(() => {
-                    if (queues.get(key) === settled) queues.delete(key);
-                });
+                this._itemToggleQueue = work.catch(() => {});
                 return work;
             },
             async toggleItem(id) {
