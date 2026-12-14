@@ -1813,9 +1813,6 @@ function shoppingList() {
 
                     this.markLocalAction('completed_items_deleted');
 
-                    // Close settings modal
-                    this.showSettings = false;
-
                     // Remove completed items from DOM instead of full refresh
                     this.removeAllCompletedItemsFromDOM();
                     this.refreshStats();

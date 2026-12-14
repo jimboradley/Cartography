@@ -349,6 +349,7 @@
                     .map(row => ({ id: row.id, name: row.name, icon: row.icon, sections: state.sections.filter(section => section.list_id === row.id).sort(byOrder).map(section => ({ id: section.id, name: section.name })) }))
                     .filter(destination => destination.sections.length);
                 const stats = { total: items.length, completed: items.filter(item => item.completed).length, percentage: items.length ? Math.round(items.filter(item => item.completed).length / items.length * 100) : 0 };
+                this.stats = stats;
                 const container = document.getElementById('sections-list');
                 for (const el of container.querySelectorAll(':scope > [data-section-id]')) {
                     if (!sectionIds.has(Number(el.dataset.sectionId))) { Alpine.destroyTree(el); el.remove(); }
@@ -534,7 +535,6 @@
                 const state = this.crudState();
                 const ids = new Set(state.sections.filter(section => section.list_id === this.currentListId()).map(section => section.id));
                 await this.crudBatch(state.items.filter(item => ids.has(item.section_id) && item.completed).map(item => ({entity:'item',action:'delete',entity_id:item.id,values:{}})));
-                this.showSettings = false;
             },
             async adjustQuantity(delta) {
                 if (!this.mobileActionItem) return;
