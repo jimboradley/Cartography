@@ -230,7 +230,7 @@ console.log(JSON.stringify({item:v.item(a,[s]),section:v.section(s,[a,b],[s],tru
 				t.Errorf("%s checkbox %s differs: online=%q offline=%q", label, attr, got, want)
 			}
 		}
-		for _, attr := range []string{"data-item-id", "data-item-name", "data-item-description", "data-item-quantity", "data-section-id", "data-uncertain"} {
+		for _, attr := range []string{"data-item-id", "data-item-name", "data-item-description", "data-item-quantity", "data-section-id", "data-uncertain", ":aria-label"} {
 			if got, want := semanticAttributeInTag(t, online, "open-mobile-action", attr), semanticAttributeInTag(t, offline, "open-mobile-action", attr); got != want {
 				t.Errorf("%s mobile action %s differs: online=%q offline=%q", label, attr, got, want)
 			}
