@@ -212,9 +212,20 @@ func DeleteItem(c *fiber.Ctx) error {
 	return c.SendStatus(200)
 }
 
-// DeleteCompletedItems deletes all completed items
+// DeleteCompletedItems deletes completed items from the list named by this page.
 func DeleteCompletedItems(c *fiber.Ctx) error {
-	deletedItems, err := db.DeleteCompletedItems(WorkspaceID(c))
+	listID, err := requestedListID(c)
+	if err != nil {
+		if errors.Is(err, ErrListNotFound) {
+			return notFound(c)
+		}
+		return sendError(c, 400, "error.invalid_list_id")
+	}
+	if listID == 0 {
+		return sendError(c, 400, "error.invalid_list_id")
+	}
+
+	deletedItems, err := db.DeleteCompletedItems(WorkspaceID(c), listID)
 	if err != nil {
 		return sendError(c, 500, "error.delete_failed")
 	}
