@@ -452,3 +452,62 @@ func TestOnlineOfflineSectionControlsAndVisibilityParity(t *testing.T) {
 		})
 	}
 }
+
+
+func TestOnlineOfflineItemDesktopActionsMatch(t *testing.T) {
+	item := parityItemFixture{
+		ID: 27, SectionID: 12, Name: "Apples", Description: "Granny Smith",
+		Quantity: 2, Uncertain: true, SortOrder: 3,
+	}
+	sections := []paritySectionFixture{
+		{ID: 12, Name: "Produce", SortMode: "manual"},
+		{ID: 13, Name: "Dairy", SortMode: "manual"},
+	}
+	online := renderParityTemplate(t, "partials/item", map[string]any{"Item": item, "Sections": sections})
+	input, err := json.Marshal(map[string]any{
+		"item": map[string]any{
+			"id": item.ID, "section_id": item.SectionID, "name": item.Name,
+			"description": item.Description, "quantity": item.Quantity,
+			"completed": item.Completed, "uncertain": item.Uncertain, "sort_order": item.SortOrder,
+		},
+		"sections": []map[string]any{
+			{"id": 12, "name": "Produce", "sort_order": 0, "sort_mode": "manual"},
+			{"id": 13, "name": "Dairy", "sort_order": 1, "sort_mode": "manual"},
+		},
+	})
+	if err != nil { t.Fatalf("marshal item fixture: %v", err) }
+	const nodeScript = "const v=require('./static/offline-view.js'); const x=JSON.parse(process.argv[1]); console.log(v.item(x.item,x.sections));"
+	output, err := exec.Command("node", "-e", nodeScript, string(input)).Output()
+	if err != nil { t.Fatalf("render offline item with Node: %v", err) }
+	offline := string(output)
+
+	normalize := func(value string) string {
+		return strings.Join(strings.Fields(html.UnescapeString(value)), "")
+	}
+	for _, action := range []struct {
+		marker string
+		signature string
+	}{
+		{marker: "toggleUncertainFetch", signature: "toggleUncertainFetch(27)"},
+		{marker: "moveItemDesktop", signature: "moveItemDesktop(27,12,13)"},
+		{marker: "deleteItemDirect", signature: "deleteItemDirect(27,12)"},
+	} {
+		onlineAction := normalize(semanticAttributeInTag(t, online, action.marker, "@click"))
+		offlineAction := normalize(semanticAttributeInTag(t, offline, action.marker, "@click"))
+		if !strings.Contains(onlineAction, action.signature) || !strings.Contains(offlineAction, action.signature) {
+			t.Errorf("%s action target differs: online=%q offline=%q", action.marker, onlineAction, offlineAction)
+		}
+	}
+	for _, attribute := range []string{"data-item-id", "data-item-name", "data-item-description", "data-item-quantity"} {
+		onlineValue := semanticAttributeInTag(t, online, "editItem", attribute)
+		offlineValue := semanticAttributeInTag(t, offline, "editItem", attribute)
+		if onlineValue != offlineValue {
+			t.Errorf("edit action %s differs: online=%q offline=%q", attribute, onlineValue, offlineValue)
+		}
+	}
+	onlineEdit := normalize(semanticAttributeInTag(t, online, "editItem", "@click"))
+	offlineEdit := normalize(semanticAttributeInTag(t, offline, "editItem", "@click"))
+	if !strings.Contains(onlineEdit, "$data.editItem(") || !strings.Contains(offlineEdit, "$data.editItem(") {
+		t.Errorf("edit action missing in one renderer: online=%q offline=%q", onlineEdit, offlineEdit)
+	}
+}
