@@ -88,7 +88,7 @@ func TestOnlineItemTemplateRendersStateAndAccessibleName(t *testing.T) {
 		Quantity: 2, SortOrder: 3,
 	}
 	output := renderParityTemplate(t, "partials/item", map[string]any{
-		"Item": fixture, "Sections": []paritySectionFixture{},
+		"Item": fixture, "Sections": []paritySectionFixture{{ID: 13, Name: "Dairy"}},
 	})
 
 	for _, expected := range []string{
@@ -422,7 +422,7 @@ func TestOnlineOfflineSectionControlsAndVisibilityParity(t *testing.T) {
 				}
 			}
 
-			for _, markerAndAttribute := range [][2]string{{"common.edit", ":aria-label"}, {"items.quick_add", ":aria-label"}} {
+			for _, markerAndAttribute := range [][2]string{{"data-section-action=\"edit\"", ":aria-label"}, {"data-section-action=\"quick-add\"", ":aria-label"}} {
 				onlineName := semanticAttributeInTag(t, online, markerAndAttribute[0], markerAndAttribute[1])
 				offlineName := semanticAttributeInTag(t, offline, markerAndAttribute[0], markerAndAttribute[1])
 				if onlineName == "" || onlineName != offlineName {
