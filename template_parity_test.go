@@ -2,6 +2,10 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"html"
+	"os/exec"
+	"regexp"
 	"html/template"
 	"strings"
 	"testing"
@@ -184,4 +188,90 @@ func TestOnlineSectionTemplateEscapesSectionName(t *testing.T) {
 	assertNotContains(t, output, "<img", "section name must not create an element")
 	assertContains(t, output, "&lt;img", "section name must be HTML escaped")
 	assertContains(t, output, "section-group", "section must still render")
+}
+
+
+// The semantic parity test renders the production Go templates and the
+// production offline renderer from the same fixture, then compares user-facing
+// state and action data rather than searching template source for expressions.
+func TestOnlineAndOfflineRenderedItemSemanticsMatch(t *testing.T) {
+	const nodeScript = `const v=require('./static/offline-view.js');
+const s={id:12,list_id:4,name:'Produce',sort_order:0,sort_mode:'manual'};
+const a={id:27,section_id:12,name:'Apples & Pears',description:'Granny Smith',quantity:2,completed:false,uncertain:true,sort_order:3};
+const b={id:28,section_id:12,name:'Milk',description:'',quantity:1,completed:true,uncertain:false,sort_order:4};
+console.log(JSON.stringify({item:v.item(a,[s]),section:v.section(s,[a,b],[s],true,'manual')}));`
+	command := exec.Command("node", "-e", nodeScript)
+	output, err := command.Output()
+	if err != nil {
+		t.Fatalf("render offline fixture with Node: %v", err)
+	}
+	var offline struct { Item string; Section string }
+	if err := json.Unmarshal(output, &offline); err != nil {
+		t.Fatalf("decode offline fixture: %v", err)
+	}
+
+	section := paritySectionFixture{ID: 12, Name: "Produce", SortMode: "manual", Items: []parityItemFixture{
+		{ID: 27, SectionID: 12, Name: "Apples & Pears", Description: "Granny Smith", Quantity: 2, SortOrder: 3, Uncertain: true},
+		{ID: 28, SectionID: 12, Name: "Milk", Quantity: 1, SortOrder: 4, Completed: true},
+	}}
+	data := parityPageFixture{Section: section, Sections: []paritySectionFixture{section}, ShowCompleted: true}
+	onlineItem := renderParityTemplate(t, "partials/item", map[string]any{"Item": section.Items[0], "Sections": data.Sections})
+	onlineSection := renderParityTemplate(t, "partials/section", data)
+
+	assertSameItemSemantics := func(label, online, offline string) {
+		t.Helper()
+		for _, attr := range []string{"id", "data-item-id", "data-section-id", "data-completed", "data-sort-order", "data-sort-name"} {
+			if got, want := semanticAttribute(t, online, attr), semanticAttribute(t, offline, attr); got != want {
+				t.Errorf("%s %s differs: online=%q offline=%q", label, attr, got, want)
+			}
+		}
+		for _, attr := range []string{"aria-label", "aria-checked"} {
+			if got, want := semanticAttributeInTag(t, online, "role=\\"checkbox\\"", attr), semanticAttributeInTag(t, offline, "role=\\"checkbox\\"", attr); got != want {
+				t.Errorf("%s checkbox %s differs: online=%q offline=%q", label, attr, got, want)
+			}
+		}
+		for _, attr := range []string{"data-item-id", "data-item-name", "data-item-description", "data-item-quantity", "data-section-id", "data-uncertain"} {
+			if got, want := semanticAttributeInTag(t, online, "open-mobile-action", attr), semanticAttributeInTag(t, offline, "open-mobile-action", attr); got != want {
+				t.Errorf("%s mobile action %s differs: online=%q offline=%q", label, attr, got, want)
+			}
+		}
+	}
+	assertSameItemSemantics("active item", onlineItem, offline.Item)
+	assertSameItemSemantics("active item in section", onlineSection, offline.Section)
+
+	for _, attr := range []string{"id", "data-section-id", "data-sort-mode"} {
+		if got, want := semanticAttribute(t, onlineSection, attr), semanticAttribute(t, offline.Section, attr); got != want {
+			t.Errorf("section %s differs: online=%q offline=%q", attr, got, want)
+		}
+	}
+	for _, fragment := range []string{"Apples &amp; Pears", "Granny Smith", "2x", "Milk", "1/2", "completed-count"} {
+		if !strings.Contains(onlineSection, fragment) || !strings.Contains(offline.Section, fragment) {
+			t.Errorf("section render missing shared semantic content %q (online=%t offline=%t)", fragment, strings.Contains(onlineSection, fragment), strings.Contains(offline.Section, fragment))
+		}
+	}
+}
+
+var semanticTagPattern = regexp.MustCompile(`(?s)<[^>]*>`)
+
+func semanticTagContaining(markup, marker string) string {
+	for _, tag := range semanticTagPattern.FindAllString(markup, -1) {
+		if strings.Contains(tag, marker) { return tag }
+	}
+	return ""
+}
+
+func semanticAttribute(t *testing.T, markup, name string) string {
+	t.Helper()
+	return semanticAttributeInTag(t, markup, "", name)
+}
+
+func semanticAttributeInTag(t *testing.T, markup, marker, name string) string {
+	t.Helper()
+	tag := markup
+	if marker != "" { tag = semanticTagContaining(markup, marker) }
+	if tag == "" { t.Fatalf("could not find tag containing %q", marker) }
+	pattern := regexp.MustCompile(regexp.QuoteMeta(name) + `="([^"]*)"`)
+	match := pattern.FindStringSubmatch(tag)
+	if len(match) != 2 { t.Fatalf("could not find %s in tag %q", name, tag) }
+	return html.UnescapeString(match[1])
 }
