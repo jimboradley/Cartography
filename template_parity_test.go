@@ -275,3 +275,22 @@ func semanticAttributeInTag(t *testing.T, markup, marker, name string) string {
 	if len(match) != 2 { t.Fatalf("could not find %s in tag %q", name, tag) }
 	return html.UnescapeString(match[1])
 }
+
+
+func TestOnlineItemEscapesExactAttributeValues(t *testing.T) {
+	payload := `'"><img src=x onerror="alert(1)">&`
+	fixture := parityItemFixture{ID: 27, SectionID: 12, Name: payload, Description: payload}
+	output := renderParityTemplate(t, "partials/item", map[string]any{
+		"Item": fixture, "Sections": []paritySectionFixture{},
+	})
+	escaped := html.EscapeString(payload)
+	for _, expected := range []string{
+		`aria-label="` + escaped + `"`,
+		`data-item-name="` + escaped + `"`,
+		`data-item-description="` + escaped + `"`,
+		`>` + escaped + `</p>`,
+	} {
+		assertContains(t, output, expected, "exact escaped user value")
+	}
+	assertNotContains(t, output, "<img", "escaped user value must not inject an element")
+}
