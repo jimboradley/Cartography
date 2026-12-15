@@ -159,7 +159,7 @@ func TestBulkItemMutationsReturnOnlyExactChangedRows(t *testing.T) {
 	if _, err := db.DB.Exec("UPDATE items SET completed = TRUE WHERE id = ?", first.ID); err != nil {
 		t.Fatalf("prepare completed item for deletion: %v", err)
 	}
-	deleted, err := db.DeleteCompletedItems(db.DefaultWorkspaceID)
+	deleted, err := db.DeleteCompletedItems(db.DefaultWorkspaceID, list.ID)
 	if err != nil {
 		t.Fatalf("delete completed items: %v", err)
 	}

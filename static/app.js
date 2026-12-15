@@ -1026,6 +1026,9 @@ function shoppingList() {
                         break;
                     case 'completed_items_deleted':
                         {
+                            // Deletion is scoped to the list that initiated it. Other
+                            // tabs in this workspace must not remove their own checked rows.
+                            if (String(message.data?.list_id) !== String(this.currentListId())) break;
                             this.removeAllCompletedItemsFromDOM();
                         }
                         this.refreshStats();
@@ -1806,15 +1809,17 @@ function shoppingList() {
             if (!confirmed) return;
 
             try {
-                const response = await fetch('/items/delete-completed', { method: 'POST' });
+                const listId = this.currentListId();
+                if (!listId) {
+                    window.Toast.show(t('error.delete_items'), 'warning');
+                    return;
+                }
+                const response = await fetch(`/items/delete-completed?list_id=${encodeURIComponent(listId)}`, { method: 'POST' });
                 if (response.ok) {
                     const result = await response.json();
                     console.log('[App] Deleted', result.deleted, 'completed items');
 
                     this.markLocalAction('completed_items_deleted');
-
-                    // Close settings modal
-                    this.showSettings = false;
 
                     // Remove completed items from DOM instead of full refresh
                     this.removeAllCompletedItemsFromDOM();

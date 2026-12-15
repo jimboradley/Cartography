@@ -534,7 +534,6 @@
                 const state = this.crudState();
                 const ids = new Set(state.sections.filter(section => section.list_id === this.currentListId()).map(section => section.id));
                 await this.crudBatch(state.items.filter(item => ids.has(item.section_id) && item.completed).map(item => ({entity:'item',action:'delete',entity_id:item.id,values:{}})));
-                this.showSettings = false;
             },
             async adjustQuantity(delta) {
                 if (!this.mobileActionItem) return;

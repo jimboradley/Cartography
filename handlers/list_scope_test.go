@@ -124,3 +124,124 @@ func TestListScopedEndpointsRejectInvalidIDs(t *testing.T) {
 		}
 	}
 }
+
+// Deleting completed items must target the list rendered in the requesting tab,
+// even after another tab changes the workspace's active list.
+func TestDeleteCompletedItemsRemainsScopedWhenAnotherTabChangesActiveList(t *testing.T) {
+	initTestDatabase(t)
+	requested, err := db.CreateList(db.DefaultWorkspaceID, "Open on phone", "cart")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := db.CreateList(db.DefaultWorkspaceID, "Open on another phone", "cart")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	createCompleted := func(listID int64, name string) *db.Item {
+		t.Helper()
+		section, err := db.CreateSectionForList(listID, name+" section")
+		if err != nil {
+			t.Fatal(err)
+		}
+		item, err := db.CreateItem(section.ID, name, "", 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := db.SetItemCompleted(item.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		return item
+	}
+	requestedItem := createCompleted(requested.ID, "Requested milk")
+	otherItem := createCompleted(other.ID, "Other bread")
+	if err := db.SetActiveList(other.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	app := fiber.New()
+	app.Post("/items/delete-completed", DeleteCompletedItems)
+	path := "/items/delete-completed?list_id=" + strconv.FormatInt(requested.ID, 10)
+	resp, err := app.Test(httptest.NewRequest(http.MethodPost, path, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	var result struct {
+		Deleted int `json:"deleted"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Deleted != 1 {
+		t.Fatalf("deleted = %d, want 1", result.Deleted)
+	}
+	if _, err := db.GetItemByID(requestedItem.ID); err == nil {
+		t.Fatal("completed item in the requested list was not deleted")
+	}
+	if item, err := db.GetItemByID(otherItem.ID); err != nil || !item.Completed {
+		t.Fatalf("completed item in the other active list was deleted: item=%#v err=%v", item, err)
+	}
+	active, err := db.GetActiveList(db.DefaultWorkspaceID)
+	if err != nil || active.ID != other.ID {
+		t.Fatalf("delete changed active list: %#v, %v", active, err)
+	}
+}
+
+func TestDeleteCompletedItemsRejectsMissingOrForeignList(t *testing.T) {
+	initTestDatabase(t)
+	own, err := db.CreateList(db.DefaultWorkspaceID, "Own list", "cart")
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, err := db.CreateUser("foreign-owner", "Foreign", "correct horse battery", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignWorkspace, err := db.CreateWorkspace("Other workspace", "", owner.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign, err := db.CreateList(foreignWorkspace.ID, "Foreign list", "cart")
+	if err != nil {
+		t.Fatal(err)
+	}
+	section, err := db.CreateSectionForList(own.ID, "Food")
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, err := db.CreateItem(section.ID, "Milk", "", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := db.SetItemCompleted(item.ID, true); err != nil {
+		t.Fatal(err)
+	}
+
+	app := fiber.New()
+	app.Post("/items/delete-completed", DeleteCompletedItems)
+	for _, path := range []string{
+		"/items/delete-completed",
+		"/items/delete-completed?list_id=" + strconv.FormatInt(foreign.ID, 10),
+	} {
+		resp, err := app.Test(httptest.NewRequest(http.MethodPost, path, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+
+		want := http.StatusBadRequest
+		if path != "/items/delete-completed" {
+			want = http.StatusNotFound
+		}
+		if resp.StatusCode != want {
+			t.Errorf("%s status = %d, want %d", path, resp.StatusCode, want)
+		}
+	}
+	if current, err := db.GetItemByID(item.ID); err != nil || !current.Completed {
+		t.Fatalf("rejected request deleted own list item: item=%#v err=%v", current, err)
+	}
+}
