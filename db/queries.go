@@ -779,18 +779,18 @@ func DeleteItem(id int64) error {
 	return err
 }
 
-// DeleteCompletedItems atomically deletes all completed items from the active
-// list and returns the exact rows removed by the statement.
-func DeleteCompletedItems(workspaceID int64) ([]Item, error) {
+// DeleteCompletedItems atomically deletes completed items from the requested
+// list (not the workspace's mutable active list) and returns the exact rows removed.
+func DeleteCompletedItems(workspaceID, listID int64) ([]Item, error) {
 	rows, err := DB.Query(`
 		DELETE FROM items WHERE completed = TRUE AND section_id IN (
 			SELECT s.id FROM sections s
 			JOIN lists l ON l.id = s.list_id
-			WHERE l.is_active = TRUE AND l.workspace_id = ?
+			WHERE l.id = ? AND l.workspace_id = ?
 		)
 		RETURNING id, section_id, name, description, completed, uncertain,
 		          COALESCE(quantity, 0), sort_order, created_at, COALESCE(updated_at, 0)
-	`, workspaceID)
+	`, listID, workspaceID)
 	if err != nil {
 		return nil, err
 	}
