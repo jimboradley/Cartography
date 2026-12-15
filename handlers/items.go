@@ -232,7 +232,7 @@ func DeleteCompletedItems(c *fiber.Ctx) error {
 	count := len(deletedItems)
 
 	// Broadcast to WebSocket clients
-	BroadcastUpdate(c, "completed_items_deleted", map[string]int64{"count": int64(count)})
+	BroadcastUpdate(c, "completed_items_deleted", map[string]int64{"count": int64(count), "list_id": listID})
 	NotifyItemWebhooks(webhook.EventItemDeleted, deletedItems)
 
 	c.Set("HX-Trigger-After-Settle", `{"statsRefresh":"true"}`)
