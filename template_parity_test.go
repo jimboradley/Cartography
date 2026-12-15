@@ -398,7 +398,7 @@ func TestOnlineOfflineSectionControlsAndVisibilityParity(t *testing.T) {
 				wrapper := semanticTagContaining(markup, "completed-wrapper")
 				gotVisible := wrapper != "" &&
 					!strings.Contains(" "+semanticAttributeInTag(t, wrapper, "", "class")+" ", " hidden ") &&
-					!strings.Contains(semanticAttributeInTag(t, wrapper, "", "style"), "display:none")
+					!strings.Contains(wrapper, `style="display:none"`)
 				if gotVisible != wantCompletedVisible {
 					t.Errorf("%s completed-items visibility = %t, want %t", label, gotVisible, wantCompletedVisible)
 				}
