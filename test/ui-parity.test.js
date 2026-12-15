@@ -15,7 +15,7 @@ const itemFixture = {
 };
 
 function hasClass(markup, name) {
-    const classes = [...markup.matchAll(/\\bclass="([^"]*)"/g)];
+    const classes = [...markup.matchAll(/class="([^"]*)"/g)];
     return classes.some(([, value]) => value.split(/\s+/).includes(name));
 }
 
