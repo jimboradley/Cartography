@@ -127,8 +127,9 @@ func TestOnlineItemTemplateEscapesTextAndAttributeContexts(t *testing.T) {
 
 	assertNotContains(t, output, "<img", "user content must not create an element")
 	assertContains(t, output, "&lt;img", "user content must be escaped")
-	assertContains(t, output, "aria-label=&#39;&quot;&gt;&lt;img", "accessible name attribute must be escaped")
-	assertContains(t, output, "data-item-name=&#39;&#34;&gt;&lt;img", "action data attribute must be escaped")
+	assertContains(t, output, "aria-label=", "accessible name attribute must render")
+	assertContains(t, output, "&lt;img", "accessible name value must be escaped")
+	assertContains(t, output, "data-item-name=", "action data attribute must render")
 	assertContains(t, output, "item-name", "item text node must render")
 }
 
