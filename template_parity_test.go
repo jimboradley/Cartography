@@ -239,6 +239,27 @@ console.log(JSON.stringify({item:v.item(a,[s]),section:v.section(s,[a,b],[s],tru
 	assertSameItemSemantics("active item", onlineItem, offline.Item)
 	assertSameItemSemantics("active item in section", onlineSection, offline.Section)
 
+	for _, markup := range []string{onlineSection, offline.Section} {
+		activeStart := strings.Index(markup, "active-items")
+		completedStart := strings.Index(markup, "completed-items")
+		activeItem := strings.Index(markup, `id="item-27"`)
+		completedItem := strings.Index(markup, `id="item-28"`)
+		if activeStart < 0 || completedStart < 0 || activeItem < activeStart || activeItem > completedStart || completedItem < completedStart {
+			t.Errorf("active/completed items are not grouped in their expected containers")
+		}
+	}
+	for _, pair := range [][2]string{{onlineSection, offline.Section}} {
+		if got, want := semanticTextAfterMarker(t, pair[0], "section-counter"), semanticTextAfterMarker(t, pair[1], "section-counter"); got != want || got != "1/2" {
+			t.Errorf("section item count differs or is incorrect: online=%q offline=%q", got, want)
+		}
+		if got, want := semanticTextAfterMarker(t, pair[0], "completed-count"), semanticTextAfterMarker(t, pair[1], "completed-count"); got != want || got != "1" {
+			t.Errorf("completed item count differs or is incorrect: online=%q offline=%q", got, want)
+		}
+	}
+	completedOnline := onlineSection[strings.Index(onlineSection, `id="item-28"`):]
+	completedOffline := offline.Section[strings.Index(offline.Section, `id="item-28"`):]
+	assertSameItemSemantics("completed item in section", completedOnline, completedOffline)
+
 	for _, attr := range []string{"id", "data-section-id", "data-sort-mode"} {
 		if got, want := semanticAttribute(t, onlineSection, attr), semanticAttribute(t, offline.Section, attr); got != want {
 			t.Errorf("section %s differs: online=%q offline=%q", attr, got, want)
@@ -293,4 +314,16 @@ func TestOnlineItemEscapesExactAttributeValues(t *testing.T) {
 		assertContains(t, output, expected, "exact escaped user value")
 	}
 	assertNotContains(t, output, "<img", "escaped user value must not inject an element")
+}
+
+func semanticTextAfterMarker(t *testing.T, markup, marker string) string {
+	t.Helper()
+	index := strings.Index(markup, marker)
+	if index < 0 { t.Fatalf("could not find text marker %q", marker) }
+	rest := markup[index:]
+	open := strings.Index(rest, ">")
+	if open < 0 { t.Fatalf("could not find opening tag for %q", marker) }
+	end := strings.Index(rest[open+1:], "</span>")
+	if end < 0 { t.Fatalf("could not find closing span for %q", marker) }
+	return html.UnescapeString(strings.TrimSpace(rest[open+1:open+1+end]))
 }
