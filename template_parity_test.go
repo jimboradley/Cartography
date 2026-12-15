@@ -88,9 +88,9 @@ func TestOnlineItemTemplateRendersStateAndAccessibleName(t *testing.T) {
 	})
 
 	for _, expected := range []string{
-		'id="item-27"', 'data-item-id="27"', 'data-section-id="12"',
-		'data-completed="false"', 'data-sort-order="3"',
-		'role="checkbox" aria-label="Apples &amp; Pears" aria-checked="false"',
+		`id="item-27"`, `data-item-id="27"`, `data-section-id="12"`,
+		`data-completed="false"`, `data-sort-order="3"`,
+		`role="checkbox" aria-label="Apples &amp; Pears" aria-checked="false"`,
 		">Apples &amp; Pears</p>", ">Granny Smith</p>", ">2x</span>",
 		"toggleItem(27, 12)", "toggleUncertainFetch(27)", "editItem(",
 		"moveItemDesktop(27, 12,", "open-mobile-action",
@@ -109,8 +109,8 @@ func TestOnlineCompletedItemRendersCheckedStateAndDeleteControl(t *testing.T) {
 	output := renderParityTemplate(t, "partials/item_completed", map[string]any{
 		"Item": fixture, "Sections": []paritySectionFixture{},
 	})
-	assertContains(t, output, 'data-completed="true"', "completed item state")
-	assertContains(t, output, 'role="checkbox" aria-label="Milk" aria-checked="true"', "completed checkbox state")
+	assertContains(t, output, `data-completed="true"`, "completed item state")
+	assertContains(t, output, `role="checkbox" aria-label="Milk" aria-checked="true"`, "completed checkbox state")
 	assertContains(t, output, "bg-pink-400 flex items-center justify-center", "checked visual state")
 	assertContains(t, output, "item-completed-delete", "completed item delete control")
 }
@@ -144,11 +144,11 @@ func TestOnlineSectionTemplateRendersCountsGroupingAndVisibility(t *testing.T) {
 		Section: section, Sections: []paritySectionFixture{section}, ShowCompleted: true,
 	})
 	for _, expected := range []string{
-		'id="section-12"', 'data-section-id="12"', 'data-sort-mode="manual"',
+		`id="section-12"`, `data-section-id="12"`, `data-sort-mode="manual"`,
 		">Produce</h3>", ">1/2</span>", "class=\"divide-y divide-stone-100 dark:divide-stone-700 active-items",
 		"class=\"divide-y divide-stone-100 dark:divide-stone-700 completed-items",
-		"completed-count">1</span>", "toggleAllItems(12)", "submitQuickAdd(12)",
-		'id="item-27"', 'id="item-28"',
+		`completed-count">1</span>`, "toggleAllItems(12)", "submitQuickAdd(12)",
+		`id="item-27"`, `id="item-28"`,
 	} {
 		assertContains(t, output, expected, "section render")
 	}
@@ -169,9 +169,9 @@ func TestOnlineSectionTemplateOmitsCompletedWrapperWhenDisabled(t *testing.T) {
 	output := renderParityTemplate(t, "partials/section", parityPageFixture{
 		Section: section, Sections: []paritySectionFixture{section}, ShowCompleted: false,
 	})
-	assertContains(t, output, 'class="section-group hidden"', "all-completed section hidden when bought items are disabled")
+	assertContains(t, output, `class="section-group hidden"`, "all-completed section hidden when bought items are disabled")
 	assertNotContains(t, output, "completed-wrapper", "completed wrapper disabled")
-	assertContains(t, output, 'data-sort-mode="manual"', "section sort mode")
+	assertContains(t, output, `data-sort-mode="manual"`, "section sort mode")
 }
 
 func TestOnlineSectionTemplateEscapesSectionName(t *testing.T) {
