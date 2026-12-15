@@ -1806,7 +1806,12 @@ function shoppingList() {
             if (!confirmed) return;
 
             try {
-                const response = await fetch('/items/delete-completed', { method: 'POST' });
+                const listId = this.currentListId();
+                if (!listId) {
+                    window.Toast.show(t('error.delete_items'), 'warning');
+                    return;
+                }
+                const response = await fetch(`/items/delete-completed?list_id=${encodeURIComponent(listId)}`, { method: 'POST' });
                 if (response.ok) {
                     const result = await response.json();
                     console.log('[App] Deleted', result.deleted, 'completed items');
