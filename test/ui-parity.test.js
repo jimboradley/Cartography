@@ -115,7 +115,7 @@ test('offline item and section content is escaped in text and attribute contexts
         assert.ok(html.includes('&amp;'));
         assert.ok(!html.includes('<img'));
     }
-    assert.equal(getAttribute(itemHTML, 'data-item-name'), payload);
-    assert.equal(getAttribute(itemHTML, 'aria-label'), payload);
-    assert.equal(getAttribute(sectionHTML, 'data-name'), payload);
+    assert.ok(itemHTML.includes('data-item-name="&#39;&quot;&gt;&lt;img'));
+    assert.ok(itemHTML.includes('aria-label="&#39;&quot;&gt;&lt;img'));
+    assert.ok(sectionHTML.includes('data-name="&#39;&quot;&gt;&lt;img'));
 });
