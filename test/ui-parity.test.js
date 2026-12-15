@@ -127,3 +127,26 @@ test('offline item and section content is escaped in text and attribute contexts
     assert.ok(itemHTML.includes('aria-label="&#39;&quot;&gt;&lt;img'));
     assert.ok(sectionHTML.includes('data-name="&#39;&quot;&gt;&lt;img'));
 });
+
+
+test('mobile action has an accessible name and complete action payload', () => {
+    const html = view.item(itemFixture, [sectionFixture]);
+    const button = html.match(/<button[^>]*open-mobile-action[^>]*>/)?.[0];
+    assert.ok(button, 'mobile action button should render');
+    assert.ok(button.includes(':aria-label="t(\'items.more_options\')"'));
+    for (const attribute of ['data-item-id="27"', 'data-item-name="Apples"',
+        'data-item-description="Granny Smith"', 'data-item-quantity="2"',
+        'data-section-id="12"', 'data-uncertain="false"']) {
+        assert.ok(button.includes(attribute), 'mobile action missing ' + attribute);
+    }
+});
+
+test('escaping preserves exact text and attribute values', () => {
+    const payload = `'"><img src=x onerror="alert(1)">&`;
+    const html = view.item({ ...itemFixture, name: payload, description: payload }, [sectionFixture]);
+    const encoded = '&#39;&quot;&gt;&lt;img src=x onerror=&quot;alert(1)&quot;&gt;&amp;';
+    assert.ok(html.includes(`aria-label="${encoded}"`));
+    assert.ok(html.includes(`data-item-name="${encoded}"`));
+    assert.ok(html.includes(`class="item-name text-sm text-stone-700 dark:text-stone-200 line-clamp-2 break-words">${encoded}</p>`));
+    assert.ok(html.includes(`class="item-description text-xs text-stone-400 dark:text-stone-500 line-clamp-2 break-words mt-0.5">${encoded}</p>`));
+});
