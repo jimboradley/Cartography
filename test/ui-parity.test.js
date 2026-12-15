@@ -93,6 +93,6 @@ test('offline parity fixtures keep representative user strings escaped in item a
         assert.ok(html.includes('&lt;img'));
         assert.ok(html.includes('&quot;'));
         assert.ok(html.includes('&amp;'));
-        assert.doesNotMatch(html, /<img\\b/);
+        assert.doesNotMatch(html, /<img\b/);
     }
 });
