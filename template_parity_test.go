@@ -327,3 +327,128 @@ func semanticTextAfterMarker(t *testing.T, markup, marker string) string {
 	if end < 0 { t.Fatalf("could not find closing span for %q", marker) }
 	return html.UnescapeString(strings.TrimSpace(rest[open+1:open+1+end]))
 }
+
+
+func TestOnlineOfflineSectionControlsAndVisibilityParity(t *testing.T) {
+	type scenario struct {
+		name string
+		items []parityItemFixture
+		showCompleted bool
+	}
+	scenarios := []scenario{
+		{name: "mixed items with completed visible", showCompleted: true, items: []parityItemFixture{
+			{ID: 27, SectionID: 12, Name: "Apples", Quantity: 2, SortOrder: 1},
+			{ID: 28, SectionID: 12, Name: "Milk", Completed: true, SortOrder: 2},
+		}},
+		{name: "all completed with completed visible", showCompleted: true, items: []parityItemFixture{
+			{ID: 28, SectionID: 12, Name: "Milk", Completed: true, SortOrder: 2},
+		}},
+		{name: "all completed with completed hidden", showCompleted: false, items: []parityItemFixture{
+			{ID: 28, SectionID: 12, Name: "Milk", Completed: true, SortOrder: 2},
+		}},
+		{name: "empty section", showCompleted: true, items: []parityItemFixture{}},
+	}
+
+	const nodeScript = "const v=require('./static/offline-view.js'); const x=JSON.parse(process.argv[1]); console.log(v.section(x.section,x.items,x.sections,x.showCompleted,x.mode));"
+	normalize := func(value string) string {
+		return strings.Join(strings.Fields(html.UnescapeString(value)), "")
+	}
+	for _, testCase := range scenarios {
+		t.Run(testCase.name, func(t *testing.T) {
+			section := paritySectionFixture{ID: 12, Name: "Produce", SortMode: "manual", Items: testCase.items}
+			page := parityPageFixture{Section: section, Sections: []paritySectionFixture{section}, ShowCompleted: testCase.showCompleted}
+			online := renderParityTemplate(t, "partials/section", page)
+
+			offlineItems := make([]map[string]any, 0, len(testCase.items))
+			for _, item := range testCase.items {
+				offlineItems = append(offlineItems, map[string]any{
+					"id": item.ID, "section_id": item.SectionID, "name": item.Name,
+					"description": item.Description, "quantity": item.Quantity,
+					"completed": item.Completed, "uncertain": item.Uncertain, "sort_order": item.SortOrder,
+				})
+			}
+			input, err := json.Marshal(map[string]any{
+				"section": map[string]any{"id": 12, "name": "Produce", "sort_order": 0, "sort_mode": "manual"},
+				"items": offlineItems,
+				"sections": []map[string]any{{"id": 12, "list_id": 4, "name": "Produce", "sort_order": 0, "sort_mode": "manual"}},
+				"showCompleted": testCase.showCompleted, "mode": "manual",
+			})
+			if err != nil { t.Fatalf("marshal offline fixture: %v", err) }
+			command := exec.Command("node", "-e", nodeScript, string(input))
+			output, err := command.Output()
+			if err != nil { t.Fatalf("render offline section with Node: %v", err) }
+			offline := string(output)
+
+			for _, markup := range []string{online, offline} {
+				root := semanticTagContaining(markup, "id=\"section-12\"")
+				if root == "" { t.Fatal("section root is missing") }
+				if got := semanticAttributeInTag(t, root, "", "data-section-id"); got != "12" { t.Errorf("section ID = %q", got) }
+				if got := semanticAttributeInTag(t, root, "", "data-sort-mode"); got != "manual" { t.Errorf("sort mode = %q", got) }
+			}
+			onlineRoot := semanticTagContaining(online, "id=\"section-12\"")
+			offlineRoot := semanticTagContaining(offline, "id=\"section-12\"")
+			onlineHidden := strings.Contains(" "+semanticAttributeInTag(t, onlineRoot, "", "class")+" ", " hidden ")
+			offlineHidden := strings.Contains(" "+semanticAttributeInTag(t, offlineRoot, "", "class")+" ", " hidden ")
+			if onlineHidden != offlineHidden { t.Errorf("section hidden state differs: online=%t offline=%t", onlineHidden, offlineHidden) }
+
+			completedCount := 0
+			for _, item := range testCase.items { if item.Completed { completedCount++ } }
+			wantCompletedVisible := testCase.showCompleted && completedCount > 0
+			for label, markup := range map[string]string{"online": online, "offline": offline} {
+				wrapper := semanticTagContaining(markup, "completed-wrapper")
+				gotVisible := wrapper != "" &&
+					!strings.Contains(" "+semanticAttributeInTag(t, wrapper, "", "class")+" ", " hidden ") &&
+					!strings.Contains(semanticAttributeInTag(t, wrapper, "", "style"), "display:none")
+				if gotVisible != wantCompletedVisible {
+					t.Errorf("%s completed-items visibility = %t, want %t", label, gotVisible, wantCompletedVisible)
+				}
+			}
+
+			wantToggle := len(testCase.items) > 0
+			for label, markup := range map[string]string{"online": online, "offline": offline} {
+				tag := semanticTagContaining(markup, "toggleAllItems")
+				if (tag != "") != wantToggle { t.Errorf("%s toggle-all presence = %t, want %t", label, tag != "", wantToggle) }
+			}
+			if wantToggle {
+				for _, pair := range [][2]string{{"online", online}, {"offline", offline}} {
+					got := normalize(semanticAttributeInTag(t, pair[1], "toggleAllItems", "@click"))
+					if !strings.Contains(got, "toggleAllItems(12)") { t.Errorf("%s toggle-all action has wrong target: %q", pair[0], got) }
+				}
+				for _, labelAndMarkup := range [][2]string{{"online", online}, {"offline", offline}} {
+					got := semanticAttributeInTag(t, labelAndMarkup[1], "toggleAllItems", ":aria-label")
+					want := "t('items.check_all')"
+					if completedCount == len(testCase.items) { want = "t('items.uncheck_all')" }
+					if got != want { t.Errorf("%s toggle-all accessible name = %q, want %q", labelAndMarkup[0], got, want) }
+				}
+			}
+
+			for _, markerAndAttribute := range [][2]string{{"common.edit", ":aria-label"}, {"items.quick_add", ":aria-label"}} {
+				onlineName := semanticAttributeInTag(t, online, markerAndAttribute[0], markerAndAttribute[1])
+				offlineName := semanticAttributeInTag(t, offline, markerAndAttribute[0], markerAndAttribute[1])
+				if onlineName == "" || onlineName != offlineName {
+					t.Errorf("%s accessible name differs: online=%q offline=%q", markerAndAttribute[0], onlineName, offlineName)
+				}
+			}
+			onlineQuickAdd := normalize(semanticAttributeInTag(t, online, "quickAddSectionId", "@click"))
+			offlineQuickAdd := normalize(semanticAttributeInTag(t, offline, "quickAddSectionId", "@click"))
+			if !strings.Contains(onlineQuickAdd, "openQuickAdd(12)") || !strings.Contains(offlineQuickAdd, "openQuickAdd(12)") {
+				t.Errorf("quick-add action does not target section 12: online=%q offline=%q", onlineQuickAdd, offlineQuickAdd)
+			}
+			onlineSubmit := normalize(semanticAttributeInTag(t, online, "submitQuickAdd", "@submit.prevent"))
+			offlineSubmit := normalize(semanticAttributeInTag(t, offline, "submitQuickAdd", "@submit.prevent"))
+			if !strings.Contains(onlineSubmit, "submitQuickAdd(12)") || !strings.Contains(offlineSubmit, "submitQuickAdd(12)") {
+				t.Errorf("quick-add submit target differs: online=%q offline=%q", onlineSubmit, offlineSubmit)
+			}
+
+			if testCase.showCompleted {
+				onlineExpanded := semanticAttributeInTag(t, online, ":aria-expanded", ":aria-expanded")
+				offlineExpanded := semanticAttributeInTag(t, offline, ":aria-expanded", ":aria-expanded")
+				if normalize(onlineExpanded) != normalize(offlineExpanded) ||
+					!strings.Contains(onlineExpanded, "searchRevealsBought") ||
+					!strings.Contains(onlineExpanded, "searchCollapsed") {
+					t.Errorf("completed disclosure accessibility state differs: online=%q offline=%q", onlineExpanded, offlineExpanded)
+				}
+			}
+		})
+	}
+}
