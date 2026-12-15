@@ -1026,6 +1026,9 @@ function shoppingList() {
                         break;
                     case 'completed_items_deleted':
                         {
+                            // Deletion is scoped to the list that initiated it. Other
+                            // tabs in this workspace must not remove their own checked rows.
+                            if (String(message.data?.list_id) !== String(this.currentListId())) break;
                             this.removeAllCompletedItemsFromDOM();
                         }
                         this.refreshStats();
