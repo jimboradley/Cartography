@@ -226,7 +226,7 @@ console.log(JSON.stringify({item:v.item(a,[s]),section:v.section(s,[a,b],[s],tru
 			}
 		}
 		for _, attr := range []string{"aria-label", "aria-checked"} {
-			if got, want := semanticAttributeInTag(t, online, "role=\\"checkbox\\"", attr), semanticAttributeInTag(t, offline, "role=\\"checkbox\\"", attr); got != want {
+			if got, want := semanticAttributeInTag(t, online, "aria-checked", attr), semanticAttributeInTag(t, offline, "aria-checked", attr); got != want {
 				t.Errorf("%s checkbox %s differs: online=%q offline=%q", label, attr, got, want)
 			}
 		}
