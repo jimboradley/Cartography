@@ -62,5 +62,5 @@ test('completed-item deletion WebSocket events are scoped to the list that initi
     assert.match(handler, /String\(message\.data\?\.list_id\) !== String\(this\.currentListId\(\)\)/);
 
     const items = read('../handlers/items.go');
-    assert.match(items, /completed_items_deleted', map\[string\]int64\{[^}]*"list_id": listID/);
+    assert.match(items, /BroadcastUpdate\(c,\\s*['"]completed_items_deleted['"],\\s*map\[string\]int64\{[^}]*"list_id": listID/);
 });
