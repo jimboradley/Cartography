@@ -272,13 +272,21 @@ console.log(JSON.stringify({item:v.item(a,[s]),section:v.section(s,[a,b],[s],tru
 	}
 }
 
-var semanticTagPattern = regexp.MustCompile(`(?s)<[^>]*>`)
-
 func semanticTagContaining(markup, marker string) string {
-	for _, tag := range semanticTagPattern.FindAllString(markup, -1) {
-		if strings.Contains(tag, marker) { return tag }
+	markerIndex := strings.Index(markup, marker)
+	if markerIndex < 0 {
+		return ""
 	}
-	return ""
+	start := strings.LastIndex(markup[:markerIndex], "<")
+	if start < 0 {
+		return ""
+	}
+	relativeEnd := strings.Index(markup[markerIndex:], ">")
+	if relativeEnd < 0 {
+		return ""
+	}
+	end := markerIndex + relativeEnd
+	return markup[start : end+1]
 }
 
 func semanticAttribute(t *testing.T, markup, name string) string {
