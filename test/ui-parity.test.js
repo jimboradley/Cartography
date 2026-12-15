@@ -74,6 +74,10 @@ test('offline section renders header, counts, grouping, and sort mode', () => {
     assert.ok(html.includes('active-items items-sortable'));
     assert.ok(html.includes('completed-items'));
     assert.ok(html.indexOf('id="item-27"') < html.indexOf('id="item-28"'));
+    assert.equal(getAttribute(html.slice(html.indexOf('id="item-27"')), 'aria-checked'), 'false');
+    assert.equal(getAttribute(html.slice(html.indexOf('id="item-28"')), 'aria-checked'), 'true');
+    assert.equal((html.match(/class="[^"]*active-items/g) || []).length, 1);
+    assert.equal((html.match(/class="[^"]*completed-items/g) || []).length, 1);
     assert.ok(hasClass(html, 'completed-wrapper'));
 });
 
@@ -83,6 +87,9 @@ test('offline section handles hidden completed and empty states', () => {
     assert.ok(hasClass(hidden, 'section-group'));
     assert.ok(hasClass(hidden, 'hidden'));
     assert.ok(hasClass(hidden, 'completed-wrapper'));
+    assert.ok(hasClass(hidden, 'hidden'));
+    assert.equal(getAttribute(hidden, 'data-section-id'), '12');
+    assert.ok(!hidden.includes('id="item-27"') || getAttribute(hidden, 'data-completed') === 'true');
     assert.equal(getAttribute(hidden, 'data-sort-mode'), 'manual');
 
     const empty = view.section(sectionFixture, [], [sectionFixture], true, 'disabled');
