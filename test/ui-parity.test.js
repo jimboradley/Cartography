@@ -15,7 +15,8 @@ const itemFixture = {
 };
 
 function hasClass(markup, name) {
-    return markup.split('class="').slice(1).some(value => value.split('"', 1)[0].split(/\\s+/).includes(name));
+    const classes = [...markup.matchAll(/\\bclass="([^"]*)"/g)];
+    return classes.some(([, value]) => value.split(/\s+/).includes(name));
 }
 
 function getAttribute(markup, name) {
