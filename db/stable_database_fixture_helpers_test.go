@@ -130,6 +130,14 @@ func TestStableDatabaseFixtureUsesApplicationMigrationPath(t *testing.T) {
 		t.Fatalf("candidate startup changed baseline item unexpectedly: name=%q completed=%t uncertain=%t quantity=%d", name, completed, uncertain, quantity)
 	}
 
+	// The persisted receipt was created in fixture-alpha. Resolve that
+	// workspace from the fixture data rather than using DefaultWorkspaceID
+	// (the Home workspace), so the replay exercises the original receipt.
+	var fixtureWorkspaceID int64
+	if err := database.QueryRow("SELECT id FROM workspaces WHERE name = 'fixture-alpha'").Scan(&fixtureWorkspaceID); err != nil {
+		t.Fatalf("locate fixture-alpha workspace: %v", err)
+	}
+
 	// The persisted receipt must be a valid production-generated idempotency
 	// record: replaying the exact operation returns its original server ID and
 	// does not mutate the already-migrated database.
@@ -138,7 +146,7 @@ func TestStableDatabaseFixtureUsesApplicationMigrationPath(t *testing.T) {
 		ID: "22222222-2222-4222-8222-222222222222", Entity: "item", Action: "update",
 		EntityID: 1, Values: map[string]json.RawMessage{"completed": json.RawMessage("true")},
 	}
-	replayed, err := ApplyOfflineSync(DefaultWorkspaceID, OfflineSyncRequest{
+	replayed, err := ApplyOfflineSync(fixtureWorkspaceID, OfflineSyncRequest{
 		ClientID: fixtureClientID, Operations: []OfflineOperation{fixtureOperation},
 	}, nil)
 	if err != nil {
@@ -149,7 +157,7 @@ func TestStableDatabaseFixtureUsesApplicationMigrationPath(t *testing.T) {
 	}
 	conflicting := fixtureOperation
 	conflicting.Values = map[string]json.RawMessage{"completed": json.RawMessage("false")}
-	if _, err := ApplyOfflineSync(DefaultWorkspaceID, OfflineSyncRequest{
+	if _, err := ApplyOfflineSync(fixtureWorkspaceID, OfflineSyncRequest{
 		ClientID: fixtureClientID, Operations: []OfflineOperation{conflicting},
 	}, nil); err == nil {
 		t.Fatal("reusing fixture operation UUID with different payload unexpectedly succeeded")
