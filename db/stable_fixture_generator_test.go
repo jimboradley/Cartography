@@ -87,7 +87,7 @@ func TestWriteStableDatabaseFixture(t *testing.T) {
 	const fixtureWebhookPayload = `{"id":"11111111111111111111111111111111","event":"item.created","timestamp":"2026-01-01T00:00:00Z","data":{"item":{"id":1,"name":"fixture-alpha milk"}}}`
 	if _, err := DB.Exec(
 		"INSERT INTO webhook_outbox (event, payload, attempts, available_at, last_error, created_at) VALUES (?, ?, 2, 1767225600, ?, 1767225600)",
-		"item.created", fixtureWebhookPayload, "fixture-only prior delivery failure",
+		"item.created", []byte(fixtureWebhookPayload), "fixture-only prior delivery failure",
 	); err != nil {
 		t.Fatal(err)
 	}
