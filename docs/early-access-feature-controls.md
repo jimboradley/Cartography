@@ -142,7 +142,7 @@ Turning off a feature is not the same as rolling back the backend. If the candid
 | Kill switch enabled on a process | Every evaluation on that process returns stable; all instances must be drained/restarted/verified before traffic resumes |
 | Invalid non-empty kill-switch configuration | Process fails startup/readiness; it must not silently interpret malformed configuration as disabled |
 | Kill-switch state unknown or unverified for an instance | Instance is not ready and must not receive traffic or rejoin the serving pool |
-| Enrollment revoked during an in-flight operation | No subsequent early-access-only reads, writes, side effects, or output; remaining protected work is cancelled or terminated |
+| Enrollment revoked during an in-flight operation | A protected unit admitted before the disable commit may finish; the next admission check denies further protected units and remaining work is cancelled or terminated |
 | Per-user flag disabled | Stable on next evaluation; refresh/close stale websocket state |
 | Global kill switch enabled | Stable for every user |
 | User/workspace membership changes | No effect on enrollment |
