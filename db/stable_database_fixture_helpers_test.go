@@ -2,6 +2,7 @@ package db
 
 import (
 	"database/sql"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -120,12 +121,38 @@ func TestStableDatabaseFixtureUsesApplicationMigrationPath(t *testing.T) {
 	}
 
 	var name string
-	var completed, uncertain, quantity int
+	var completed, uncertain bool
+	var quantity int
 	if err := database.QueryRow("SELECT name, completed, uncertain, quantity FROM items WHERE id = 1").Scan(&name, &completed, &uncertain, &quantity); err != nil {
 		t.Fatal(err)
 	}
-	if name != "fixture-alpha milk" || completed != 1 || uncertain != 1 || quantity != 2 {
-		t.Fatalf("candidate startup changed baseline item unexpectedly: name=%q completed=%d uncertain=%d quantity=%d", name, completed, uncertain, quantity)
+	if name != "fixture-alpha milk" || !completed || !uncertain || quantity != 2 {
+		t.Fatalf("candidate startup changed baseline item unexpectedly: name=%q completed=%t uncertain=%t quantity=%d", name, completed, uncertain, quantity)
+	}
+
+	// The persisted receipt must be a valid production-generated idempotency
+	// record: replaying the exact operation returns its original server ID and
+	// does not mutate the already-migrated database.
+	const fixtureClientID = "11111111-1111-4111-8111-111111111111"
+	fixtureOperation := OfflineOperation{
+		ID: "22222222-2222-4222-8222-222222222222", Entity: "item", Action: "update",
+		EntityID: 1, Values: map[string]json.RawMessage{"completed": json.RawMessage("true")},
+	}
+	replayed, err := ApplyOfflineSync(DefaultWorkspaceID, OfflineSyncRequest{
+		ClientID: fixtureClientID, Operations: []OfflineOperation{fixtureOperation},
+	}, nil)
+	if err != nil {
+		t.Fatalf("replay fixture offline operation: %v", err)
+	}
+	if replayed.Changed || len(replayed.Results) != 1 || replayed.Results[0].ServerID != 1 {
+		t.Fatalf("fixture operation did not replay idempotently: %#v", replayed)
+	}
+	conflicting := fixtureOperation
+	conflicting.Values = map[string]json.RawMessage{"completed": json.RawMessage("false")}
+	if _, err := ApplyOfflineSync(DefaultWorkspaceID, OfflineSyncRequest{
+		ClientID: fixtureClientID, Operations: []OfflineOperation{conflicting},
+	}, nil); err == nil {
+		t.Fatal("reusing fixture operation UUID with different payload unexpectedly succeeded")
 	}
 
 	var workspaces int
