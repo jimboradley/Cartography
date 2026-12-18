@@ -119,6 +119,59 @@ func TestWriteStableDatabaseFixture(t *testing.T) {
 		t.Fatalf("verify deterministic fixture credential: %v", err)
 	}
 
+	// Assert the fixture's domain meaning before exporting it. These checks
+	// intentionally query persisted rows rather than trusting successful API
+	// return values: a reproducible but incomplete fixture is still incorrect.
+	assertCount := func(label, query string, args ...interface{}) {
+		t.Helper()
+		var count int
+		if err := DB.QueryRow(query, args...).Scan(&count); err != nil {
+			t.Fatalf("%s: count query failed: %v", label, err)
+		}
+		if count != 1 {
+			t.Fatalf("%s: got %d matching rows, want exactly 1", label, count)
+		}
+	}
+	assertCount("default Home workspace", "SELECT COUNT(*) FROM workspaces WHERE name = 'Home'")
+	assertCount("alpha workspace membership", "SELECT COUNT(*) FROM workspace_members WHERE workspace_id = ? AND user_id = ? AND role = 'owner'", alpha.workspace.ID, alpha.user.ID)
+	assertCount("beta workspace membership", "SELECT COUNT(*) FROM workspace_members WHERE workspace_id = ? AND user_id = ? AND role = 'owner'", beta.workspace.ID, beta.user.ID)
+	assertCount("alpha list belongs to alpha workspace", "SELECT COUNT(*) FROM lists WHERE id = ? AND workspace_id = ?", alpha.list.ID, alpha.workspace.ID)
+	assertCount("beta list belongs to beta workspace", "SELECT COUNT(*) FROM lists WHERE id = ? AND workspace_id = ?", beta.list.ID, beta.workspace.ID)
+	assertCount("alpha item relationship and state", "SELECT COUNT(*) FROM items i JOIN sections s ON s.id = i.section_id JOIN lists l ON l.id = s.list_id WHERE i.id = ? AND i.name = ? AND i.completed = TRUE AND i.uncertain = TRUE AND i.quantity = 2 AND l.workspace_id = ?", alpha.item.ID, alpha.item.Name, alpha.workspace.ID)
+	assertCount("beta item relationship", "SELECT COUNT(*) FROM items i JOIN sections s ON s.id = i.section_id JOIN lists l ON l.id = s.list_id WHERE i.id = ? AND l.workspace_id = ?", beta.item.ID, beta.workspace.ID)
+	assertCount("alpha session ownership", "SELECT COUNT(*) FROM sessions WHERE id = 'fixture-session-alpha' AND user_id = ? AND workspace_id = ? AND expires_at = 4102444800", alpha.user.ID, alpha.workspace.ID)
+	assertCount("alpha global item history", "SELECT COUNT(*) FROM item_history WHERE workspace_id = ? AND name = ? COLLATE NOCASE AND last_section_id = ?", alpha.workspace.ID, alpha.item.Name, alpha.section.ID)
+	assertCount("beta per-list item history", "SELECT COUNT(*) FROM item_list_history WHERE workspace_id = ? AND list_id = ? AND name = 'Oat milk' COLLATE NOCASE AND last_section_id = ?", beta.workspace.ID, beta.list.ID, beta.section.ID)
+	assertCount("offline temporary-ID mapping", "SELECT COUNT(*) FROM offline_entity_ids WHERE client_id = ? AND entity = 'item' AND temporary_id = -1 AND server_id = ?", fixtureClientID, alpha.item.ID)
+	assertCount("offline operation receipt", "SELECT COUNT(*) FROM offline_operations WHERE client_id = ? AND operation_id = ? AND request_hash = ? AND server_id = ?", fixtureClientID, fixtureOperation.ID, hex.EncodeToString(operationDigest[:]), alpha.item.ID)
+	assertCount("template belongs to alpha workspace", "SELECT COUNT(*) FROM templates WHERE id = ? AND workspace_id = ? AND name = 'Fixture pantry'", template.ID, alpha.workspace.ID)
+	assertCount("template child relationship", "SELECT COUNT(*) FROM template_items WHERE template_id = ? AND section_name = 'Dairy' AND name = 'Oat milk' AND description = 'Unsweetened'", template.ID)
+	assertCount("pending webhook outbox state", "SELECT COUNT(*) FROM webhook_outbox WHERE event = 'item.created' AND attempts = 2 AND available_at = 1767225600 AND last_error = 'fixture-only prior delivery failure' AND created_at = 1767225600")
+
+	var webhookPayload []byte
+	if err := DB.QueryRow("SELECT payload FROM webhook_outbox WHERE event = 'item.created'").Scan(&webhookPayload); err != nil {
+		t.Fatalf("read fixture webhook payload: %v", err)
+	}
+	var webhook struct {
+		ID        string `json:"id"`
+		Event     string `json:"event"`
+		Timestamp string `json:"timestamp"`
+		Data      struct {
+			Item struct {
+				ID   int64  `json:"id"`
+				Name string `json:"name"`
+			} `json:"item"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(webhookPayload, &webhook); err != nil {
+		t.Fatalf("decode fixture webhook payload: %v", err)
+	}
+	if webhook.ID != "11111111111111111111111111111111" || webhook.Event != "item.created" ||
+		webhook.Timestamp != "2026-01-01T00:00:00Z" || webhook.Data.Item.ID != alpha.item.ID ||
+		webhook.Data.Item.Name != alpha.item.Name {
+		t.Fatalf("fixture webhook payload does not describe alpha item: %#v", webhook)
+	}
+
 	// VACUUM INTO produces a self-contained SQLite database (not a WAL-dependent
 	// copy) suitable for checking into testdata and cloning in later tests.
 	if _, err := DB.Exec("VACUUM INTO ?", output); err != nil {
