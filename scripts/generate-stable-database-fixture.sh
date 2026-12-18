@@ -13,6 +13,7 @@ command -v python3 >/dev/null
 
 git -C "$ROOT" fetch --quiet origin "$BASELINE_SHA"
 git -C "$ROOT" worktree add --quiet --detach "$TMP/baseline" "$BASELINE_SHA"
+trap 'git -C "$ROOT" worktree remove --force "$TMP/baseline" >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
 
 # Fail closed if the lock metadata no longer describes the exact source tree
 # being used to generate the fixture.
@@ -35,8 +36,6 @@ if actual_version != expected_version:
         f"pinned commit contains {actual_version!r}"
     )
 PY
-
-trap 'git -C "$ROOT" worktree remove --force "$TMP/baseline" >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
 
 # Inject only the generator test into the historical checkout. Init(), all
 # migrations, and the test helpers are therefore taken from the pinned commit.
