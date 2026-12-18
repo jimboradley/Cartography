@@ -32,10 +32,10 @@ jobs:
         run: |
           cp testdata/database-baseline/stable-database.sql "$RUNNER_TEMP/stable-database-checked-in.sql"
           bash scripts/generate-stable-database-fixture.sh
-          cmp "$RUNNER_TEMP/stable-database-checked-in.sql" testdata/database-baseline/stable-database.sql
           cp testdata/database-baseline/stable-database.sql "$RUNNER_TEMP/stable-database-first.sql"
           bash scripts/generate-stable-database-fixture.sh
           cmp "$RUNNER_TEMP/stable-database-first.sql" testdata/database-baseline/stable-database.sql
+          cp testdata/database-baseline/stable-database.sql "$RUNNER_TEMP/stable-database-generated.sql"
 
       - name: Verify generated SQLite dump integrity
         run: |
@@ -44,9 +44,10 @@ jobs:
           import sqlite3
 
           database_path = os.path.join(os.environ["RUNNER_TEMP"], "stable-database.db")
+          fixture_path = os.path.join(os.environ["RUNNER_TEMP"], "stable-database-generated.sql")
           connection = sqlite3.connect(database_path)
           try:
-              with open("testdata/database-baseline/stable-database.sql", encoding="utf-8") as source:
+              with open(fixture_path, encoding="utf-8") as source:
                   connection.executescript(source.read())
               connection.execute("PRAGMA foreign_keys=ON")
               result = connection.execute("PRAGMA integrity_check").fetchone()[0]
@@ -59,10 +60,18 @@ jobs:
               connection.close()
           PY
 
-      - name: Upload generated SQL fixture
+      - name: Upload freshly generated SQL fixture
         uses: actions/upload-artifact@v4
         with:
           name: stable-database-fixture
-          path: testdata/database-baseline/stable-database.sql
+          path: ${{ runner.temp }}/stable-database-generated.sql
           if-no-files-found: error
           retention-days: 7
+
+      - name: Verify checked-in fixture matches generated output
+        run: |
+          if ! cmp -s "$RUNNER_TEMP/stable-database-checked-in.sql" "$RUNNER_TEMP/stable-database-generated.sql"; then
+            echo "Checked-in fixture differs from freshly generated output:"
+            diff -u "$RUNNER_TEMP/stable-database-checked-in.sql" "$RUNNER_TEMP/stable-database-generated.sql" || true
+            exit 1
+          fi
