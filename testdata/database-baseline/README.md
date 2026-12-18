@@ -28,9 +28,7 @@ Run from a checkout with the pinned commit available from the configured
 bash scripts/generate-stable-database-fixture.sh
 ```
 
-The script fetches the exact locked commit, creates a detached worktree, injects
-the small generator test, and runs that revision's own `db.Init()` and
-migration code. It then exports the resulting self-contained database to
+The script fetches the exact locked commit, creates a detached worktree, verifies that the checkout SHA and its `VERSION` file agree with `baseline.json`, injects the small generator test, and runs that revision's own `db.Init()` and migration code. It then exports the resulting self-contained database to
 `stable-database.sql`. Generation therefore requires the historical commit to
 remain fetchable from `origin`; normal application builds and tests that load
 the checked-in SQL fixture do not need network access or historical Git
@@ -63,10 +61,23 @@ Review the SQL diff and the baseline lock metadata together whenever refreshing.
 
 ## Use in tests
 
-Tests should load this SQL into a fresh temporary SQLite database, then run the
-candidate startup/migration path against that copy. Never mutate the checked-in
-fixture in place. Cross-version read/write assertions and CI enforcement are
-handled by the follow-on work items #80 and #81. Passing fixture-generation,
+The Go test helpers in `db/stable_database_fixture_helpers_test.go` provide the
+supported entry points:
+
+- `loadStableDatabaseFixture(t)` loads the SQL into a new temporary SQLite
+  database and returns its path without running candidate migrations.
+- `stableFixtureColumns(t, db, table)` inspects the fixture schema.
+- `initStableDatabaseFixture(t)` loads an isolated copy and invokes the
+  application's normal `Init()` startup path, including its candidate
+  migrations. The helper registers database cleanup with the test.
+
+Each call creates a distinct database. Never mutate the checked-in fixture in
+place. The helper tests verify copy isolation, schema inspection, and that
+candidate startup preserves representative baseline records.
+
+Issue #80 owns the broader cross-version read/write, offline-sync, template,
+and webhook behavioral assertions. Issue #81 owns the release-gating CI
+integration. Passing fixture-generation,
 SQLite integrity, or foreign-key checks alone does **not** establish that a
 candidate can safely migrate the database; those compatibility assertions are
 the responsibility of #80 and #81.
