@@ -54,15 +54,14 @@ INSERT INTO "lists" VALUES(1,'fixture-alpha list',0,0,'2026-01-01 00:00:00',1767
 INSERT INTO "lists" VALUES(2,'fixture-beta list',0,0,'2026-01-01 00:00:00',1767225600,'🛒',1,'manual',3);
 INSERT INTO "lists" VALUES(3,'Weekend',1,0,'2026-01-01 00:00:00',1767225600,'🛒',1,'manual',2);
 CREATE TABLE offline_entity_ids (
-INSERT INTO "offline_entity_ids" VALUES('11111111-1111-4111-8111-111111111111','item',-1,1);
 		client_id TEXT NOT NULL,
 		entity TEXT NOT NULL,
 		temporary_id INTEGER NOT NULL,
 		server_id INTEGER NOT NULL,
 		PRIMARY KEY (client_id, entity, temporary_id)
 	);
+INSERT INTO "offline_entity_ids" VALUES('11111111-1111-4111-8111-111111111111','item',-1,1);
 CREATE TABLE offline_operations (
-INSERT INTO "offline_operations" VALUES('11111111-1111-4111-8111-111111111111','fixture-operation-alpha','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',1,1767225600);
 		client_id TEXT NOT NULL,
 		operation_id TEXT NOT NULL,
 		request_hash TEXT NOT NULL,
@@ -70,6 +69,7 @@ INSERT INTO "offline_operations" VALUES('11111111-1111-4111-8111-111111111111','
 		created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
 		PRIMARY KEY (client_id, operation_id)
 	);
+INSERT INTO "offline_operations" VALUES('11111111-1111-4111-8111-111111111111','fixture-operation-alpha','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',1,1767225600);
 CREATE TABLE sections (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		name TEXT NOT NULL,
@@ -95,7 +95,6 @@ CREATE TABLE single_user_credentials (
 		);
 INSERT INTO "single_user_credentials" VALUES(1,NULL,0,1767225600);
 CREATE TABLE template_items (
-INSERT INTO "template_items" VALUES(1,1,'Dairy','Oat milk','Unsweetened',0,'2026-01-01 00:00:00');
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			template_id INTEGER NOT NULL,
 			section_name TEXT NOT NULL,
@@ -106,7 +105,6 @@ INSERT INTO "template_items" VALUES(1,1,'Dairy','Oat milk','Unsweetened',0,'2026
 			FOREIGN KEY (template_id) REFERENCES templates(id) ON DELETE CASCADE
 		);
 CREATE TABLE templates (
-INSERT INTO "templates" VALUES(1,'Fixture pantry','Representative saved list',0,'2026-01-01 00:00:00',1767225600,2);
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			name TEXT NOT NULL,
 			description TEXT DEFAULT '',
@@ -125,7 +123,6 @@ CREATE TABLE users (
 INSERT INTO "users" VALUES(1,'fixture-alpha-user','fixture-alpha','$2a$10$5UKwaDayGTf8h21XKAyXZ.O0DUj5ZNRItMNihGpcUVWFglFPiVHtm',0,1767225600);
 INSERT INTO "users" VALUES(2,'fixture-beta-user','fixture-beta','$2a$10$5UKwaDayGTf8h21XKAyXZ.O0DUj5ZNRItMNihGpcUVWFglFPiVHtm',0,1767225600);
 CREATE TABLE webhook_outbox (
-INSERT INTO "webhook_outbox" VALUES(1,'item.created',X'7b226964223a223131313131313131313131313131313131313131313131313131313131313131222c226576656e74223a226974656d2e63726561746564222c2274696d657374616d70223a22323032362d30312d30315430303a30303a30305a222c2264617461223a7b226974656d223a7b226964223a312c226e616d65223a22666978747572652d616c706861206d696c6b227d7d7d',2,1767225600,'fixture-only prior delivery failure',1767225600);
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		event TEXT NOT NULL,
 		payload BLOB NOT NULL,
@@ -134,6 +131,9 @@ INSERT INTO "webhook_outbox" VALUES(1,'item.created',X'7b226964223a2231313131313
 		last_error TEXT DEFAULT '',
 		created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
 	);
+INSERT INTO "templates" VALUES(1,'Fixture pantry','Representative saved list',0,'2026-01-01 00:00:00',1767225600,2);
+INSERT INTO "template_items" VALUES(1,1,'Dairy','Oat milk','Unsweetened',0,'2026-01-01 00:00:00');
+INSERT INTO "webhook_outbox" VALUES(1,'item.created',X'7b226964223a223131313131313131313131313131313131313131313131313131313131313131222c226576656e74223a226974656d2e63726561746564222c2274696d657374616d70223a22323032362d30312d30315430303a30303a30305a222c2264617461223a7b226974656d223a7b226964223a312c226e616d65223a22666978747572652d616c706861206d696c6b227d7d7d',2,1767225600,'fixture-only prior delivery failure',1767225600);
 CREATE TABLE workspace_members (
 			workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
 			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
