@@ -22,6 +22,7 @@ CREATE TABLE item_list_history (
 		FOREIGN KEY (list_id) REFERENCES lists(id) ON DELETE CASCADE,
 		FOREIGN KEY (last_section_id) REFERENCES sections(id) ON DELETE CASCADE
 	);
+INSERT INTO "offline_entity_ids" VALUES('11111111-1111-4111-8111-111111111111','item',-1,1);
 INSERT INTO "item_list_history" VALUES(3,2,'Oat milk',4,1767225600);
 CREATE TABLE item_list_history_migrations (
 		name TEXT PRIMARY KEY,
@@ -60,7 +61,6 @@ CREATE TABLE offline_entity_ids (
 		server_id INTEGER NOT NULL,
 		PRIMARY KEY (client_id, entity, temporary_id)
 	);
-INSERT INTO "offline_entity_ids" VALUES('11111111-1111-4111-8111-111111111111','item',-1,1);
 CREATE TABLE offline_operations (
 		client_id TEXT NOT NULL,
 		operation_id TEXT NOT NULL,
@@ -104,6 +104,7 @@ CREATE TABLE template_items (
 			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 			FOREIGN KEY (template_id) REFERENCES templates(id) ON DELETE CASCADE
 		);
+INSERT INTO "template_items" VALUES(1,1,'Dairy','Oat milk','Unsweetened',0,'2026-01-01 00:00:00');
 CREATE TABLE templates (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			name TEXT NOT NULL,
@@ -112,6 +113,7 @@ CREATE TABLE templates (
 			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 			updated_at INTEGER DEFAULT (strftime('%s', 'now'))
 		, workspace_id INTEGER NOT NULL DEFAULT 1);
+INSERT INTO "templates" VALUES(1,'Fixture pantry','Representative saved list',0,'2026-01-01 00:00:00',1767225600,2);
 CREATE TABLE users (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			username TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -131,8 +133,6 @@ CREATE TABLE webhook_outbox (
 		last_error TEXT DEFAULT '',
 		created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
 	);
-INSERT INTO "templates" VALUES(1,'Fixture pantry','Representative saved list',0,'2026-01-01 00:00:00',1767225600,2);
-INSERT INTO "template_items" VALUES(1,1,'Dairy','Oat milk','Unsweetened',0,'2026-01-01 00:00:00');
 INSERT INTO "webhook_outbox" VALUES(1,'item.created',X'7b226964223a223131313131313131313131313131313131313131313131313131313131313131222c226576656e74223a226974656d2e63726561746564222c2274696d657374616d70223a22323032362d30312d30315430303a30303a30305a222c2264617461223a7b226974656d223a7b226964223a312c226e616d65223a22666978747572652d616c706861206d696c6b227d7d7d',2,1767225600,'fixture-only prior delivery failure',1767225600);
 CREATE TABLE workspace_members (
 			workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
