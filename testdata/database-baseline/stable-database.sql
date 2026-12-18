@@ -22,7 +22,6 @@ CREATE TABLE item_list_history (
 		FOREIGN KEY (list_id) REFERENCES lists(id) ON DELETE CASCADE,
 		FOREIGN KEY (last_section_id) REFERENCES sections(id) ON DELETE CASCADE
 	);
-INSERT INTO "offline_entity_ids" VALUES('11111111-1111-4111-8111-111111111111','item',-1,1);
 INSERT INTO "item_list_history" VALUES(3,2,'Oat milk',4,1767225600);
 CREATE TABLE item_list_history_migrations (
 		name TEXT PRIMARY KEY,
@@ -61,6 +60,7 @@ CREATE TABLE offline_entity_ids (
 		server_id INTEGER NOT NULL,
 		PRIMARY KEY (client_id, entity, temporary_id)
 	);
+INSERT INTO "offline_entity_ids" VALUES('11111111-1111-4111-8111-111111111111','item',-1,1);
 CREATE TABLE offline_operations (
 		client_id TEXT NOT NULL,
 		operation_id TEXT NOT NULL,
