@@ -1,6 +1,9 @@
 package db
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -53,11 +56,19 @@ func TestWriteStableDatabaseFixture(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
+	fixtureOperation := OfflineOperation{
+		ID: "fixture-operation-alpha", Entity: "item", Action: "update",
+		EntityID: alpha.item.ID,
+		Values: map[string]json.RawMessage{"completed": json.RawMessage("true")},
+	}
+	encodedOperation, err := json.Marshal(fixtureOperation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	operationDigest := sha256.Sum256(encodedOperation)
 	if _, err := DB.Exec(
 		"INSERT INTO offline_operations (client_id, operation_id, request_hash, server_id) VALUES (?, ?, ?, ?)",
-		fixtureClientID, "fixture-operation-alpha",
-		"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		alpha.item.ID,
+		fixtureClientID, fixtureOperation.ID, hex.EncodeToString(operationDigest[:]), alpha.item.ID,
 	); err != nil {
 		t.Fatal(err)
 	}
