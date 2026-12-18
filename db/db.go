@@ -11,7 +11,7 @@ import (
 
 var DB *sql.DB
 
-func Init() {
+func Init() error {
 	dbPath := os.Getenv("DB_PATH")
 	if dbPath == "" {
 		dbPath = "./shopping.db"
@@ -21,7 +21,7 @@ func Init() {
 	dir := filepath.Dir(dbPath)
 	if dir != "." && dir != "" {
 		if err := os.MkdirAll(dir, 0700); err != nil {
-			log.Fatal("Failed to create database directory:", err)
+			return fmt.Errorf("create database directory %q: %w", dir, err)
 		}
 	}
 
@@ -29,12 +29,14 @@ func Init() {
 	// Enable WAL mode and foreign keys for better concurrency
 	DB, err = sql.Open("sqlite3", dbPath+"?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000")
 	if err != nil {
-		log.Fatal("Failed to connect to database:", err)
+		return fmt.Errorf("open database %q: %w", dbPath, err)
 	}
 
 	// Test connection
 	if err = DB.Ping(); err != nil {
-		log.Fatal("Failed to ping database:", err)
+		DB.Close()
+		DB = nil
+		return fmt.Errorf("connect to database %q: %w", dbPath, err)
 	}
 
 	// SQLite serializes writes; limit pool to 1 to avoid SQLITE_BUSY errors
@@ -42,6 +44,13 @@ func Init() {
 	DB.SetMaxOpenConns(1)
 	DB.SetMaxIdleConns(1)
 	DB.SetConnMaxLifetime(0)
+
+	// Check compatibility before allowing schema changes.
+	if err = checkDatabaseCompatibility(DB); err != nil {
+		DB.Close()
+		DB = nil
+		return err
+	}
 
 	// Enable WAL mode explicitly (in case pragma wasn't applied via connection string)
 	_, err = DB.Exec("PRAGMA journal_mode=WAL")
@@ -55,10 +64,20 @@ func Init() {
 		log.Println("Warning: Could not set busy timeout:", err)
 	}
 
-	// Create tables
+	// Run legacy migrations, validate their result, then publish the version.
 	createTables()
-
-	log.Println("Database initialized successfully (WAL mode)")
+	if err = validateCurrentSchema(DB); err != nil {
+		DB.Close()
+		DB = nil
+		return fmt.Errorf("database migration did not produce a supported schema: %w", err)
+	}
+	if err = writeSchemaVersion(DB, CurrentSchemaVersion); err != nil {
+		DB.Close()
+		DB = nil
+		return fmt.Errorf("record database schema version %d: %w", CurrentSchemaVersion, err)
+	}
+	log.Printf("Database initialized successfully (WAL mode, schema version %d)", CurrentSchemaVersion)
+	return nil
 }
 
 func createTables() {
