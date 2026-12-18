@@ -170,4 +170,7 @@ INSERT INTO "sqlite_sequence" VALUES('sections',5);
 INSERT INTO "sqlite_sequence" VALUES('users',2);
 INSERT INTO "sqlite_sequence" VALUES('lists',3);
 INSERT INTO "sqlite_sequence" VALUES('items',2);
+INSERT INTO "sqlite_sequence" VALUES('templates',1);
+INSERT INTO "sqlite_sequence" VALUES('template_items',1);
+INSERT INTO "sqlite_sequence" VALUES('webhook_outbox',1);
 COMMIT;
