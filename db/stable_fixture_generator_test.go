@@ -21,7 +21,7 @@ func TestWriteStableDatabaseFixture(t *testing.T) {
 
 	// The baseline includes the default Home workspace plus two independent
 	// households with representative users, memberships, lists, sections,
-	// items, and autocomplete history.
+	// items, history, offline-sync state, templates, and a pending webhook.
 	alpha := newHousehold(t, "fixture-alpha")
 	beta := newHousehold(t, "fixture-beta")
 
@@ -41,6 +41,43 @@ func TestWriteStableDatabaseFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := CreateUserSession("fixture-session-alpha", 4102444800, alpha.user.ID, alpha.workspace.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Preserve representative offline-sync receipts and temporary-ID mappings.
+	// These are intentionally synthetic and isolated to the fixture client.
+	const fixtureClientID = "11111111-1111-4111-8111-111111111111"
+	if _, err := DB.Exec(
+		"INSERT INTO offline_entity_ids (client_id, entity, temporary_id, server_id) VALUES (?, 'item', -1, ?)",
+		fixtureClientID, alpha.item.ID,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DB.Exec(
+		"INSERT INTO offline_operations (client_id, operation_id, request_hash, server_id) VALUES (?, ?, ?, ?)",
+		fixtureClientID, "fixture-operation-alpha",
+		"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		alpha.item.ID,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	// Seed a real template and child row through the application's database API.
+	template, err := CreateTemplate(alpha.workspace.ID, "Fixture pantry", "Representative saved list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AddTemplateItem(template.ID, "Dairy", "Oat milk", "Unsweetened"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Keep a pending event in the durable outbox. Its envelope matches the
+	// webhook package's Event contract; the dispatcher is not started here.
+	const fixtureWebhookPayload = `{"id":"11111111111111111111111111111111","event":"item.created","timestamp":"2026-01-01T00:00:00Z","data":{"item":{"id":1,"name":"fixture-alpha milk"}}}`
+	if _, err := DB.Exec(
+		"INSERT INTO webhook_outbox (event, payload, attempts, available_at, last_error, created_at) VALUES (?, ?, 2, 1767225600, ?, 1767225600)",
+		"item.created", fixtureWebhookPayload, "fixture-only prior delivery failure",
+	); err != nil {
 		t.Fatal(err)
 	}
 
