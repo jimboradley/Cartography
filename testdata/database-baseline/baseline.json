@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "baseline_ref": "acf783711610d726db7b4b640def15715282a947",
+  "baseline_branch": "main",
+  "baseline_version": "0.1.0",
+  "selected_at": "2026-12-18",
+  "selection": "Latest commit on the repository default branch when issue #79 implementation began.",
+  "fixture": "stable-database.sql",
+  "generator": "scripts/generate-stable-database-fixture.sh"
+}
