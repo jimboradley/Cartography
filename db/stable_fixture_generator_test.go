@@ -1,8 +1,6 @@
 package db
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -57,20 +55,20 @@ func TestWriteStableDatabaseFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixtureOperation := OfflineOperation{
-		ID: "fixture-operation-alpha", Entity: "item", Action: "update",
+		ID: "22222222-2222-4222-8222-222222222222", Entity: "item", Action: "update",
 		EntityID: alpha.item.ID,
 		Values: map[string]json.RawMessage{"completed": json.RawMessage("true")},
 	}
-	encodedOperation, err := json.Marshal(fixtureOperation)
+	// Seed the receipt through the same production sync path that validates
+	// UUIDs, fingerprints the request, and atomically persists the receipt.
+	fixtureSync, err := ApplyOfflineSync(alpha.workspace.ID, OfflineSyncRequest{
+		ClientID: fixtureClientID, Operations: []OfflineOperation{fixtureOperation},
+	}, nil)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("seed fixture offline operation through ApplyOfflineSync: %v", err)
 	}
-	operationDigest := sha256.Sum256(encodedOperation)
-	if _, err := DB.Exec(
-		"INSERT INTO offline_operations (client_id, operation_id, request_hash, server_id) VALUES (?, ?, ?, ?)",
-		fixtureClientID, fixtureOperation.ID, hex.EncodeToString(operationDigest[:]), alpha.item.ID,
-	); err != nil {
-		t.Fatal(err)
+	if len(fixtureSync.Results) != 1 || fixtureSync.Results[0].ServerID != alpha.item.ID {
+		t.Fatalf("unexpected fixture offline sync result: %#v", fixtureSync)
 	}
 
 	// Seed a real template and child row through the application's database API.
@@ -143,7 +141,7 @@ func TestWriteStableDatabaseFixture(t *testing.T) {
 	assertCount("alpha global item history", "SELECT COUNT(*) FROM item_history WHERE workspace_id = ? AND name = ? COLLATE NOCASE AND last_section_id = ?", alpha.workspace.ID, alpha.item.Name, alpha.section.ID)
 	assertCount("beta per-list item history", "SELECT COUNT(*) FROM item_list_history WHERE workspace_id = ? AND list_id = ? AND name = 'Oat milk' COLLATE NOCASE AND last_section_id = ?", beta.workspace.ID, beta.list.ID, beta.section.ID)
 	assertCount("offline temporary-ID mapping", "SELECT COUNT(*) FROM offline_entity_ids WHERE client_id = ? AND entity = 'item' AND temporary_id = -1 AND server_id = ?", fixtureClientID, alpha.item.ID)
-	assertCount("offline operation receipt", "SELECT COUNT(*) FROM offline_operations WHERE client_id = ? AND operation_id = ? AND request_hash = ? AND server_id = ?", fixtureClientID, fixtureOperation.ID, hex.EncodeToString(operationDigest[:]), alpha.item.ID)
+	assertCount("offline operation receipt", "SELECT COUNT(*) FROM offline_operations WHERE client_id = ? AND operation_id = ? AND server_id = ?", fixtureClientID, fixtureOperation.ID, alpha.item.ID)
 	assertCount("template belongs to alpha workspace", "SELECT COUNT(*) FROM templates WHERE id = ? AND workspace_id = ? AND name = 'Fixture pantry'", template.ID, alpha.workspace.ID)
 	assertCount("template child relationship", "SELECT COUNT(*) FROM template_items WHERE template_id = ? AND section_name = 'Dairy' AND name = 'Oat milk' AND description = 'Unsweetened'", template.ID)
 	assertCount("pending webhook outbox state", "SELECT COUNT(*) FROM webhook_outbox WHERE event = 'item.created' AND attempts = 2 AND available_at = 1767225600 AND last_error = 'fixture-only prior delivery failure' AND created_at = 1767225600")
