@@ -71,9 +71,15 @@ For a normal authenticated multi-user browser request:
 4. It loads the user's flag from `user_feature_flags`.
 5. It returns enabled only when the user ID is present, the feature key is recognized, the row exists with `enabled = 1`, the database lookup succeeds, and the kill switch is not active.
 
-Missing identity, missing row, unknown key, invalid value, or lookup error must never grant early access. On a flag-store error, the request must use the stable path (or return a safe service error if the endpoint cannot safely provide its stable behavior); it must not silently proceed down the early-access path.
+Missing identity, missing row, unknown key, invalid value, or lookup error must never grant early access. Apply this exact failure rule:
 
-Every server behavior that is not safe for stable users must enforce the capability at its boundary: handlers, service operations, and any relevant websocket message handlers. Hiding a button or route in the browser is not an authorization or compatibility boundary. A client cannot activate a capability by changing HTML, JavaScript state, request parameters, or local storage.
+- Continue through the stable implementation only when that implementation can safely and completely serve the request without knowing the flag state.
+- Otherwise, return an appropriate service error (for example, HTTP 503 for a temporarily unavailable flag store). Do not guess, partially execute, or silently select the early-access path.
+- Treat malformed stored values and database read errors exactly like an unavailable flag store. Log the failure without exposing internals or secrets.
+
+Do not cache capability evaluations in the initial implementation. Read the authoritative flag state for each evaluation. This avoids stale enrollment after revocation and keeps the kill switch independent of cached positive results. If caching is introduced later, it requires a separate design decision specifying a strict maximum TTL, cross-instance invalidation on every flag change, and a kill-switch check that cannot be bypassed by a cached result.
+
+Every server behavior that is not safe for stable users must enforce the capability at its boundary: handlers, service operations, and relevant websocket inbound and outbound message handlers. Hiding a button or route in the browser is not an authorization or compatibility boundary. A client cannot activate a capability by changing HTML, JavaScript state, request parameters, or local storage.
 
 ### Frontend presentation
 
@@ -96,14 +102,18 @@ Enrollment is an explicit administrator action against one existing account. The
 - Only a global administrator (`users.is_admin`) may enable or disable another user's early-access flag.
 - Workspace owners/members do not gain flag-management authority merely by owning or sharing a workspace.
 - Do not offer self-service enrollment in the first iteration.
-- Disabling a user's flag takes effect on the next capability evaluation/request. Long-lived websocket connections must re-evaluate or be closed/refreshed when the flag changes; do not leave a stale early-access session active indefinitely.
+- Disabling a user's flag takes effect on the next capability evaluation. Do not store a positive capability snapshot for the lifetime of a WebSocket. Re-evaluate the authenticated user's capability against the database before every inbound message that invokes early-access behavior and before sending any early-access-only outbound event or payload. If the flag is disabled, immediately stop early-access behavior and close the connection with a documented policy close code (or force a reconnect into the stable session); never continue using the capability from the connection handshake. If the flag lookup fails, suppress early-access behavior and close the connection when its stable behavior cannot safely continue.
+- The flag mutation must commit before revocation is considered complete. Because each message/send boundary re-reads authoritative state and evaluations are not cached, this also covers connections handled by another backend process; no process-local socket registry is the sole revocation mechanism. A local registry may be used only as an optimization to proactively close sockets.
+- The enrollment mutation endpoint must independently authenticate the actor and verify `users.is_admin` server-side for every request. Never rely on the visibility or disabled state of the admin UI.
 - The first intended participant can be explicitly enabled by an administrator after the backend and compatibility gates are deployed. No user is opted in by default, including existing administrators.
 
-Flag changes should record `updated_at` and `updated_by_user_id`. A separate audit-log subsystem is not required for this first iteration; administrative changes should still be visible in normal application logs without logging secrets.
+Flag changes must update `enabled`, `updated_at`, and `updated_by_user_id` in one database transaction/atomic upsert. The `DEFAULT` on `updated_at` only covers initial insertion; every subsequent enable or disable must explicitly set `updated_at` (UTC Unix seconds) and the authenticated administrator's ID. The mutation must not leave the flag value changed while its metadata remains stale, or vice versa. A separate audit-log subsystem is not required for this first iteration; administrative changes should still be visible in normal application logs without logging secrets.
 
 ## Emergency disable and rollback
 
-Provide an operator-controlled global kill switch, `EARLY_ACCESS_KILL_SWITCH=true`, read by the backend. It is off by default; when true, every user evaluates as stable regardless of stored flags. The switch must be checked server-side on every evaluation and must not require a database migration or a flag-table write. Changing the setting requires the normal application configuration/restart procedure.
+Provide an operator-controlled global kill switch, `EARLY_ACCESS_KILL_SWITCH`, read once at process startup. Only the literal value `true` (case-insensitive after trimming) enables it; unset, empty, or any other value means disabled. The switch is off by default. The evaluator checks the process's effective switch value on every evaluation, before consulting the user's flag, and a true value always returns stable. The switch must not require a database migration or a flag-table write and must never be masked by cached state (the initial implementation has no capability cache).
+
+This is a startup-snapshotted environment setting, not a dynamically reloaded value. The emergency runbook must therefore: (1) remove/drain all backend instances from serving traffic; (2) set `EARLY_ACCESS_KILL_SWITCH=true` for every instance; (3) restart every instance; (4) verify from each instance's readiness/diagnostic output that the effective switch is enabled; and only then (5) restore traffic. Do not use a rolling restart that leaves old instances serving requests while new instances have the switch enabled. If the deployment cannot drain and verify all instances as a group, the operator must keep the service out of rotation until every instance is confirmed safe. Document the exact platform-specific commands in deployment documentation.
 
 This gives two independent controls:
 
@@ -124,7 +134,10 @@ Turning off a feature is not the same as rolling back the backend. If the candid
 | Single-user shared-password session | Stable |
 | Authentication disabled | Stable |
 | API bearer token without delegated user identity | Stable |
-| Flag database unavailable or malformed value | Never early access; stable-safe fallback or safe error |
+| Flag database unavailable or malformed value | Stable path only if independently safe; otherwise service error; never early access |
+| Flag lookup fails during WebSocket use | Suppress early-access behavior; close connection if stable continuation is unsafe |
+| Per-user flag changed while WebSocket is connected | Re-read before each gated inbound/outbound operation; no stale handshake capability |
+| Kill switch enabled on a process | Every evaluation on that process returns stable; all instances must be drained/restarted/verified before traffic resumes |
 | Per-user flag disabled | Stable on next evaluation; refresh/close stale websocket state |
 | Global kill switch enabled | Stable for every user |
 | User/workspace membership changes | No effect on enrollment |
@@ -135,7 +148,7 @@ This issue defines the design; it does not add the table, UI, or feature gates. 
 
 1. **#73 — schema versioning/startup compatibility:** establish the migration/versioning mechanism before adding the flag table to production.
 2. **#74 — expand/contract policy:** document and enforce the migration rules that keep the current stable build compatible.
-3. **#84 — Implement user-scoped early-access feature controls:** add the table and DB operations; implement the centralized server evaluator and kill switch; expose read-only capabilities to browser/websocket bootstrap; add admin-only enrollment controls; enforce gates at server boundaries; add tests for the failure matrix and stale sessions.
+3. **#84 — Implement user-scoped early-access feature controls:** add the table and DB operations; implement the centralized server evaluator and kill switch; expose read-only capabilities to browser/websocket bootstrap; add admin-only enrollment controls; enforce gates at server boundaries; add tests for the failure matrix, live WebSocket revocation, kill-switch startup/instance behavior, atomic metadata updates, and database failures. Verify that SQLite foreign-key enforcement (`PRAGMA foreign_keys = ON`) is enabled on every connection/pool connection used by the application, not merely on one initialization connection. Add a test that deleting a user cascades to their feature-flag rows and that the `updated_by_user_id` deletion behavior is correct.
 4. **#75 and its children #79–#81:** use the stable fixture and cross-version compatibility suite to prove that the new schema and candidate behavior remain safe for the stable compatibility target.
 5. **#76–#78:** complete promotion, incompatible-change, and HA isolation/recovery procedures before enabling production enrollment.
 
@@ -147,5 +160,5 @@ Do not enable any production early-access account until the required schema, com
 - Per-user, not per-workspace enrollment: dedicated `user_id` key and explicit workspace rejection.
 - Stable default: absent/invalid identity or preference always resolves to stable.
 - Server/frontend responsibilities: server evaluator is authoritative; frontend capabilities are presentation-only.
-- Enable/disable/emergency rollback: administrator toggle, per-user disable, and global kill switch are defined.
+- Enable/disable/emergency rollback: administrator toggle, per-user disable, and a startup-snapshotted global kill switch with an all-instances drain/restart/verify procedure are defined.
 - Dependencies and follow-on work: implementation sequence and prerequisites are listed above.
