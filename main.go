@@ -44,7 +44,9 @@ func main() {
 	}
 
 	// Initialize database
-	db.Init()
+	if err := db.Init(); err != nil {
+		log.Fatalf("Failed to initialize database safely: %v", err)
+	}
 	defer db.Close()
 
 	if err := webhook.ConfigureFromEnv(db.DB); err != nil {
