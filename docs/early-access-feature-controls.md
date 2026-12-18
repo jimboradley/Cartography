@@ -135,7 +135,7 @@ This issue defines the design; it does not add the table, UI, or feature gates. 
 
 1. **#73 — schema versioning/startup compatibility:** establish the migration/versioning mechanism before adding the flag table to production.
 2. **#74 — expand/contract policy:** document and enforce the migration rules that keep the current stable build compatible.
-3. **Feature-control implementation (follow-on issue):** add the table and DB operations; implement the centralized server evaluator and kill switch; expose read-only capabilities to browser/websocket bootstrap; add admin-only enrollment controls; enforce gates at server boundaries; add tests for the failure matrix and stale sessions.
+3. **#84 — Implement user-scoped early-access feature controls:** add the table and DB operations; implement the centralized server evaluator and kill switch; expose read-only capabilities to browser/websocket bootstrap; add admin-only enrollment controls; enforce gates at server boundaries; add tests for the failure matrix and stale sessions.
 4. **#75 and its children #79–#81:** use the stable fixture and cross-version compatibility suite to prove that the new schema and candidate behavior remain safe for the stable compatibility target.
 5. **#76–#78:** complete promotion, incompatible-change, and HA isolation/recovery procedures before enabling production enrollment.
 
