@@ -1,0 +1,151 @@
+# User-scoped stable and early-access feature controls
+
+**Status:** Proposed design  
+**Related:** [Epic #71](https://github.com/jimboradley/Cartography/issues/71), [design issue #72](https://github.com/jimboradley/Cartography/issues/72)
+
+## Decision summary
+
+Cartography will expose early-access functionality through **server-evaluated, account-scoped capabilities**. A user's preference is attached to the authenticated Cartography user account, never to a workspace, list, browser, device, or shared session.
+
+Stable is the default and the only experience when identity or flag state cannot be established. A single production backend continues to serve every user. Early access changes which explicitly gated capabilities that backend exposes; it does not select a different backend build or authorize a different database schema.
+
+The first release should support one coarse-grained capability, `early_access`. Keep the storage and evaluation model extensible to a small allowlist of future capabilities, but do not introduce percentage rollouts, cohorts, experiments, targeting rules, or a general-purpose flag-management platform.
+
+## Current identity and authentication model
+
+The current application has two distinct operating modes:
+
+- With `MULTI_USER=true` (and authentication enabled), accounts are stored in `users`. The user record has a stable integer primary key, username, display name, and global `is_admin` bit. Workspaces are separate shared-resource containers; membership and owner/member role are represented by `workspace_members`.
+- Without multi-user mode, the application uses a persisted shared single-user password. A session authenticates access to the installation but does not identify a distinct person.
+
+The `sessions` table stores a session ID and expiry. The workspace migration adds nullable `user_id` and `workspace_id` columns. Multi-user login creates a user session with both IDs; single-user login creates a session without a user ID. The authentication middleware loads the session and places it in request-local context. The current account/workspace helpers therefore provide a reliable account identity only for authenticated multi-user sessions.
+
+Important boundaries:
+
+- **Workspace is not identity.** Several people can share one workspace, and one user can belong to several workspaces. A workspace-level flag would expose early access to everyone in a household and is explicitly rejected.
+- **Single-user mode has no person-level identity.** It must remain stable-only; do not infer identity from the shared password, cookie, IP address, or device.
+- **Authentication-disabled mode has no authenticated user identity.** It must remain stable-only.
+- **The REST API's static bearer-token authentication identifies an integration, not a user account.** API-token requests remain stable-only unless a future, separately designed user-delegation mechanism is added.
+- Background workers and webhook delivery have no interactive user identity. They remain stable-only unless a future job explicitly carries a trusted initiating user identity and is designed to honor user capabilities.
+- Existing workspace membership/role and global administrator status are authorization concepts, not early-access enrollment.
+
+This makes the existing multi-user `sessions.user_id` the correct identity anchor. No new identity provider or user/workspace redesign is required.
+
+## Preference and flag model
+
+Use a dedicated table rather than adding feature-specific columns to `users`:
+
+```sql
+CREATE TABLE user_feature_flags (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    feature_key TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
+    updated_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
+    updated_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    PRIMARY KEY (user_id, feature_key)
+);
+```
+
+Design rules:
+
+1. The subject is always `user_id`; never `workspace_id`.
+2. No row means disabled. An explicit `enabled = 0` also means disabled. Only an explicit `enabled = 1` for a recognized key enables a capability.
+3. The initial recognized key is `early_access`. Feature keys are defined in server code (an allowlist), not accepted as arbitrary client-controlled values.
+4. The table is intentionally small. Do not add rollout percentages, groups, rule expressions, or per-workspace overrides.
+5. Deleting a user removes that user's flags through the foreign key. A flag must never be copied to another user when memberships or workspaces change.
+6. The preference is persistent across devices and sessions because it belongs to the account.
+
+A separate table keeps the flag lifecycle distinct from account identity and provides a clean place for minimal change metadata. The schema addition must follow the schema-versioning and expand/contract work in #73 and #74 before production use.
+
+## Evaluation and enforcement
+
+### Server is authoritative
+
+Add one centralized feature-capability evaluator. Its inputs are the authenticated request identity and a recognized feature key; callers must not pass a user ID supplied by a form, query parameter, request body, or browser storage.
+
+For a normal authenticated multi-user browser request:
+
+1. Authentication middleware validates the session.
+2. The server obtains the user ID from the validated session.
+3. The evaluator checks the global emergency kill switch.
+4. It loads the user's flag from `user_feature_flags`.
+5. It returns enabled only when the user ID is present, the feature key is recognized, the row exists with `enabled = 1`, the database lookup succeeds, and the kill switch is not active.
+
+Missing identity, missing row, unknown key, invalid value, or lookup error must never grant early access. On a flag-store error, the request must use the stable path (or return a safe service error if the endpoint cannot safely provide its stable behavior); it must not silently proceed down the early-access path.
+
+Every server behavior that is not safe for stable users must enforce the capability at its boundary: handlers, service operations, and any relevant websocket message handlers. Hiding a button or route in the browser is not an authorization or compatibility boundary. A client cannot activate a capability by changing HTML, JavaScript state, request parameters, or local storage.
+
+### Frontend presentation
+
+Expose the server-computed capability set in the authenticated page bootstrap data (and the equivalent websocket/session initialization payload where relevant). Frontend code may use it to show/hide or explain early-access controls, but it is presentation only.
+
+Do not persist authoritative flags in localStorage, IndexedDB, cookies, or the service worker. Do not trust a capability value sent back by the client. On account/session changes, reload the server-provided capability set. If it is absent or malformed, render the stable experience.
+
+### Non-user execution paths
+
+- Single-user sessions: stable-only.
+- `DISABLE_AUTH=true`: stable-only.
+- API bearer-token requests: stable-only.
+- Webhooks, scheduled/background work, and server startup: stable-only.
+- A future operation initiated by a user may use that user's capability only if the server propagates the authenticated user ID through a trusted server-side job context. Never infer it from untrusted payload fields.
+
+## Enrollment, disable, and administration
+
+Enrollment is an explicit administrator action against one existing account. The initial UI should be a simple account-level toggle on the existing account-management surface; it should clearly identify the affected username and explain that this changes that account's experience across all its workspaces and devices.
+
+- Only a global administrator (`users.is_admin`) may enable or disable another user's early-access flag.
+- Workspace owners/members do not gain flag-management authority merely by owning or sharing a workspace.
+- Do not offer self-service enrollment in the first iteration.
+- Disabling a user's flag takes effect on the next capability evaluation/request. Long-lived websocket connections must re-evaluate or be closed/refreshed when the flag changes; do not leave a stale early-access session active indefinitely.
+- The first intended participant can be explicitly enabled by an administrator after the backend and compatibility gates are deployed. No user is opted in by default, including existing administrators.
+
+Flag changes should record `updated_at` and `updated_by_user_id`. A separate audit-log subsystem is not required for this first iteration; administrative changes should still be visible in normal application logs without logging secrets.
+
+## Emergency disable and rollback
+
+Provide an operator-controlled global kill switch, `EARLY_ACCESS_KILL_SWITCH=true`, read by the backend. It is off by default; when true, every user evaluates as stable regardless of stored flags. The switch must be checked server-side on every evaluation and must not require a database migration or a flag-table write. Changing the setting requires the normal application configuration/restart procedure.
+
+This gives two independent controls:
+
+- Per-user disable: an administrator turns off one account's enrollment.
+- Global emergency disable: an operator turns off all early-access capabilities immediately, without changing individual preferences.
+
+Turning off a feature is not the same as rolling back the backend. If the candidate backend itself is unhealthy or incompatible, use the release rollback procedure from #76 and the database recovery rules from #77. Never assume reverting the application binary reverses a database migration.
+
+## Failure and safety matrix
+
+| Condition | Required result |
+|---|---|
+| Existing account, no flag row | Stable |
+| New account | Stable |
+| Flag explicitly disabled | Stable |
+| Unknown feature key | Stable / unsupported |
+| Missing or invalid session user ID | Stable |
+| Single-user shared-password session | Stable |
+| Authentication disabled | Stable |
+| API bearer token without delegated user identity | Stable |
+| Flag database unavailable or malformed value | Never early access; stable-safe fallback or safe error |
+| Per-user flag disabled | Stable on next evaluation; refresh/close stale websocket state |
+| Global kill switch enabled | Stable for every user |
+| User/workspace membership changes | No effect on enrollment |
+
+## Dependencies and implementation sequence
+
+This issue defines the design; it does not add the table, UI, or feature gates. Follow-on implementation should proceed in this order:
+
+1. **#73 — schema versioning/startup compatibility:** establish the migration/versioning mechanism before adding the flag table to production.
+2. **#74 — expand/contract policy:** document and enforce the migration rules that keep the current stable build compatible.
+3. **Feature-control implementation (follow-on issue):** add the table and DB operations; implement the centralized server evaluator and kill switch; expose read-only capabilities to browser/websocket bootstrap; add admin-only enrollment controls; enforce gates at server boundaries; add tests for the failure matrix and stale sessions.
+4. **#75 and its children #79–#81:** use the stable fixture and cross-version compatibility suite to prove that the new schema and candidate behavior remain safe for the stable compatibility target.
+5. **#76–#78:** complete promotion, incompatible-change, and HA isolation/recovery procedures before enabling production enrollment.
+
+Do not enable any production early-access account until the required schema, compatibility, CI, and deployment safeguards from epic #71 are in place.
+
+## Acceptance criteria mapping
+
+- Current identity model and limitations: documented above.
+- Per-user, not per-workspace enrollment: dedicated `user_id` key and explicit workspace rejection.
+- Stable default: absent/invalid identity or preference always resolves to stable.
+- Server/frontend responsibilities: server evaluator is authoritative; frontend capabilities are presentation-only.
+- Enable/disable/emergency rollback: administrator toggle, per-user disable, and global kill switch are defined.
+- Dependencies and follow-on work: implementation sequence and prerequisites are listed above.
