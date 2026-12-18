@@ -48,7 +48,9 @@ func initStableDatabaseFixture(t *testing.T) *sql.DB {
 	t.Helper()
 	databasePath := loadStableDatabaseFixture(t)
 	t.Setenv("DB_PATH", databasePath)
-	Init()
+	if err := Init(); err != nil {
+		t.Fatalf("initialize stable database fixture: %v", err)
+	}
 	if DB == nil {
 		t.Fatal("application initialization did not create a database handle")
 	}
