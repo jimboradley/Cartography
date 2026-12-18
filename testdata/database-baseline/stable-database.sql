@@ -69,7 +69,7 @@ CREATE TABLE offline_operations (
 		created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
 		PRIMARY KEY (client_id, operation_id)
 	);
-INSERT INTO "offline_operations" VALUES('11111111-1111-4111-8111-111111111111','fixture-operation-alpha','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',1,1767225600);
+INSERT INTO "offline_operations" VALUES('11111111-1111-4111-8111-111111111111','fixture-operation-alpha','7888e7238a0602cf20fd7c1b707be146444cc8b36954f86ed47dd1ee9e20de30',1,1767225600);
 CREATE TABLE sections (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		name TEXT NOT NULL,
