@@ -459,10 +459,13 @@ func TestOnlineOfflineSectionControlsAndVisibilityParity(t *testing.T) {
 			// not merely expose a matching accessible label.
 			onlineEditSection := normalize(semanticAttributeInTag(t, online, `data-section-action="edit"`, "@click"))
 			offlineEditSection := normalize(semanticAttributeInTag(t, offline, `data-section-action="edit"`, "@click"))
-			if !strings.Contains(onlineEditSection, "editingSection=true") ||
-				!strings.Contains(onlineEditSection, "editSectionName='Produce'") ||
-				!strings.Contains(offlineEditSection, "editing=true") {
-				t.Errorf("section edit action contract differs: online=%q offline=%q", onlineEditSection, offlineEditSection)
+			wantOnlineEditSection := "editingSection=true;editSectionName='Produce';$nextTick(()=>$refs.sectionInput12.focus())"
+			wantOfflineEditSection := "editing=true;$nextTick(()=>$refs.sectionName.focus())"
+			if onlineEditSection != wantOnlineEditSection {
+				t.Errorf("online section edit action = %q, want exact handler %q", onlineEditSection, wantOnlineEditSection)
+			}
+			if offlineEditSection != wantOfflineEditSection {
+				t.Errorf("offline section edit action = %q, want exact handler %q", offlineEditSection, wantOfflineEditSection)
 			}
 			if wantToggle {
 				onlineToggle := normalize(semanticAttributeInTag(t, online, `data-section-action="toggle-all"`, "@click"))
