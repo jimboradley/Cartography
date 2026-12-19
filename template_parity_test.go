@@ -255,9 +255,24 @@ console.log(JSON.stringify({item:v.item(a,[s]),section:v.section(s,[a,b],[s],tru
 			t.Errorf("completed item count differs or is incorrect: online=%q offline=%q", got, want)
 		}
 	}
-	completedOnline := onlineSection[strings.Index(onlineSection, `id="item-28"`):]
-	completedOffline := offline.Section[strings.Index(offline.Section, `id="item-28"`):]
-	assertSameItemSemantics("completed item in section", completedOnline, completedOffline)
+	// Match the complete opening tag in the original markup. Slicing at the
+	// id attribute starts in the middle of the tag, which makes the narrow tag
+	// scanner unable to see the completed item's root element.
+	completedMarker := `id="item-28"`
+	assertSameItemSemantics("completed item in section",
+		onlineSection,
+		offline.Section,
+	)
+	for _, markup := range []struct {
+		label string
+		value string
+	}{{"online", onlineSection}, {"offline", offline.Section}} {
+		if _, ok := parityFindTag(markup.value, func(tag parityTag) bool {
+			return strings.Contains(tag.raw, completedMarker)
+		}); !ok {
+			t.Errorf("%s section is missing completed item root %s", markup.label, completedMarker)
+		}
+	}
 
 	for _, attr := range []string{"id", "data-section-id", "data-sort-mode"} {
 		if got, want := semanticAttribute(t, onlineSection, attr), semanticAttribute(t, offline.Section, attr); got != want {
