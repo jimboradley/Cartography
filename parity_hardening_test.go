@@ -79,11 +79,11 @@ func parityTags(markup string) []parityTag {
 			}
 			tag.attrs[key] = html.UnescapeString(value)
 		}
-		tags = append(tags, tag)
 		offset = end + 1
 
-		// script/style contents are raw text in HTML. A '<' inside them is
-		// not a start tag; skip through the matching closing element.
+		// Raw-text elements are opaque to this deliberately narrow scanner.
+		// Skip the opening element as well as its contents so callers only see
+		// ordinary markup outside script/style blocks.
 		if tag.name == "script" || tag.name == "style" {
 			lower := strings.ToLower(markup[offset:])
 			closing := "</" + tag.name
@@ -92,7 +92,9 @@ func parityTags(markup string) []parityTag {
 			closeEnd := strings.IndexByte(markup[offset+closeAt:], '>')
 			if closeEnd < 0 { break }
 			offset += closeAt + closeEnd + 1
+			continue
 		}
+		tags = append(tags, tag)
 	}
 	return tags
 }
@@ -111,11 +113,10 @@ func parityRequiredAttr(t *testing.T, tag parityTag, name string) string {
 
 func parityCompact(value string) string { return strings.Join(strings.Fields(value), "") }
 
-// Keep the scanner honest for generated fragments: quoted '>' characters do
-// not terminate a tag, and text resembling an attribute is not parsed as one.
-// Raw-text elements (script/style), comments, and malformed HTML are outside
-// this scanner's supported input contract; callers must pass template fragments
-// that contain none of those constructs.
+// Keep the scanner honest for generated fragments: comments and raw-text
+// elements are skipped, quoted '>' characters do not terminate a tag, and text
+// resembling an attribute is not parsed as one. This is not a general HTML
+// parser and does not attempt browser-style recovery from malformed markup.
 func TestParityTagScannerSkipsCommentsAndRawText(t *testing.T) {
 	markup := `<!-- <img data-id="comment"> -->
 <script>const example = "<div data-id='script'>";</script>
