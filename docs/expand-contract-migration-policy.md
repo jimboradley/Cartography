@@ -195,3 +195,23 @@ Before requesting review, confirm:
 - [ ] Tests cover fresh install, upgrade, interruption/retry, stable/candidate compatibility, and failure paths as applicable.
 - [ ] Logs and recovery instructions are sufficient for an operator to diagnose and resume or recover.
 - [ ] The PR's Migration impact section records the above decisions.
+
+
+## Concrete examples
+
+### Safe: introduce a normalized item name without breaking stable
+
+Assume the current stable release reads and writes items.name, while the candidate needs a normalized_name field for new search behavior.
+
+1. **Release A — expand:** add nullable items.normalized_name. Deploy code that continues writing items.name and safely tolerates normalized_name being NULL. Stable continues to read and write items.name and ignores the added column.
+2. **Release B — backfill:** run a bounded keyset migration over item IDs, computing normalized_name from the current name. Commit each batch and its checkpoint together. Concurrent item-name edits must update both fields, or be reconciled before the checkpoint advances. Verify every eligible row has the expected normalized value.
+3. **Release C — transition:** candidate reads normalized_name with a safe fallback while old stable remains the rollback target. Keep items.name authoritative and dual-write it with normalized_name. Test stable and candidate reads/writes against the same expanded fixture.
+4. **Release D — contract:** only after the stable rollback target is formally retired and no old writer can return, stop maintaining the old representation and remove it in a separately reviewed release. If the old field remains useful for display or integrations, do not remove it merely to complete the lifecycle.
+
+This is safe because each intermediate database state remains usable by the stable build and each phase has a separate validation gate.
+
+### Unsafe: rename/drop a column in the early-access release
+
+Do not rename items.name to items.label, copy values, drop items.name, and deploy only the candidate in one release while stable is still a supported rollback target. The old stable binary still issues queries against items.name and will fail immediately after rollback. A successful candidate migration does not make that rollback safe.
+
+The acceptable alternative is to add items.label, dual-read/write or backfill while retaining items.name, validate both builds, and defer dropping items.name until the stable rollback window has closed. If the change cannot be staged, it must use the coordinated-upgrade exception and explicitly retire stable rollback before the incompatible schema is exposed.
