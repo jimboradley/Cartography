@@ -21,6 +21,9 @@ func TestCheckDatabaseCompatibilityAcceptsLegacyAndCurrent(t *testing.T) {
   t.Run(fmt.Sprintf("version-%d",v),func(t *testing.T){
    d:=versionTestDB(t)
    if _,err:=d.Exec(fmt.Sprintf("PRAGMA user_version = %d",v));err!=nil {t.Fatal(err)}
+   if v == 0 {
+    if _,err:=d.Exec("CREATE TABLE sections (id INTEGER PRIMARY KEY, name TEXT, sort_order INTEGER); CREATE TABLE items (id INTEGER PRIMARY KEY, section_id INTEGER, name TEXT)");err!=nil {t.Fatal(err)}
+   }
    if err:=checkDatabaseCompatibility(d);err!=nil {t.Fatalf("version %d rejected: %v",v,err)}
   })
  }
@@ -54,4 +57,14 @@ func TestValidateCurrentSchemaRejectsIncompleteDatabase(t *testing.T) {
  d:=versionTestDB(t)
  if _,err:=d.Exec("CREATE TABLE sections (id INTEGER PRIMARY KEY)");err!=nil {t.Fatal(err)}
  if err:=validateCurrentSchema(d);err==nil||!strings.Contains(err.Error(),"required table"){t.Fatalf("expected missing-table error, got %v",err)}
+}
+
+func TestCheckDatabaseCompatibilityRejectsUnrecognizedUnversionedDatabase(t *testing.T) {
+ d:=versionTestDB(t)
+ if _,err:=d.Exec("CREATE TABLE unrelated (value TEXT)");err!=nil {t.Fatal(err)}
+ err:=checkDatabaseCompatibility(d)
+ if err==nil||!strings.Contains(err.Error(),"not a recognized Cartography database"){t.Fatalf("expected unrecognized database error, got %v",err)}
+ var count int
+ if err:=d.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE name='unrelated'").Scan(&count);err!=nil {t.Fatal(err)}
+ if count!=1 {t.Fatal("compatibility check modified the unrecognized database")}
 }
