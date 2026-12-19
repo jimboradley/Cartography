@@ -198,7 +198,7 @@ func runMigrations() error {
 		// SQLite doesn't support dynamic DEFAULT in ALTER TABLE, so add with NULL first
 		_, err := DB.Exec("ALTER TABLE sections ADD COLUMN updated_at INTEGER")
 		if err != nil {
-			log.Println("Migration failed for sections:", err)
+			return fmt.Errorf("add sections.updated_at: %w", err)
 		} else {
 			// Set updated_at for existing rows
 			_, updateErr := DB.Exec("UPDATE sections SET updated_at = strftime('%s', 'now')")
@@ -212,8 +212,7 @@ func runMigrations() error {
 	// Check if updated_at column exists in items
 	err = DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('items') WHERE name='updated_at'").Scan(&count)
 	if err != nil {
-		log.Println("Migration check failed:", err)
-		return
+		return fmt.Errorf("check items.updated_at migration: %w", err)
 	}
 
 	if count == 0 {
@@ -221,7 +220,7 @@ func runMigrations() error {
 		// SQLite doesn't support dynamic DEFAULT in ALTER TABLE, so add with NULL first
 		_, err := DB.Exec("ALTER TABLE items ADD COLUMN updated_at INTEGER")
 		if err != nil {
-			log.Println("Migration failed for items:", err)
+			return fmt.Errorf("add items.updated_at: %w", err)
 		} else {
 			// Set updated_at for existing rows
 			_, updateErr := DB.Exec("UPDATE items SET updated_at = strftime('%s', 'now')")
@@ -293,6 +292,7 @@ func runMigrations() error {
 			return fmt.Errorf("record per-list history backfill: %w", err)
 		}
 	}
+	return nil
 }
 
 func migrateToMultipleLists() {
