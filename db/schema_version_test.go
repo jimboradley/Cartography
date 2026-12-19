@@ -38,7 +38,7 @@ func TestCheckDatabaseCompatibilityRejectsNewerWithoutMutation(t *testing.T) {
 
 func TestCheckDatabaseCompatibilityRejectsCorruptSchema(t *testing.T) {
  d:=versionTestDB(t)
- if _,err:=d.Exec("CREATE TABLE broken (id INTEGER PRIMARY KEY); PRAGMA writable_schema=ON; UPDATE sqlite_master SET sql='not valid SQL' WHERE name='broken'; PRAGMA writable_schema=OFF");err!=nil {t.Fatal(err)}
+ if _,err:=d.Exec("CREATE TABLE broken (id INTEGER PRIMARY KEY); PRAGMA writable_schema=ON; UPDATE sqlite_master SET rootpage=9999 WHERE name='broken'; PRAGMA writable_schema=OFF");err!=nil {t.Fatal(err)}
  if err:=checkDatabaseCompatibility(d);err==nil||!strings.Contains(err.Error(),"integrity check failed"){t.Fatalf("expected integrity failure, got %v",err)}
 }
 
