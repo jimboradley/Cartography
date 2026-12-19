@@ -125,3 +125,47 @@ func TestInitRejectsNewerSchemaWithoutChangingDatabase(t *testing.T) {
 		t.Fatalf("unsupported database was modified: version=%d sentinel=%q", version, sentinel)
 	}
 }
+
+func TestMigrateToMultipleListsRepairsPartiallyCreatedListsTable(t *testing.T) {
+	d, err := sql.Open("sqlite3", ":memory:")
+	if err != nil { t.Fatal(err) }
+	previous := DB
+	DB = d
+	t.Cleanup(func() { d.Close(); DB = previous })
+
+	// Simulate a crash after lists was created but before sections.list_id and
+	// its indexes were installed.
+	if _, err := d.Exec(`
+		CREATE TABLE lists (
+			id INTEGER PRIMARY KEY,
+			name TEXT NOT NULL,
+			sort_order INTEGER NOT NULL,
+			is_active BOOLEAN DEFAULT FALSE
+		);
+		CREATE TABLE sections (
+			id INTEGER PRIMARY KEY,
+			name TEXT NOT NULL,
+			sort_order INTEGER NOT NULL
+		);
+	`); err != nil { t.Fatal(err) }
+
+	if err := migrateToMultipleLists(); err != nil {
+		t.Fatalf("retry multiple-lists migration: %v", err)
+	}
+	columns := map[string]bool{}
+	rows, err := d.Query("SELECT name FROM pragma_table_info('sections')")
+	if err != nil { t.Fatal(err) }
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil { rows.Close(); t.Fatal(err) }
+		columns[name] = true
+	}
+	if err := rows.Close(); err != nil { t.Fatal(err) }
+	if !columns["list_id"] { t.Fatal("retry did not add sections.list_id") }
+
+	var indexes int
+	if err := d.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN ('idx_lists_order','idx_lists_active','idx_sections_list')").Scan(&indexes); err != nil {
+		t.Fatal(err)
+	}
+	if indexes != 3 { t.Fatalf("retry created %d of 3 required indexes", indexes) }
+}
