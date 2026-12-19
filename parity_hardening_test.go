@@ -159,14 +159,14 @@ func TestRenderedParityScannerAndActionContracts(t *testing.T) {
 		}
 	}
 
-	for _, action := range []struct{ marker, label string }{
-		{"data-section-action=\"edit\"","t('common.edit')"},
-		{"data-section-action=\"quick-add\"","t('items.quick_add')"},
+	for _, action := range []struct{ value, label string }{
+		{"edit","t('common.edit')"},
+		{"quick-add","t('items.quick_add')"},
 	} {
 		for name, markup := range map[string]string{"online":online,"offline":offline} {
-			tag, ok := parityFindTag(markup, func(tag parityTag) bool { return tag.attrs["data-section-action"] == strings.Trim(action.marker, "\"") })
-			if !ok { t.Errorf("%s section action %s missing",name,action.marker); continue }
-			if tag.attrs[":aria-label"] != action.label { t.Errorf("%s %s accessible-name binding=%q",name,action.marker,tag.attrs[":aria-label"]) }
+			tag, ok := parityFindTag(markup, func(tag parityTag) bool { return tag.attrs["data-section-action"] == action.value })
+			if !ok { t.Errorf("%s section action %s missing",name,action.value); continue }
+			if tag.attrs[":aria-label"] != action.label { t.Errorf("%s %s accessible-name binding=%q",name,action.value,tag.attrs[":aria-label"]) }
 		}
 	}
 }
