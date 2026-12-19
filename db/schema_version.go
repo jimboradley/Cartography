@@ -35,13 +35,55 @@ func checkDatabaseCompatibility(database *sql.DB) error {
 }
 
 func validateCurrentSchema(database *sql.DB) error {
- required:=[]string{"sections","items","lists","templates","template_items","sessions","item_history","item_list_history","item_list_history_migrations","offline_operations","offline_entity_ids","webhook_outbox","users","workspaces","workspace_members","single_user_credentials"}
- for _,table:=range required {
-  var count int
-  if err:=database.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?",table).Scan(&count);err!=nil { return fmt.Errorf("inspect required table %q: %w",table,err) }
-  if count!=1 { return fmt.Errorf("required table %q is missing",table) }
- }
- return nil
+	// Check the columns that define the current application's data contract.
+	// Merely checking table names is insufficient: a partially applied legacy
+	// migration can leave a table present but unusable by current queries.
+	required := map[string][]string{
+		"sections": {"id", "name", "sort_order", "updated_at", "list_id"},
+		"items": {"id", "section_id", "name", "completed", "uncertain", "sort_order", "updated_at", "quantity"},
+		"lists": {"id", "name", "sort_order", "workspace_id", "icon", "show_completed", "sort_mode"},
+		"templates": {"id", "name", "sort_order", "workspace_id"},
+		"template_items": {"id", "template_id", "section_name", "name", "sort_order"},
+		"sessions": {"id", "expires_at", "user_id", "workspace_id"},
+		"item_history": {"id", "workspace_id", "name", "last_section_id", "usage_count", "last_used_at"},
+		"item_list_history": {"workspace_id", "list_id", "name", "last_section_id", "last_used_at"},
+		"item_list_history_migrations": {"name", "applied_at"},
+		"offline_operations": {"client_id", "operation_id", "request_hash", "server_id", "created_at"},
+		"offline_entity_ids": {"client_id", "entity", "temporary_id", "server_id"},
+		"webhook_outbox": {"id", "event", "payload", "attempts", "available_at", "last_error", "created_at"},
+		"users": {"id", "username", "display_name", "password_hash", "is_admin", "created_at"},
+		"workspaces": {"id", "name", "created_at", "icon"},
+		"workspace_members": {"workspace_id", "user_id", "role"},
+		"single_user_credentials": {"id", "password_hash", "legacy_migration_complete", "updated_at"},
+	}
+	for table, columns := range required {
+		rows, err := database.Query("SELECT name FROM pragma_table_info(?)", table)
+		if err != nil {
+			return fmt.Errorf("inspect required table %q: %w", table, err)
+		}
+		found := make(map[string]bool, len(columns))
+		for rows.Next() {
+			var name string
+			if err := rows.Scan(&name); err != nil {
+				rows.Close()
+				return fmt.Errorf("read columns for table %q: %w", table, err)
+			}
+			found[name] = true
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return fmt.Errorf("iterate columns for table %q: %w", table, err)
+		}
+		if err := rows.Close(); err != nil {
+			return fmt.Errorf("close schema inspection for table %q: %w", table, err)
+		}
+		for _, column := range columns {
+			if !found[column] {
+				return fmt.Errorf("required column %q is missing from table %q; database migration is incomplete", column, table)
+			}
+		}
+	}
+	return nil
 }
 
 func writeSchemaVersion(database *sql.DB,version int) error {
