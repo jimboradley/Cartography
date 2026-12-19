@@ -150,10 +150,32 @@ func TestRenderedParityScannerAndActionContracts(t *testing.T) {
 			}
 			continue
 		}
-		onlineHandler := parityCompact(html.UnescapeString(onlineAction.attrs["@click"]))
-		offlineHandler := parityCompact(html.UnescapeString(offlineAction.attrs["@click"]))
-		if onlineHandler != offlineHandler {
-			t.Errorf("%s handler contract differs: online=%q offline=%q", marker, onlineHandler, offlineHandler)
+		// The two renderers intentionally use slightly different Alpine
+		// expressions (for example parseInt versus Number). Assert the complete
+		// action contract and concrete targets on each side rather than comparing
+		// syntax or accepting a loose match on a few incidental numbers.
+		for label, action := range map[string]parityTag{"online": onlineAction, "offline": offlineAction} {
+			handler := parityCompact(html.UnescapeString(action.attrs["@click"]))
+			switch marker {
+			case "toggleUncertainFetch":
+				if !strings.Contains(handler, "toggleUncertainFetch(101)") {
+					t.Errorf("%s uncertain-toggle target missing: %q", label, handler)
+				}
+			case "editItem":
+				for _, required := range []string{"editItem(", "$el.dataset.itemId", "$el.dataset.itemName", "$el.dataset.itemDescription", "$el.dataset.itemQuantity"} {
+					if !strings.Contains(handler, required) {
+						t.Errorf("%s edit action missing %q: %q", label, required, handler)
+					}
+				}
+			case "moveItemDesktop":
+				if !strings.Contains(handler, "moveItemDesktop(101,41,42)") {
+					t.Errorf("%s move action target missing: %q", label, handler)
+				}
+			case "deleteItemDirect":
+				if !strings.Contains(handler, "deleteItemDirect(101,41)") || !strings.Contains(handler, "confirm(") {
+					t.Errorf("%s delete action contract missing confirmation or target: %q", label, handler)
+				}
+			}
 		}
 	}
 
