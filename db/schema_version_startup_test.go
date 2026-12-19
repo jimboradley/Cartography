@@ -28,10 +28,25 @@ func TestInitFreshDatabaseRecordsSupportedSchemaVersion(t *testing.T) {
 
 func TestInitRetriesUnversionedPartiallyCompletedUpgradeWithoutDataLoss(t *testing.T) {
 	path := loadStableDatabaseFixture(t)
+	// Simulate an interrupted migration that added these columns but stopped
+	// before backfilling existing rows.
+	legacy, err := sql.Open("sqlite3", path)
+	if err != nil { t.Fatal(err) }
+	if _, err := legacy.Exec("UPDATE sections SET updated_at = NULL; UPDATE items SET updated_at = NULL"); err != nil {
+		legacy.Close()
+		t.Fatal(err)
+	}
+	if err := legacy.Close(); err != nil { t.Fatal(err) }
 	t.Setenv("DB_PATH", path)
 
 	if err := Init(); err != nil {
 		t.Fatalf("first initialization: %v", err)
+	}
+	var nullSectionTimes, nullItemTimes int
+	if err := DB.QueryRow("SELECT COUNT(*) FROM sections WHERE updated_at IS NULL").Scan(&nullSectionTimes); err != nil { t.Fatal(err) }
+	if err := DB.QueryRow("SELECT COUNT(*) FROM items WHERE updated_at IS NULL").Scan(&nullItemTimes); err != nil { t.Fatal(err) }
+	if nullSectionTimes != 0 || nullItemTimes != 0 {
+		t.Fatalf("startup did not finish interrupted timestamp backfill: sections=%d items=%d", nullSectionTimes, nullItemTimes)
 	}
 	var beforeItems, beforeWorkspaces int
 	if err := DB.QueryRow("SELECT COUNT(*) FROM items").Scan(&beforeItems); err != nil {
