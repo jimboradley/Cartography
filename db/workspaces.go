@@ -68,7 +68,7 @@ type Member struct {
 // structure, so a database created by an older release keeps working here.
 // The reverse does not hold for item history: an older release can no longer
 // save history on a migrated database.
-func migrateWorkspaces() {
+func migrateWorkspaces() error {
 	stmts := []string{
 		`CREATE TABLE IF NOT EXISTS users (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -93,49 +93,59 @@ func migrateWorkspaces() {
 	}
 	for _, stmt := range stmts {
 		if _, err := DB.Exec(stmt); err != nil {
-			log.Fatal("Workspace migration failed:", err)
+			return fmt.Errorf("workspace migration statement: %w", err)
 		}
 	}
 
-	addColumn("workspaces", "icon", "TEXT NOT NULL DEFAULT '"+DefaultWorkspaceIcon+"'")
-	addColumn("sessions", "user_id", "INTEGER")
-	addColumn("sessions", "workspace_id", "INTEGER")
-	addColumn("lists", "workspace_id", "INTEGER NOT NULL DEFAULT 1")
-	addColumn("templates", "workspace_id", "INTEGER NOT NULL DEFAULT 1")
-	DB.Exec(`CREATE INDEX IF NOT EXISTS idx_lists_workspace ON lists(workspace_id, sort_order)`)
-	DB.Exec(`CREATE INDEX IF NOT EXISTS idx_templates_workspace ON templates(workspace_id, sort_order)`)
-
-	migrateHistoryWorkspace()
+	for _, c := range []struct{ table, column, definition string }{
+		{"workspaces", "icon", "TEXT NOT NULL DEFAULT '"+DefaultWorkspaceIcon+"'"},
+		{"sessions", "user_id", "INTEGER"},
+		{"sessions", "workspace_id", "INTEGER"},
+		{"lists", "workspace_id", "INTEGER NOT NULL DEFAULT 1"},
+		{"templates", "workspace_id", "INTEGER NOT NULL DEFAULT 1"},
+	} {
+		if err := addColumn(c.table, c.column, c.definition); err != nil { return err }
+	}
+	if _, err := DB.Exec(`CREATE INDEX IF NOT EXISTS idx_lists_workspace ON lists(workspace_id, sort_order)`); err != nil {
+		return fmt.Errorf("create lists workspace index: %w", err)
+	}
+	if _, err := DB.Exec(`CREATE INDEX IF NOT EXISTS idx_templates_workspace ON templates(workspace_id, sort_order)`); err != nil {
+		return fmt.Errorf("create templates workspace index: %w", err)
+	}
+	return migrateHistoryWorkspace()
 }
 
-func addColumn(table, column, definition string) {
+func addColumn(table, column, definition string) error {
 	var count int
 	q := fmt.Sprintf("SELECT COUNT(*) FROM pragma_table_info('%s') WHERE name = ?", table)
-	if err := DB.QueryRow(q, column).Scan(&count); err != nil || count > 0 {
-		return
+	if err := DB.QueryRow(q, column).Scan(&count); err != nil {
+		return fmt.Errorf("inspect %s.%s: %w", table, column, err)
 	}
+	if count > 0 { return nil }
 	if _, err := DB.Exec(fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", table, column, definition)); err != nil {
-		log.Fatalf("Workspace migration failed (%s.%s): %v", table, column, err)
+		return fmt.Errorf("add %s.%s: %w", table, column, err)
 	}
+	return nil
 }
 
 // migrateHistoryWorkspace rebuilds item_history so that autocomplete history is
 // unique per workspace instead of globally (SQLite cannot alter a UNIQUE
 // constraint in place).
-func migrateHistoryWorkspace() {
+func migrateHistoryWorkspace() error {
 	var count int
-	if err := DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('item_history') WHERE name = 'workspace_id'").Scan(&count); err != nil || count > 0 {
-		return
+	if err := DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('item_history') WHERE name = 'workspace_id'").Scan(&count); err != nil {
+		return fmt.Errorf("inspect item_history.workspace_id: %w", err)
 	}
+	if count > 0 { return nil }
 	log.Println("Running migration: scoping item_history to workspaces...")
 	tx, err := DB.Begin()
 	if err != nil {
-		log.Fatal("History migration failed:", err)
+		return fmt.Errorf("item_history migration: %w", err)
 	}
 	defer tx.Rollback()
 	var oldSequence int64
 	if err := tx.QueryRow(`SELECT COALESCE(seq, 0) FROM sqlite_sequence WHERE name = 'item_history'`).Scan(&oldSequence); err != nil && !errors.Is(err, sql.ErrNoRows) {
-		log.Fatal("History migration failed:", err)
+		return fmt.Errorf("item_history migration failed: %w", err)
 	}
 	for _, stmt := range []string{
 		`CREATE TABLE item_history_new (
@@ -156,31 +166,32 @@ func migrateHistoryWorkspace() {
 		`CREATE INDEX IF NOT EXISTS idx_item_history_name ON item_history(name COLLATE NOCASE)`,
 	} {
 		if _, err := tx.Exec(stmt); err != nil {
-			log.Fatal("History migration failed:", err)
+			return fmt.Errorf("item_history migration failed: %w", err)
 		}
 	}
 	var maxID int64
 	if err := tx.QueryRow(`SELECT COALESCE(MAX(id), 0) FROM item_history`).Scan(&maxID); err != nil {
-		log.Fatal("History migration failed:", err)
+		return fmt.Errorf("item_history migration failed: %w", err)
 	}
 	sequence := max(oldSequence, maxID)
 	res, err := tx.Exec(`UPDATE sqlite_sequence SET seq = ? WHERE name = 'item_history'`, sequence)
 	if err != nil {
-		log.Fatal("History migration failed:", err)
+		return fmt.Errorf("item_history migration failed: %w", err)
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
-		log.Fatal("History migration failed:", err)
+		return fmt.Errorf("item_history migration failed: %w", err)
 	}
 	if n == 0 {
 		if _, err := tx.Exec(`INSERT INTO sqlite_sequence (name, seq) VALUES ('item_history', ?)`, sequence); err != nil {
-			log.Fatal("History migration failed:", err)
+			return fmt.Errorf("item_history migration failed: %w", err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		log.Fatal("History migration failed:", err)
+		return fmt.Errorf("item_history migration failed: %w", err)
 	}
 	log.Println("Migration completed: item_history is now scoped to workspaces")
+	return nil
 }
 
 // ==================== USERS ====================
