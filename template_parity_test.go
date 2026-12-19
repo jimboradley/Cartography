@@ -533,7 +533,7 @@ func TestOnlineOfflineItemDesktopActionsMatch(t *testing.T) {
 	// Assert the complete ordered edit payload, not merely the presence of
 	// dataset references. This catches swapped or omitted object properties.
 	assertHandler("online edit", online, "editItem", "$data.editItem({id:parseInt($el.dataset.itemId),name:$el.dataset.itemName,description:$el.dataset.itemDescription||'',quantity:parseInt($el.dataset.itemQuantity)||0})")
-	assertHandler("offline edit", offline, "editItem", "$data.editItem({id:Number($el.dataset.itemId),name:$el.dataset.itemName,description:$el.dataset.itemDescription,quantity:Number($el.dataset.itemQuantity)})")
+	assertHandler("offline edit", offline, "editItem", "$data.editItem({id:parseInt($el.dataset.itemId,10),name:$el.dataset.itemName,description:$el.dataset.itemDescription||'',quantity:parseInt($el.dataset.itemQuantity,10)||0})")
 	for _, markup := range []string{online, offline} {
 		for attr, want := range map[string]string{"data-item-id":"27","data-item-name":"Apples","data-item-description":"Granny Smith","data-item-quantity":"2"} {
 			if got := semanticAttributeInTag(t, markup, "editItem", attr); got != want { t.Errorf("edit payload %s = %q, want %q", attr, got, want) }
