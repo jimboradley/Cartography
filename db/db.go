@@ -186,49 +186,35 @@ func createTables() error {
 }
 
 func runMigrations() error {
-	// Check if updated_at column exists in sections
+	// Ensure updated_at exists and backfill NULLs on every startup. The
+	// unconditional backfill makes a crash between ALTER TABLE and UPDATE safe
+	// to retry without leaving old rows permanently NULL.
 	var count int
 	err := DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('sections') WHERE name='updated_at'").Scan(&count)
 	if err != nil {
-		return fmt.Errorf("check legacy migration state: %w", err)
+		return fmt.Errorf("check sections.updated_at migration: %w", err)
 	}
-
 	if count == 0 {
-		log.Println("Running migration: Adding updated_at to sections...")
-		// SQLite doesn't support dynamic DEFAULT in ALTER TABLE, so add with NULL first
-		_, err := DB.Exec("ALTER TABLE sections ADD COLUMN updated_at INTEGER")
-		if err != nil {
+		if _, err := DB.Exec("ALTER TABLE sections ADD COLUMN updated_at INTEGER"); err != nil {
 			return fmt.Errorf("add sections.updated_at: %w", err)
-		} else {
-			// Set updated_at for existing rows
-			_, updateErr := DB.Exec("UPDATE sections SET updated_at = strftime('%s', 'now')")
-			if updateErr != nil {
-				return fmt.Errorf("backfill sections.updated_at: %w", updateErr)
-			}
-			log.Println("Migration completed: sections.updated_at added")
 		}
 	}
+	if _, err := DB.Exec("UPDATE sections SET updated_at = strftime('%s', 'now') WHERE updated_at IS NULL"); err != nil {
+		return fmt.Errorf("backfill sections.updated_at: %w", err)
+	}
 
-	// Check if updated_at column exists in items
+	count = 0
 	err = DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('items') WHERE name='updated_at'").Scan(&count)
 	if err != nil {
 		return fmt.Errorf("check items.updated_at migration: %w", err)
 	}
-
 	if count == 0 {
-		log.Println("Running migration: Adding updated_at to items...")
-		// SQLite doesn't support dynamic DEFAULT in ALTER TABLE, so add with NULL first
-		_, err := DB.Exec("ALTER TABLE items ADD COLUMN updated_at INTEGER")
-		if err != nil {
+		if _, err := DB.Exec("ALTER TABLE items ADD COLUMN updated_at INTEGER"); err != nil {
 			return fmt.Errorf("add items.updated_at: %w", err)
-		} else {
-			// Set updated_at for existing rows
-			_, updateErr := DB.Exec("UPDATE items SET updated_at = strftime('%s', 'now')")
-			if updateErr != nil {
-				return fmt.Errorf("backfill items.updated_at: %w", updateErr)
-			}
-			log.Println("Migration completed: items.updated_at added")
 		}
+	}
+	if _, err := DB.Exec("UPDATE items SET updated_at = strftime('%s', 'now') WHERE updated_at IS NULL"); err != nil {
+		return fmt.Errorf("backfill items.updated_at: %w", err)
 	}
 
 	// Migration: Multiple lists support
