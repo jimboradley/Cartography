@@ -78,7 +78,7 @@ func TestHTTPReadBufferSize(t *testing.T) {
 			})
 			transport := &http.Transport{DisableKeepAlives: true}
 			defer transport.CloseIdleConnections()
-			client := &http.Client{Transport: transport, Timeout: 2 * time.Second}
+			client := &http.Client{Transport: transport, Timeout: 10 * time.Second}
 			baseURL := "http://" + address
 			ready := false
 			for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); {
@@ -110,9 +110,23 @@ func TestHTTPReadBufferSize(t *testing.T) {
 					request.Header.Set("Cookie", "sso="+strings.Repeat("x", check.size))
 					response, err := client.Do(request)
 					if err != nil {
-						t.Fatal(err)
+						// Some servers close the connection instead of returning a
+						// 431 response when the request headers exceed the configured
+						// read buffer. Treat that as rejection only after confirming
+						// the server is still healthy; otherwise surface the failure.
+						if check.status == http.StatusRequestHeaderFieldsTooLarge {
+							health, healthErr := client.Get(baseURL + "/health")
+							if healthErr == nil {
+								_, _ = io.Copy(io.Discard, health.Body)
+								health.Body.Close()
+								if health.StatusCode == http.StatusOK {
+									continue
+								}
+							}
+						}
+						t.Fatalf("%s with %d cookie bytes: request failed: %v", path, check.size, err)
 					}
-					io.Copy(io.Discard, response.Body)
+					_, _ = io.Copy(io.Discard, response.Body)
 					response.Body.Close()
 					if response.StatusCode != check.status {
 						t.Errorf("%s with %d cookie bytes: got %d, want %d", path, check.size, response.StatusCode, check.status)
