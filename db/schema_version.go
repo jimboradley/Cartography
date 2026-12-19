@@ -33,6 +33,10 @@ func checkDatabaseCompatibility(database *sql.DB) error {
  if checks==0 { return fmt.Errorf("SQLite integrity check returned no result; refusing to open database") }
  if version == 0 {
   if err := validateLegacyDatabase(database); err != nil { return err }
+ } else {
+  if err := validateCurrentSchema(database); err != nil {
+   return fmt.Errorf("database claims schema version %d but is incomplete or unsupported: %w", version, err)
+  }
  }
  return nil
 }
