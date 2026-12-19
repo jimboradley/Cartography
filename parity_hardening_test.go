@@ -9,9 +9,11 @@ import (
 	"testing"
 )
 
-// parityTag is a small HTML start-tag scanner used by the parity tests. Unlike
-// substring/regexp extraction, it respects quoted attribute values containing
-// '>' and never treats text content as an attribute.
+// parityTag is a deliberately narrow start-tag scanner for the controlled HTML
+// fragments emitted by the parity templates. It is not a general HTML parser:
+// it does not interpret raw-text elements or recover malformed HTML. Within the
+// supported fragments it respects quoted '>' characters and keeps text content
+// separate from attributes.
 type parityTag struct {
 	name string
 	attrs map[string]string
@@ -134,7 +136,7 @@ func TestRenderedParityScannerAndActionContracts(t *testing.T) {
 	// are the normalized handler expressions and the concrete data payload.
 	for _, marker := range []string{"toggleUncertainFetch", "editItem", "moveItemDesktop", "deleteItemDirect", "open-mobile-action"} {
 		findAction := func(markup string) parityTag {
-			tag, ok := parityFindTag(markup, func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], marker) || strings.Contains(tag.attrs["@click"], marker) })
+			tag, ok := parityFindTag(markup, func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], marker) })
 			if !ok { t.Fatalf("missing %s action", marker) }
 			return tag
 		}
@@ -148,14 +150,10 @@ func TestRenderedParityScannerAndActionContracts(t *testing.T) {
 			}
 			continue
 		}
-		if parityCompact(html.UnescapeString(onlineAction.attrs["@click"])) != parityCompact(html.UnescapeString(offlineAction.attrs["@click"])) {
-			// Template syntax may use spacing or equivalent property access; still
-			// require the same concrete entity/section targets in both expressions.
-			for _, target := range []string{"101","41","42"} {
-				if strings.Contains(onlineAction.attrs["@click"],target) != strings.Contains(offlineAction.attrs["@click"],target) {
-					t.Errorf("%s action target %s differs",marker,target)
-				}
-			}
+		onlineHandler := parityCompact(html.UnescapeString(onlineAction.attrs["@click"]))
+		offlineHandler := parityCompact(html.UnescapeString(offlineAction.attrs["@click"]))
+		if onlineHandler != offlineHandler {
+			t.Errorf("%s handler contract differs: online=%q offline=%q", marker, onlineHandler, offlineHandler)
 		}
 	}
 
