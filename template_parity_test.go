@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"html"
 	"os/exec"
-	"regexp"
 	"html/template"
 	"strings"
 	"testing"
@@ -273,20 +272,13 @@ console.log(JSON.stringify({item:v.item(a,[s]),section:v.section(s,[a,b],[s],tru
 }
 
 func semanticTagContaining(markup, marker string) string {
-	markerIndex := strings.Index(markup, marker)
-	if markerIndex < 0 {
+	tag, ok := parityFindTag(markup, func(tag parityTag) bool {
+		return strings.Contains(tag.raw, marker)
+	})
+	if !ok {
 		return ""
 	}
-	start := strings.LastIndex(markup[:markerIndex], "<")
-	if start < 0 {
-		return ""
-	}
-	relativeEnd := strings.Index(markup[markerIndex:], ">")
-	if relativeEnd < 0 {
-		return ""
-	}
-	end := markerIndex + relativeEnd
-	return markup[start : end+1]
+	return tag.raw
 }
 
 func semanticAttribute(t *testing.T, markup, name string) string {
@@ -296,13 +288,28 @@ func semanticAttribute(t *testing.T, markup, name string) string {
 
 func semanticAttributeInTag(t *testing.T, markup, marker, name string) string {
 	t.Helper()
-	tag := markup
-	if marker != "" { tag = semanticTagContaining(markup, marker) }
-	if tag == "" { t.Fatalf("could not find tag containing %q", marker) }
-	pattern := regexp.MustCompile(regexp.QuoteMeta(name) + `="([^"]*)"`)
-	match := pattern.FindStringSubmatch(tag)
-	if len(match) != 2 { t.Fatalf("could not find %s in tag %q", name, tag) }
-	return html.UnescapeString(match[1])
+	var selected parityTag
+	found := false
+	if marker != "" {
+		selected, found = parityFindTag(markup, func(tag parityTag) bool {
+			return strings.Contains(tag.raw, marker)
+		})
+	} else {
+		for _, tag := range parityTags(markup) {
+			if _, ok := tag.attrs[name]; ok {
+				selected, found = tag, true
+				break
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("could not find tag containing marker %q", marker)
+	}
+	value, ok := selected.attrs[name]
+	if !ok {
+		t.Fatalf("could not find attribute %s in tag %q", name, selected.raw)
+	}
+	return value
 }
 
 
