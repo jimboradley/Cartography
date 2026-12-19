@@ -1,9 +1,7 @@
 package main
 
 import (
-	"encoding/json"
 	"html"
-	"os/exec"
 	"strings"
 	"testing"
 )
