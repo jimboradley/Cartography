@@ -110,13 +110,13 @@ test('section filters its own items, separates completion states and retains hid
     assert.match(html, /crudUpdateSection\(-2,editName\)/);
     assert.match(html, /submitQuickAdd\(-2\)/);
     assert.match(html, /toggleAllItems\(-2\)/);
+    const populatedToggle = html.match(/<button\b[^>]*data-crud-toggle-all[^>]*>/)?.[0];
+    assert.ok(populatedToggle, 'a section with active items exposes check-all');
+    assert.match(populatedToggle, /:aria-label="t\('items\.check_all'\)"/);
+
     const empty = view.section(sections[0], [], sections, true);
     assert.match(empty, /class="section-group hidden"/, 'empty sections are not rendered visibly');
-    assert.match(empty, /data-crud-toggle-all/);
-    assert.match(empty, /toggleAllItems\(-2\)/);
-    const button = empty.match(/<button\b[^>]*data-crud-toggle-all[^>]*>/)?.[0];
-    assert.ok(button);
-    assert.doesNotMatch(button, /:title=|:aria-label=|x-bind:/, 'Alpine must not overwrite labels computed after actual items are inserted');
+    assert.doesNotMatch(empty, /data-crud-toggle-all|toggleAllItems\(-2\)/, 'empty sections do not expose a meaningless check-all control');
 });
 
 test('section management uses offline CRUD handlers and disables unavailable moves', () => {

@@ -52,7 +52,7 @@ The container stores its SQLite database at `/data/shopping.db`. Set a unique pa
 
 ## Run locally
 
-Requirements: Go and Node.js.
+Requirements: Go and Node.js. Node.js is also required when running the Go test suite because the online/offline parity integration tests execute the offline renderer.
 
 ```bash
 git clone https://github.com/jimboradley/Cartography.git
