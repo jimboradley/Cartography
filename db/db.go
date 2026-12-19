@@ -28,7 +28,7 @@ func Init() error {
 
 	var err error
 	// Enable WAL mode and foreign keys for better concurrency
-	DB, err = sql.Open("sqlite3", dbPath+"?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000")
+	DB, err = sql.Open("sqlite3", dbPath+"?_foreign_keys=on&_busy_timeout=5000")
 	if err != nil {
 		return fmt.Errorf("open database %q: %w", dbPath, err)
 	}
