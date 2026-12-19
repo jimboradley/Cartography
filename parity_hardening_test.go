@@ -24,6 +24,14 @@ func parityTags(markup string) []parityTag {
 		if start < 0 { break }
 		start += offset
 		if start+1 >= len(markup) { break }
+		// HTML comments can contain tag-like text. Skip the complete comment,
+		// rather than stopping at the first '>' and accidentally parsing its body.
+		if strings.HasPrefix(markup[start:], "<!--") {
+			end := strings.Index(markup[start+4:], "-->")
+			if end < 0 { break }
+			offset = start + 4 + end + 3
+			continue
+		}
 		if markup[start+1] == '/' || markup[start+1] == '!' || markup[start+1] == '?' {
 			end := strings.IndexByte(markup[start+1:], '>')
 			if end < 0 { break }
@@ -73,6 +81,18 @@ func parityTags(markup string) []parityTag {
 		}
 		tags = append(tags, tag)
 		offset = end + 1
+
+		// script/style contents are raw text in HTML. A '<' inside them is
+		// not a start tag; skip through the matching closing element.
+		if tag.name == "script" || tag.name == "style" {
+			lower := strings.ToLower(markup[offset:])
+			closing := "</" + tag.name
+			closeAt := strings.Index(lower, closing)
+			if closeAt < 0 { break }
+			closeEnd := strings.IndexByte(markup[offset+closeAt:], '>')
+			if closeEnd < 0 { break }
+			offset += closeAt + closeEnd + 1
+		}
 	}
 	return tags
 }
@@ -96,6 +116,20 @@ func parityCompact(value string) string { return strings.Join(strings.Fields(val
 // Raw-text elements (script/style), comments, and malformed HTML are outside
 // this scanner's supported input contract; callers must pass template fragments
 // that contain none of those constructs.
+func TestParityTagScannerSkipsCommentsAndRawText(t *testing.T) {
+	markup := `<!-- <img data-id="comment"> -->
+<script>const example = "<div data-id='script'>";</script>
+<style>.example::before { content: "<span data-id='style'>"; }</style>
+<div data-id="real">visible</div>`
+	tags := parityTags(markup)
+	if len(tags) != 1 {
+		t.Fatalf("got %d parsed start tags, want only the real div: %#v", len(tags), tags)
+	}
+	if got := tags[0].attrs["data-id"]; got != "real" {
+		t.Fatalf("parsed data-id = %q, want real", got)
+	}
+}
+
 func TestParityTagScannerRespectsQuotedValues(t *testing.T) {
 	tags := parityTags(`<div data-name="A > B" title='x > y'>literal data-id="wrong"</div>`)
 	if len(tags) != 1 { t.Fatalf("got %d start tags, want 1",len(tags)) }
