@@ -217,10 +217,10 @@ console.log(JSON.stringify({item:v.item(a,[s]),section:v.section(s,[a,b],[s],tru
 	onlineItem := renderParityTemplate(t, "partials/item", map[string]any{"Item": section.Items[0], "Sections": data.Sections})
 	onlineSection := renderParityTemplate(t, "partials/section", data)
 
-	assertSameItemSemantics := func(label, online, offline string) {
+	assertSameItemSemantics := func(label, online, offline, itemMarker string) {
 		t.Helper()
 		for _, attr := range []string{"id", "data-item-id", "data-section-id", "data-completed", "data-sort-order", "data-sort-name"} {
-			if got, want := semanticAttribute(t, online, attr), semanticAttribute(t, offline, attr); got != want {
+			if got, want := semanticAttributeInTag(t, online, itemMarker, attr), semanticAttributeInTag(t, offline, itemMarker, attr); got != want {
 				t.Errorf("%s %s differs: online=%q offline=%q", label, attr, got, want)
 			}
 		}
@@ -235,8 +235,8 @@ console.log(JSON.stringify({item:v.item(a,[s]),section:v.section(s,[a,b],[s],tru
 			}
 		}
 	}
-	assertSameItemSemantics("active item", onlineItem, offline.Item)
-	assertSameItemSemantics("active item in section", onlineSection, offline.Section)
+	assertSameItemSemantics("active item", onlineItem, offline.Item, "")
+	assertSameItemSemantics("active item in section", onlineSection, offline.Section, `id="item-27"`)
 
 	for _, markup := range []string{onlineSection, offline.Section} {
 		activeStart := strings.Index(markup, "active-items")
@@ -262,6 +262,7 @@ console.log(JSON.stringify({item:v.item(a,[s]),section:v.section(s,[a,b],[s],tru
 	assertSameItemSemantics("completed item in section",
 		onlineSection,
 		offline.Section,
+		completedMarker,
 	)
 	for _, markup := range []struct {
 		label string
