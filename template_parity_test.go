@@ -464,10 +464,18 @@ func TestOnlineOfflineSectionControlsAndVisibilityParity(t *testing.T) {
 				!strings.Contains(offlineEditSection, "editing=true") {
 				t.Errorf("section edit action contract differs: online=%q offline=%q", onlineEditSection, offlineEditSection)
 			}
-			onlineToggle := normalize(semanticAttributeInTag(t, online, `data-section-action="toggle-all"`, "@click"))
-			offlineToggle := normalize(semanticAttributeInTag(t, offline, `data-section-action="toggle-all"`, "@click"))
-			if wantToggle && (!strings.Contains(onlineToggle, "toggleAllItems(12)") || !strings.Contains(offlineToggle, "toggleAllItems(12)")) {
-				t.Errorf("section toggle-all target differs: online=%q offline=%q", onlineToggle, offlineToggle)
+			if wantToggle {
+				onlineToggle := normalize(semanticAttributeInTag(t, online, `data-section-action="toggle-all"`, "@click"))
+				offlineToggle := normalize(semanticAttributeInTag(t, offline, `data-section-action="toggle-all"`, "@click"))
+				if !strings.Contains(onlineToggle, "toggleAllItems(12)") || !strings.Contains(offlineToggle, "toggleAllItems(12)") {
+					t.Errorf("section toggle-all target differs: online=%q offline=%q", onlineToggle, offlineToggle)
+				}
+			} else {
+				for label, markup := range map[string]string{"online": online, "offline": offline} {
+					if tag := semanticTagContaining(markup, `data-section-action="toggle-all"`); tag != "" {
+						t.Errorf("%s empty section unexpectedly renders toggle-all control: %s", label, tag)
+					}
+				}
 			}
 
 			onlineQuickAdd := normalize(semanticAttributeInTag(t, online, "quickAddSectionId", "@click"))
