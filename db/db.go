@@ -250,7 +250,9 @@ func runMigrations() error {
 	migrateListSortMode()
 
 	// Migration: users, workspaces and per-workspace data
-	migrateWorkspaces()
+	if err := migrateWorkspaces(); err != nil {
+		return fmt.Errorf("migrate workspaces: %w", err)
+	}
 
 	// Migrate the legacy shared password only once. The database remains the
 	// source of truth after this point, even if APP_PASSWORD changes.
