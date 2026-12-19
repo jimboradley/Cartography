@@ -123,6 +123,20 @@ Every migration must:
 
 The migration record/checkpoint and its data changes must be committed atomically whenever they describe the same batch. A migration must not be marked complete before its postconditions hold.
 
+### Schema-version marker versus candidate migration state
+
+Cartography's current startup guard rejects a database when `PRAGMA user_version` is newer than the binary's supported schema version. Consequently, incrementing `user_version` for an additive candidate-only expansion can make the still-supported stable binary refuse to open the database, even when the added schema is otherwise backward-compatible. That is not an acceptable rollback path.
+
+While a stable compatibility build remains a supported rollback target:
+
+- Treat `PRAGMA user_version` as the compatibility baseline understood by that stable build. Do not advance it beyond the stable build's maximum supported value during the compatibility window.
+- Track candidate-only expansion, transition, and backfill progress in a separate durable migration ledger with stable migration IDs, phase/status, and transactional checkpoints. The ledger must be additive and ignorable by the stable build.
+- Candidate startup must consult the ledger and safely resume incomplete work. It must not infer that candidate migrations are complete merely because `user_version` has an expected value.
+- Verify the stable binary's actual startup guard and representative reads/writes against the expanded database. An additive schema change is not rollback-compatible if the old binary rejects its version marker or if old queries/writes fail.
+- Only after the old stable rollback target is formally retired may a release advance `user_version` to a newer compatibility contract. That version transition must itself have a documented upgrade path for every still-supported binary/database combination.
+
+Do not implement this by silently weakening the existing newer-version rejection or by rewriting `user_version` downward during rollback. The version guard remains fail-closed; the migration architecture must preserve the stable-compatible marker until contraction/retirement makes advancing it safe.
+
 ## Review, testing, logging, and release gates
 
 Every PR that changes persistent schema, stored data, migration behavior, or database compatibility must include a **Migration impact** section covering:
@@ -142,6 +156,8 @@ Required validation, as applicable:
 - Candidate build against the expanded database.
 - Stable compatibility build against the expanded database, including representative reads and writes.
 - Backfill idempotence, partial-batch interruption, restart/resume, duplicate execution, and concurrent-write behavior.
+- Rollback/re-entry behavior: candidate writes, stable rollback and writes using only the old representation, candidate redeployment, stale-derived-data detection/reconciliation, and interruption/restart during reconciliation.
+- Schema-version compatibility: prove the stable binary accepts the expanded database's `user_version` and can perform representative reads/writes while ignoring candidate-only ledger entries and additive schema.
 - Contracted schema only after the stable compatibility target is retired.
 - Failure injection for interrupted DDL/data work and failed validation.
 - SQLite integrity check and application-level invariants after migration.
@@ -203,12 +219,13 @@ Before requesting review, confirm:
 
 Assume the current stable release reads and writes items.name, while the candidate needs a normalized_name field for new search behavior.
 
-1. **Release A — expand:** add nullable items.normalized_name. Deploy code that continues writing items.name and safely tolerates normalized_name being NULL. Stable continues to read and write items.name and ignores the added column.
-2. **Release B — backfill:** run a bounded keyset migration over item IDs, computing normalized_name from the current name. Commit each batch and its checkpoint together. Concurrent item-name edits must update both fields, or be reconciled before the checkpoint advances. Verify every eligible row has the expected normalized value.
-3. **Release C — transition:** candidate reads normalized_name with a safe fallback while old stable remains the rollback target. Keep items.name authoritative and dual-write it with normalized_name. Test stable and candidate reads/writes against the same expanded fixture.
-4. **Release D — contract:** only after the stable rollback target is formally retired and no old writer can return, stop maintaining the old representation and remove it in a separately reviewed release. If the old field remains useful for display or integrations, do not remove it merely to complete the lifecycle.
+1. **Release A — expand:** add nullable items.normalized_name. Keep `PRAGMA user_version` at the stable-compatible value and record candidate migration state in the separate ledger. Deploy code that continues writing items.name and safely tolerates normalized_name being NULL. Stable continues to read and write items.name and ignores both the added column and ledger.
+2. **Release B — backfill:** run a bounded keyset migration over item IDs, computing normalized_name from the current name. Commit each batch and its checkpoint together. Candidate writes must keep both fields synchronized. Verify every eligible row has the expected normalized value.
+3. **Release C — transition:** candidate reads normalized_name only when it is known to match the current source value; otherwise it uses a safe fallback and schedules/retries reconciliation. Keep items.name authoritative and dual-write it with normalized_name while candidate runs. Test stable and candidate reads/writes against the same expanded fixture.
+4. **Rollback and re-entry:** if candidate is rolled back, stable may change items.name without knowing about normalized_name. On candidate redeployment, do not trust the previous backfill-complete marker as proof that derived values are current. Reconcile rows whose normalized value no longer matches the deterministic normalization of items.name, using bounded restartable batches; or use an equivalent durable source-version/change-detection mechanism. The candidate must not expose stale normalized values while reconciliation is pending. Test the full sequence: candidate deploy/backfill/write, stable rollback, stable edit to items.name, candidate redeploy, interrupted reconciliation/restart, and correct final reads.
+5. **Release D — contract:** only after the stable rollback target is formally retired and no old writer can return, stop maintaining the old representation and remove it in a separately reviewed release. If the old field remains useful for display or integrations, do not remove it merely to complete the lifecycle.
 
-This is safe because each intermediate database state remains usable by the stable build and each phase has a separate validation gate.
+This is safe only when each intermediate database state remains usable by the stable build, the schema-version guard does not reject stable, and candidate re-entry repairs or detects changes made by old writers. A one-time backfill-complete flag is insufficient for derived data that can become stale during rollback.
 
 ### Unsafe: rename/drop a column in the early-access release
 
