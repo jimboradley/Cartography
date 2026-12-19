@@ -455,6 +455,21 @@ func TestOnlineOfflineSectionControlsAndVisibilityParity(t *testing.T) {
 					t.Errorf("%s accessible name differs: online=%q offline=%q", markerAndAttribute[0], onlineName, offlineName)
 				}
 			}
+			// Section edit controls must invoke the corresponding edit workflow,
+			// not merely expose a matching accessible label.
+			onlineEditSection := normalize(semanticAttributeInTag(t, online, `data-section-action="edit"`, "@click"))
+			offlineEditSection := normalize(semanticAttributeInTag(t, offline, `data-section-action="edit"`, "@click"))
+			if !strings.Contains(onlineEditSection, "editingSection=true") ||
+				!strings.Contains(onlineEditSection, "editSectionName='Produce'") ||
+				!strings.Contains(offlineEditSection, "editing=true") {
+				t.Errorf("section edit action contract differs: online=%q offline=%q", onlineEditSection, offlineEditSection)
+			}
+			onlineToggle := normalize(semanticAttributeInTag(t, online, `data-section-action="toggle-all"`, "@click"))
+			offlineToggle := normalize(semanticAttributeInTag(t, offline, `data-section-action="toggle-all"`, "@click"))
+			if wantToggle && (!strings.Contains(onlineToggle, "toggleAllItems(12)") || !strings.Contains(offlineToggle, "toggleAllItems(12)")) {
+				t.Errorf("section toggle-all target differs: online=%q offline=%q", onlineToggle, offlineToggle)
+			}
+
 			onlineQuickAdd := normalize(semanticAttributeInTag(t, online, "quickAddSectionId", "@click"))
 			offlineQuickAdd := normalize(semanticAttributeInTag(t, offline, "quickAddSectionId", "@click"))
 			if !strings.Contains(onlineQuickAdd, "openQuickAdd(12)") || !strings.Contains(offlineQuickAdd, "openQuickAdd(12)") {
