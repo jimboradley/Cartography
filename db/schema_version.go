@@ -31,6 +31,41 @@ func checkDatabaseCompatibility(database *sql.DB) error {
  }
  if err:=rows.Err(); err!=nil { return fmt.Errorf("finish SQLite integrity check: %w",err) }
  if checks==0 { return fmt.Errorf("SQLite integrity check returned no result; refusing to open database") }
+ if version == 0 {
+  if err := validateLegacyDatabase(database); err != nil { return err }
+ }
+ return nil
+}
+
+// validateLegacyDatabase distinguishes an empty file for a fresh install from
+// an unrelated or incomplete SQLite database. Only known Cartography legacy
+// databases may enter the version-0 migration path.
+func validateLegacyDatabase(database *sql.DB) error {
+ var tables int
+ if err := database.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").Scan(&tables); err != nil {
+  return fmt.Errorf("inspect unversioned database: %w", err)
+ }
+ if tables == 0 { return nil }
+ for table, columns := range map[string][]string{
+  "sections": {"id", "name", "sort_order"},
+  "items": {"id", "section_id", "name"},
+ } {
+  rows, err := database.Query("SELECT name FROM pragma_table_info(?)", table)
+  if err != nil { return fmt.Errorf("inspect legacy table %q: %w", table, err) }
+  found := map[string]bool{}
+  for rows.Next() {
+   var name string
+   if err := rows.Scan(&name); err != nil { rows.Close(); return fmt.Errorf("read legacy table %q: %w", table, err) }
+   found[name] = true
+  }
+  if err := rows.Err(); err != nil { rows.Close(); return fmt.Errorf("read legacy table %q: %w", table, err) }
+  rows.Close()
+  for _, column := range columns {
+   if !found[column] {
+    return fmt.Errorf("unversioned database is not a recognized Cartography database: required legacy table %q column %q is missing; refusing to modify it", table, column)
+   }
+  }
+ }
  return nil
 }
 
