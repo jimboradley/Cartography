@@ -232,22 +232,22 @@ func runMigrations() error {
 	}
 
 	// Migration: Multiple lists support
-	migrateToMultipleLists()
+	if err := migrateToMultipleLists(); err != nil { return fmt.Errorf("migrateToMultipleLists: %w", err) }
 
 	// Migration: Templates support
-	migrateTemplates()
+	if err := migrateTemplates(); err != nil { return fmt.Errorf("migrateTemplates: %w", err) }
 
 	// Migration: Add icon to lists
-	migrateListIcons()
+	if err := migrateListIcons(); err != nil { return fmt.Errorf("migrateListIcons: %w", err) }
 
 	// Migration: Add quantity to items
-	migrateItemQuantity()
+	if err := migrateItemQuantity(); err != nil { return fmt.Errorf("migrateItemQuantity: %w", err) }
 
 	// Migration: Add show_completed to lists
-	migrateListShowCompleted()
+	if err := migrateListShowCompleted(); err != nil { return fmt.Errorf("migrateListShowCompleted: %w", err) }
 
 	// Migration: Add list-wide item sort mode
-	migrateListSortMode()
+	if err := migrateListSortMode(); err != nil { return fmt.Errorf("migrateListSortMode: %w", err) }
 
 	// Migration: users, workspaces and per-workspace data
 	if err := migrateWorkspaces(); err != nil {
@@ -297,24 +297,17 @@ func runMigrations() error {
 	return nil
 }
 
-func migrateToMultipleLists() {
-	// Check if lists table exists
+func migrateToMultipleLists() error {
 	var count int
-	err := DB.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='lists'").Scan(&count)
-	if err != nil {
-		log.Println("Migration check failed:", err)
-		return
+	if err := DB.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='lists'").Scan(&count); err != nil {
+		return fmt.Errorf("check lists table: %w", err)
 	}
-
 	if count > 0 {
-		return // Already migrated
+		return nil
 	}
-
 	log.Println("Running migration: Adding multiple lists support...")
-
-	// Create lists table
-	_, err = DB.Exec(`
-		CREATE TABLE IF NOT EXISTS lists (
+	if _, err := DB.Exec(`
+		CREATE TABLE lists (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			name TEXT NOT NULL,
 			sort_order INTEGER NOT NULL,
@@ -324,46 +317,30 @@ func migrateToMultipleLists() {
 		);
 		CREATE INDEX IF NOT EXISTS idx_lists_order ON lists(sort_order);
 		CREATE INDEX IF NOT EXISTS idx_lists_active ON lists(is_active);
-	`)
-	if err != nil {
-		log.Println("Migration failed - creating lists table:", err)
-		return
+	`); err != nil {
+		return fmt.Errorf("create lists table and indexes: %w", err)
 	}
-
-	// Add list_id column to sections
-	_, err = DB.Exec("ALTER TABLE sections ADD COLUMN list_id INTEGER REFERENCES lists(id) ON DELETE CASCADE")
-	if err != nil {
-		log.Println("Migration failed - adding list_id to sections:", err)
-		return
+	if _, err := DB.Exec("ALTER TABLE sections ADD COLUMN list_id INTEGER REFERENCES lists(id) ON DELETE CASCADE"); err != nil {
+		return fmt.Errorf("add sections.list_id: %w", err)
 	}
-
-	// Create index for list_id
-	_, err = DB.Exec("CREATE INDEX IF NOT EXISTS idx_sections_list ON sections(list_id, sort_order)")
-	if err != nil {
-		log.Println("Migration warning - creating sections list index:", err)
+	if _, err := DB.Exec("CREATE INDEX IF NOT EXISTS idx_sections_list ON sections(list_id, sort_order)"); err != nil {
+		return fmt.Errorf("create sections list index: %w", err)
 	}
-
 	log.Println("Migration completed: Multiple lists support added")
+	return nil
 }
 
-func migrateTemplates() {
-	// Check if templates table exists
+func migrateTemplates() error {
 	var count int
-	err := DB.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='templates'").Scan(&count)
-	if err != nil {
-		log.Println("Migration check failed:", err)
-		return
+	if err := DB.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='templates'").Scan(&count); err != nil {
+		return fmt.Errorf("check templates table: %w", err)
 	}
-
 	if count > 0 {
-		return // Already migrated
+		return nil
 	}
-
 	log.Println("Running migration: Adding templates support...")
-
-	// Create templates table
-	_, err = DB.Exec(`
-		CREATE TABLE IF NOT EXISTS templates (
+	if _, err := DB.Exec(`
+		CREATE TABLE templates (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			name TEXT NOT NULL,
 			description TEXT DEFAULT '',
@@ -372,15 +349,7 @@ func migrateTemplates() {
 			updated_at INTEGER DEFAULT (strftime('%s', 'now'))
 		);
 		CREATE INDEX IF NOT EXISTS idx_templates_order ON templates(sort_order);
-	`)
-	if err != nil {
-		log.Println("Migration failed - creating templates table:", err)
-		return
-	}
-
-	// Create template_items table
-	_, err = DB.Exec(`
-		CREATE TABLE IF NOT EXISTS template_items (
+		CREATE TABLE template_items (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			template_id INTEGER NOT NULL,
 			section_name TEXT NOT NULL,
@@ -391,104 +360,51 @@ func migrateTemplates() {
 			FOREIGN KEY (template_id) REFERENCES templates(id) ON DELETE CASCADE
 		);
 		CREATE INDEX IF NOT EXISTS idx_template_items_template ON template_items(template_id, sort_order);
-	`)
-	if err != nil {
-		log.Println("Migration failed - creating template_items table:", err)
-		return
+	`); err != nil {
+		return fmt.Errorf("create templates schema: %w", err)
 	}
-
 	log.Println("Migration completed: Templates support added")
+	return nil
 }
 
-func migrateListIcons() {
-	// Check if icon column exists in lists
+func ensureColumn(table, column, definition string) error {
 	var count int
-	err := DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('lists') WHERE name='icon'").Scan(&count)
-	if err != nil {
-		log.Println("Migration check failed:", err)
-		return
+	query := fmt.Sprintf("SELECT COUNT(*) FROM pragma_table_info('%s') WHERE name = ?", table)
+	if err := DB.QueryRow(query, column).Scan(&count); err != nil {
+		return fmt.Errorf("inspect %s.%s: %w", table, column, err)
 	}
-
 	if count > 0 {
-		return // Already migrated
+		return nil
 	}
-
-	log.Println("Running migration: Adding icon to lists...")
-
-	_, err = DB.Exec("ALTER TABLE lists ADD COLUMN icon TEXT DEFAULT '🛒'")
-	if err != nil {
-		log.Println("Migration failed - adding icon to lists:", err)
-		return
+	if _, err := DB.Exec(fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", table, column, definition)); err != nil {
+		return fmt.Errorf("add %s.%s: %w", table, column, err)
 	}
-
-	log.Println("Migration completed: List icons added")
+	return nil
 }
 
-func migrateItemQuantity() {
-	// Check if quantity column exists in items
-	var count int
-	err := DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('items') WHERE name='quantity'").Scan(&count)
-	if err != nil {
-		log.Println("Migration check failed:", err)
-		return
+func migrateListIcons() error {
+	if err := ensureColumn("lists", "icon", "TEXT DEFAULT '🛒'"); err != nil {
+		return err
 	}
-
-	if count > 0 {
-		return // Already migrated
-	}
-
-	log.Println("Running migration: Adding quantity to items...")
-
-	_, err = DB.Exec("ALTER TABLE items ADD COLUMN quantity INTEGER DEFAULT 0")
-	if err != nil {
-		log.Println("Migration failed - adding quantity to items:", err)
-		return
-	}
-
-	log.Println("Migration completed: Item quantity added")
+	return nil
 }
 
-func migrateListShowCompleted() {
-	var count int
-	err := DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('lists') WHERE name='show_completed'").Scan(&count)
-	if err != nil {
-		log.Println("Migration check failed:", err)
-		return
-	}
-
-	if count > 0 {
-		return // Already migrated
-	}
-
-	log.Println("Running migration: Adding show_completed to lists...")
-
-	_, err = DB.Exec("ALTER TABLE lists ADD COLUMN show_completed BOOLEAN DEFAULT TRUE")
-	if err != nil {
-		log.Println("Migration failed - adding show_completed to lists:", err)
-		return
-	}
-
-	log.Println("Migration completed: List show_completed added")
+func migrateItemQuantity() error {
+	return ensureColumn("items", "quantity", "INTEGER DEFAULT 0")
 }
 
-func migrateListSortMode() {
-	var count int
-	err := DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('lists') WHERE name='sort_mode'").Scan(&count)
-	if err != nil {
-		log.Println("Migration check failed:", err)
-		return
+func migrateListShowCompleted() error {
+	return ensureColumn("lists", "show_completed", "BOOLEAN DEFAULT TRUE")
+}
+
+func migrateListSortMode() error {
+	if err := ensureColumn("lists", "sort_mode", "TEXT NOT NULL DEFAULT 'manual'"); err != nil {
+		return err
 	}
-	if count == 0 {
-		log.Println("Running migration: Adding sort_mode to lists...")
-		if _, err = DB.Exec("ALTER TABLE lists ADD COLUMN sort_mode TEXT NOT NULL DEFAULT 'manual'"); err != nil {
-			log.Println("Migration failed - adding sort_mode to lists:", err)
-			return
-		}
-		log.Println("Migration completed: List sort_mode added")
+	if _, err := DB.Exec("UPDATE lists SET sort_mode = 'manual' WHERE sort_mode NOT IN ('manual', 'disabled')"); err != nil {
+		return fmt.Errorf("normalize legacy list sort modes: %w", err)
 	}
-	if _, err = DB.Exec("UPDATE lists SET sort_mode = 'manual' WHERE sort_mode NOT IN ('manual', 'disabled')"); err != nil {
-		log.Println("Migration failed - normalizing legacy sort modes:", err)
-	}
+	return nil
 }
 
 func Close() {
