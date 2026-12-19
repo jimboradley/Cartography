@@ -66,7 +66,11 @@ func Init() error {
 	}
 
 	// Run legacy migrations, validate their result, then publish the version.
-	createTables()
+	if err = createTables(); err != nil {
+		DB.Close()
+		DB = nil
+		return fmt.Errorf("initialize database schema: %w", err)
+	}
 	if err = validateCurrentSchema(DB); err != nil {
 		DB.Close()
 		DB = nil
@@ -81,7 +85,7 @@ func Init() error {
 	return nil
 }
 
-func createTables() {
+func createTables() error {
 	schema := `
 	CREATE TABLE IF NOT EXISTS sections (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -170,22 +174,23 @@ func createTables() {
 	CREATE INDEX IF NOT EXISTS idx_webhook_outbox_delivery ON webhook_outbox(id, available_at);
 	`
 
-	_, err := DB.Exec(schema)
-	if err != nil {
-		log.Fatal("Failed to create tables:", err)
+	if _, err := DB.Exec(schema); err != nil {
+		return fmt.Errorf("create base tables and indexes: %w", err)
 	}
 
-	// Migration: Add updated_at column if it doesn't exist
-	runMigrations()
+	// Publish the schema version only after every migration has completed.
+	if err := runMigrations(); err != nil {
+		return err
+	}
+	return nil
 }
 
-func runMigrations() {
+func runMigrations() error {
 	// Check if updated_at column exists in sections
 	var count int
 	err := DB.QueryRow("SELECT COUNT(*) FROM pragma_table_info('sections') WHERE name='updated_at'").Scan(&count)
 	if err != nil {
-		log.Println("Migration check failed:", err)
-		return
+		return fmt.Errorf("check legacy migration state: %w", err)
 	}
 
 	if count == 0 {
@@ -198,7 +203,7 @@ func runMigrations() {
 			// Set updated_at for existing rows
 			_, updateErr := DB.Exec("UPDATE sections SET updated_at = strftime('%s', 'now')")
 			if updateErr != nil {
-				log.Printf("WARNING: Migration UPDATE failed for sections: %v", updateErr)
+				return fmt.Errorf("backfill sections.updated_at: %w", updateErr)
 			}
 			log.Println("Migration completed: sections.updated_at added")
 		}
@@ -221,37 +226,37 @@ func runMigrations() {
 			// Set updated_at for existing rows
 			_, updateErr := DB.Exec("UPDATE items SET updated_at = strftime('%s', 'now')")
 			if updateErr != nil {
-				log.Printf("WARNING: Migration UPDATE failed for items: %v", updateErr)
+				return fmt.Errorf("backfill items.updated_at: %w", updateErr)
 			}
 			log.Println("Migration completed: items.updated_at added")
 		}
 	}
 
 	// Migration: Multiple lists support
-	migrateToMultipleLists()
+	if err := migrateToMultipleLists(); err != nil { return fmt.Errorf("migrateToMultipleLists: %w", err) }
 
 	// Migration: Templates support
-	migrateTemplates()
+	if err := migrateTemplates(); err != nil { return fmt.Errorf("migrateTemplates: %w", err) }
 
 	// Migration: Add icon to lists
-	migrateListIcons()
+	if err := migrateListIcons(); err != nil { return fmt.Errorf("migrateListIcons: %w", err) }
 
 	// Migration: Add quantity to items
-	migrateItemQuantity()
+	if err := migrateItemQuantity(); err != nil { return fmt.Errorf("migrateItemQuantity: %w", err) }
 
 	// Migration: Add show_completed to lists
-	migrateListShowCompleted()
+	if err := migrateListShowCompleted(); err != nil { return fmt.Errorf("migrateListShowCompleted: %w", err) }
 
 	// Migration: Add list-wide item sort mode
-	migrateListSortMode()
+	if err := migrateListSortMode(); err != nil { return fmt.Errorf("migrateListSortMode: %w", err) }
 
 	// Migration: users, workspaces and per-workspace data
-	migrateWorkspaces()
+	if err := migrateWorkspaces(); err != nil { return fmt.Errorf("migrateWorkspaces: %w", err) }
 
 	// Migrate the legacy shared password only once. The database remains the
 	// source of truth after this point, even if APP_PASSWORD changes.
 	if err := migrateSingleUserPassword(os.Getenv("APP_PASSWORD"), os.Getenv("MULTI_USER") == "true"); err != nil {
-		log.Fatal("Single-user password migration failed:", err)
+		return fmt.Errorf("migrate single-user password: %w", err)
 	}
 
 	// Ensure every list has an Uncategorized fallback. Empty sections are
@@ -264,13 +269,15 @@ func runMigrations() {
 			WHERE s.list_id = l.id AND s.name = 'Uncategorized' COLLATE NOCASE
 		)
 	`); err != nil {
-		log.Printf("Migration warning - ensuring Uncategorized sections: %v", err)
+		return fmt.Errorf("ensure Uncategorized sections: %w", err)
 	}
 
 	// Seed per-list assignments from existing items once. ORDER BY ensures
 	// duplicate names in one list retain the most recently updated section.
 	var historyBackfillApplied int
-	if err := DB.QueryRow("SELECT COUNT(*) FROM item_list_history_migrations WHERE name = 'item_list_history_backfill_v1'").Scan(&historyBackfillApplied); err == nil && historyBackfillApplied == 0 {
+	if err := DB.QueryRow("SELECT COUNT(*) FROM item_list_history_migrations WHERE name = 'item_list_history_backfill_v1'").Scan(&historyBackfillApplied); err != nil {
+		return fmt.Errorf("check per-list history backfill: %w", err)
+	} else if historyBackfillApplied == 0 {
 		if _, err := DB.Exec(`
 			INSERT OR IGNORE INTO item_list_history (workspace_id, list_id, name, last_section_id, last_used_at)
 			SELECT l.workspace_id, s.list_id, i.name, s.id, COALESCE(i.updated_at, strftime('%s', 'now'))
@@ -281,14 +288,15 @@ func runMigrations() {
 			WHERE s.list_id IS NOT NULL
 			ORDER BY COALESCE(i.updated_at, 0) DESC, i.id DESC
 		`); err != nil {
-			log.Printf("Migration warning - seeding per-list item history: %v", err)
+			return fmt.Errorf("seed per-list item history: %w", err)
 		} else if _, err := DB.Exec("INSERT OR IGNORE INTO item_list_history_migrations (name) VALUES ('item_list_history_backfill_v1')"); err != nil {
-			log.Printf("Migration warning - recording per-list history backfill: %v", err)
+			return fmt.Errorf("record per-list history backfill: %w", err)
 		}
 	}
+	return nil
 }
 
-func migrateToMultipleLists() {
+func migrateToMultipleLists() error {
 	// Check if lists table exists
 	var count int
 	err := DB.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='lists'").Scan(&count)
