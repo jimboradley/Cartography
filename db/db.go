@@ -233,25 +233,25 @@ func runMigrations() error {
 	}
 
 	// Migration: Multiple lists support
-	if err := migrateToMultipleLists(); err != nil { return fmt.Errorf("migrateToMultipleLists: %w", err) }
+	migrateToMultipleLists()
 
 	// Migration: Templates support
-	if err := migrateTemplates(); err != nil { return fmt.Errorf("migrateTemplates: %w", err) }
+	migrateTemplates()
 
 	// Migration: Add icon to lists
-	if err := migrateListIcons(); err != nil { return fmt.Errorf("migrateListIcons: %w", err) }
+	migrateListIcons()
 
 	// Migration: Add quantity to items
-	if err := migrateItemQuantity(); err != nil { return fmt.Errorf("migrateItemQuantity: %w", err) }
+	migrateItemQuantity()
 
 	// Migration: Add show_completed to lists
-	if err := migrateListShowCompleted(); err != nil { return fmt.Errorf("migrateListShowCompleted: %w", err) }
+	migrateListShowCompleted()
 
 	// Migration: Add list-wide item sort mode
-	if err := migrateListSortMode(); err != nil { return fmt.Errorf("migrateListSortMode: %w", err) }
+	migrateListSortMode()
 
 	// Migration: users, workspaces and per-workspace data
-	if err := migrateWorkspaces(); err != nil { return fmt.Errorf("migrateWorkspaces: %w", err) }
+	migrateWorkspaces()
 
 	// Migrate the legacy shared password only once. The database remains the
 	// source of truth after this point, even if APP_PASSWORD changes.
@@ -293,10 +293,9 @@ func runMigrations() error {
 			return fmt.Errorf("record per-list history backfill: %w", err)
 		}
 	}
-	return nil
 }
 
-func migrateToMultipleLists() error {
+func migrateToMultipleLists() {
 	// Check if lists table exists
 	var count int
 	err := DB.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='lists'").Scan(&count)
