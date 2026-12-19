@@ -2,7 +2,6 @@ package db
 
 import (
 	"database/sql"
-	"fmt"
 	"path/filepath"
 	"testing"
 )
@@ -108,6 +107,6 @@ func TestInitRejectsNewerSchemaWithoutChangingDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	if version != 999 || sentinel != "preserve me" {
-		t.Fatalf("unsupported database was modified: version=%d sentinel=%q (%s)", version, sentinel, fmt.Sprint(err))
+		t.Fatalf("unsupported database was modified: version=%d sentinel=%q", version, sentinel)
 	}
 }
