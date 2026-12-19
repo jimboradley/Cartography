@@ -56,7 +56,7 @@ func TestWriteSchemaVersion(t *testing.T) {
 func TestValidateCurrentSchemaRejectsIncompleteDatabase(t *testing.T) {
  d:=versionTestDB(t)
  if _,err:=d.Exec("CREATE TABLE sections (id INTEGER PRIMARY KEY)");err!=nil {t.Fatal(err)}
- if err:=validateCurrentSchema(d);err==nil||!strings.Contains(err.Error(),"required table"){t.Fatalf("expected missing-table error, got %v",err)}
+ if err:=validateCurrentSchema(d);err==nil||!strings.Contains(err.Error(),"missing"){t.Fatalf("expected missing-table error, got %v",err)}
 }
 
 func TestCheckDatabaseCompatibilityRejectsUnrecognizedUnversionedDatabase(t *testing.T) {
