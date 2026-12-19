@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -97,6 +98,11 @@ func TestInitRejectsNewerSchemaWithoutChangingDatabase(t *testing.T) {
 		raw.Close()
 		t.Fatal(err)
 	}
+	var originalJournalMode string
+	if err := raw.QueryRow("PRAGMA journal_mode").Scan(&originalJournalMode); err != nil {
+		raw.Close()
+		t.Fatal(err)
+	}
 	if err := raw.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -115,6 +121,13 @@ func TestInitRejectsNewerSchemaWithoutChangingDatabase(t *testing.T) {
 	defer check.Close()
 	var version int
 	var sentinel string
+	var journalMode string
+	if err := check.QueryRow("PRAGMA journal_mode").Scan(&journalMode); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.EqualFold(journalMode, originalJournalMode) {
+		t.Fatalf("rejected database journal mode changed: got %q, want %q", journalMode, originalJournalMode)
+	}
 	if err := check.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		t.Fatal(err)
 	}
