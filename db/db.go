@@ -302,11 +302,9 @@ func migrateToMultipleLists() error {
 	if err := DB.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='lists'").Scan(&count); err != nil {
 		return fmt.Errorf("check lists table: %w", err)
 	}
-	if count > 0 {
-		return nil
-	}
-	log.Println("Running migration: Adding multiple lists support...")
-	if _, err := DB.Exec(`
+	if count == 0 {
+		log.Println("Running migration: Adding multiple lists support...")
+		if _, err := DB.Exec(`
 		CREATE TABLE lists (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			name TEXT NOT NULL,
@@ -318,10 +316,11 @@ func migrateToMultipleLists() error {
 		CREATE INDEX IF NOT EXISTS idx_lists_order ON lists(sort_order);
 		CREATE INDEX IF NOT EXISTS idx_lists_active ON lists(is_active);
 	`); err != nil {
-		return fmt.Errorf("create lists table and indexes: %w", err)
+			return fmt.Errorf("create lists table and indexes: %w", err)
+		}
 	}
-	if _, err := DB.Exec("ALTER TABLE sections ADD COLUMN list_id INTEGER REFERENCES lists(id) ON DELETE CASCADE"); err != nil {
-		return fmt.Errorf("add sections.list_id: %w", err)
+	if err := ensureColumn("sections", "list_id", "INTEGER REFERENCES lists(id) ON DELETE CASCADE"); err != nil {
+		return err
 	}
 	if _, err := DB.Exec("CREATE INDEX IF NOT EXISTS idx_sections_list ON sections(list_id, sort_order)"); err != nil {
 		return fmt.Errorf("create sections list index: %w", err)
@@ -335,12 +334,11 @@ func migrateTemplates() error {
 	if err := DB.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='templates'").Scan(&count); err != nil {
 		return fmt.Errorf("check templates table: %w", err)
 	}
-	if count > 0 {
-		return nil
+	if count == 0 {
+		log.Println("Running migration: Adding templates support...")
 	}
-	log.Println("Running migration: Adding templates support...")
 	if _, err := DB.Exec(`
-		CREATE TABLE templates (
+		CREATE TABLE IF NOT EXISTS templates (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			name TEXT NOT NULL,
 			description TEXT DEFAULT '',
@@ -349,7 +347,7 @@ func migrateTemplates() error {
 			updated_at INTEGER DEFAULT (strftime('%s', 'now'))
 		);
 		CREATE INDEX IF NOT EXISTS idx_templates_order ON templates(sort_order);
-		CREATE TABLE template_items (
+		CREATE TABLE IF NOT EXISTS template_items (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			template_id INTEGER NOT NULL,
 			section_name TEXT NOT NULL,
