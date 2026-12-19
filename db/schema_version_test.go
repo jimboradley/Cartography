@@ -49,7 +49,7 @@ func TestCheckDatabaseCompatibilityRejectsCorruptSchema(t *testing.T) {
  d,err=sql.Open("sqlite3",path)
  if err!=nil {t.Fatal(err)}
  defer d.Close()
- if err:=checkDatabaseCompatibility(d);err==nil||!strings.Contains(err.Error(),"check SQLite database integrity"){t.Fatalf("expected integrity failure, got %v",err)}
+ if err:=checkDatabaseCompatibility(d);err==nil||!strings.Contains(err.Error(),"malformed database schema"){t.Fatalf("expected integrity failure, got %v",err)}
 }
 
 func TestWriteSchemaVersion(t *testing.T) {
