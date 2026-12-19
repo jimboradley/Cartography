@@ -145,7 +145,7 @@ func migrateHistoryWorkspace() error {
 	defer tx.Rollback()
 	var oldSequence int64
 	if err := tx.QueryRow(`SELECT COALESCE(seq, 0) FROM sqlite_sequence WHERE name = 'item_history'`).Scan(&oldSequence); err != nil && !errors.Is(err, sql.ErrNoRows) {
-		log.Fatal("History migration failed:", err)
+		return fmt.Errorf("item_history migration failed: %w", err)
 	}
 	for _, stmt := range []string{
 		`CREATE TABLE item_history_new (
@@ -166,29 +166,29 @@ func migrateHistoryWorkspace() error {
 		`CREATE INDEX IF NOT EXISTS idx_item_history_name ON item_history(name COLLATE NOCASE)`,
 	} {
 		if _, err := tx.Exec(stmt); err != nil {
-			log.Fatal("History migration failed:", err)
+			return fmt.Errorf("item_history migration failed: %w", err)
 		}
 	}
 	var maxID int64
 	if err := tx.QueryRow(`SELECT COALESCE(MAX(id), 0) FROM item_history`).Scan(&maxID); err != nil {
-		log.Fatal("History migration failed:", err)
+		return fmt.Errorf("item_history migration failed: %w", err)
 	}
 	sequence := max(oldSequence, maxID)
 	res, err := tx.Exec(`UPDATE sqlite_sequence SET seq = ? WHERE name = 'item_history'`, sequence)
 	if err != nil {
-		log.Fatal("History migration failed:", err)
+		return fmt.Errorf("item_history migration failed: %w", err)
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
-		log.Fatal("History migration failed:", err)
+		return fmt.Errorf("item_history migration failed: %w", err)
 	}
 	if n == 0 {
 		if _, err := tx.Exec(`INSERT INTO sqlite_sequence (name, seq) VALUES ('item_history', ?)`, sequence); err != nil {
-			log.Fatal("History migration failed:", err)
+			return fmt.Errorf("item_history migration failed: %w", err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		log.Fatal("History migration failed:", err)
+		return fmt.Errorf("item_history migration failed: %w", err)
 	}
 	log.Println("Migration completed: item_history is now scoped to workspaces")
 	return nil
