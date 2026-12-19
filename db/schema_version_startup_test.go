@@ -1,0 +1,113 @@
+package db
+
+import (
+	"database/sql"
+	"fmt"
+	"path/filepath"
+	"testing"
+)
+
+func TestInitFreshDatabaseRecordsSupportedSchemaVersion(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "fresh.db")
+	t.Setenv("DB_PATH", path)
+	if err := Init(); err != nil {
+		t.Fatalf("initialize fresh database: %v", err)
+	}
+	defer Close()
+
+	var version int
+	if err := DB.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	if version != CurrentSchemaVersion {
+		t.Fatalf("schema version = %d, want %d", version, CurrentSchemaVersion)
+	}
+	if err := validateCurrentSchema(DB); err != nil {
+		t.Fatalf("fresh database does not satisfy current schema: %v", err)
+	}
+}
+
+func TestInitRetriesUnversionedPartiallyCompletedUpgradeWithoutDataLoss(t *testing.T) {
+	path := loadStableDatabaseFixture(t)
+	t.Setenv("DB_PATH", path)
+
+	if err := Init(); err != nil {
+		t.Fatalf("first initialization: %v", err)
+	}
+	var beforeItems, beforeWorkspaces int
+	if err := DB.QueryRow("SELECT COUNT(*) FROM items").Scan(&beforeItems); err != nil {
+		t.Fatal(err)
+	}
+	if err := DB.QueryRow("SELECT COUNT(*) FROM workspaces").Scan(&beforeWorkspaces); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate a crash after idempotent migrations committed but before the
+	// version marker was persisted. Startup must safely rerun those migrations.
+	if _, err := DB.Exec("PRAGMA user_version = 0"); err != nil {
+		t.Fatal(err)
+	}
+	Close()
+
+	if err := Init(); err != nil {
+		t.Fatalf("retry initialization: %v", err)
+	}
+	defer Close()
+
+	var version, afterItems, afterWorkspaces int
+	if err := DB.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	if err := DB.QueryRow("SELECT COUNT(*) FROM items").Scan(&afterItems); err != nil {
+		t.Fatal(err)
+	}
+	if err := DB.QueryRow("SELECT COUNT(*) FROM workspaces").Scan(&afterWorkspaces); err != nil {
+		t.Fatal(err)
+	}
+	if version != CurrentSchemaVersion {
+		t.Fatalf("retry recorded schema version %d, want %d", version, CurrentSchemaVersion)
+	}
+	if afterItems != beforeItems || afterWorkspaces != beforeWorkspaces {
+		t.Fatalf("retry changed preserved data: items %d -> %d, workspaces %d -> %d",
+			beforeItems, afterItems, beforeWorkspaces, afterWorkspaces)
+	}
+}
+
+func TestInitRejectsNewerSchemaWithoutChangingDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "newer.db")
+	raw, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.Exec("CREATE TABLE sentinel (value TEXT); INSERT INTO sentinel VALUES ('preserve me'); PRAGMA user_version = 999"); err != nil {
+		raw.Close()
+		t.Fatal(err)
+	}
+	if err := raw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("DB_PATH", path)
+	if err := Init(); err == nil {
+		t.Fatal("Init unexpectedly accepted a newer database schema")
+	}
+	if DB != nil {
+		t.Fatal("Init left a database handle open after rejecting an unsupported schema")
+	}
+	check, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer check.Close()
+	var version int
+	var sentinel string
+	if err := check.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	if err := check.QueryRow("SELECT value FROM sentinel").Scan(&sentinel); err != nil {
+		t.Fatal(err)
+	}
+	if version != 999 || sentinel != "preserve me" {
+		t.Fatalf("unsupported database was modified: version=%d sentinel=%q (%s)", version, sentinel, fmt.Sprint(err))
+	}
+}
