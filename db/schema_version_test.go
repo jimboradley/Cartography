@@ -3,6 +3,7 @@ package db
 import (
  "database/sql"
  "fmt"
+ "path/filepath"
  "strings"
  "testing"
  _ "github.com/mattn/go-sqlite3"
@@ -40,9 +41,15 @@ func TestCheckDatabaseCompatibilityRejectsNewerWithoutMutation(t *testing.T) {
 }
 
 func TestCheckDatabaseCompatibilityRejectsCorruptSchema(t *testing.T) {
- d:=versionTestDB(t)
- if _,err:=d.Exec("CREATE TABLE broken (id INTEGER PRIMARY KEY); PRAGMA writable_schema=ON; UPDATE sqlite_master SET rootpage=9999 WHERE name='broken'; PRAGMA writable_schema=OFF");err!=nil {t.Fatal(err)}
- if err:=checkDatabaseCompatibility(d);err==nil||!strings.Contains(err.Error(),"integrity check failed"){t.Fatalf("expected integrity failure, got %v",err)}
+ path:=filepath.Join(t.TempDir(),"corrupt.db")
+ d,err:=sql.Open("sqlite3",path)
+ if err!=nil {t.Fatal(err)}
+ if _,err:=d.Exec("CREATE TABLE broken (id INTEGER PRIMARY KEY); PRAGMA writable_schema=ON; UPDATE sqlite_master SET rootpage=9999 WHERE name='broken'; PRAGMA writable_schema=OFF");err!=nil {d.Close();t.Fatal(err)}
+ if err:=d.Close();err!=nil {t.Fatal(err)}
+ d,err=sql.Open("sqlite3",path)
+ if err!=nil {t.Fatal(err)}
+ defer d.Close()
+ if err:=checkDatabaseCompatibility(d);err==nil||!strings.Contains(err.Error(),"check SQLite database integrity"){t.Fatalf("expected integrity failure, got %v",err)}
 }
 
 func TestWriteSchemaVersion(t *testing.T) {
