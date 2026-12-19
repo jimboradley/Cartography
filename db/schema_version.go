@@ -30,6 +30,7 @@ func checkDatabaseCompatibility(database *sql.DB) error {
   if !strings.EqualFold(result,"ok") { return fmt.Errorf("SQLite integrity check failed: %s; restore a known-good backup before starting Cartography",result) }
  }
  if err:=rows.Err(); err!=nil { return fmt.Errorf("finish SQLite integrity check: %w",err) }
+ if err:=rows.Close(); err!=nil { return fmt.Errorf("close SQLite integrity check: %w",err) }
  if checks==0 { return fmt.Errorf("SQLite integrity check returned no result; refusing to open database") }
  if version == 0 {
   if err := validateLegacyDatabase(database); err != nil { return err }
