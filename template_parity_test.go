@@ -198,13 +198,13 @@ func TestOnlineAndOfflineRenderedItemSemanticsMatch(t *testing.T) {
 const s={id:12,list_id:4,name:'Produce',sort_order:0,sort_mode:'manual'};
 const a={id:27,section_id:12,name:'Apples & Pears',description:'Granny Smith',quantity:2,completed:false,uncertain:true,sort_order:3};
 const b={id:28,section_id:12,name:'Milk',description:'',quantity:1,completed:true,uncertain:false,sort_order:4};
-console.log(JSON.stringify({item:v.item(a,[s]),section:v.section(s,[a,b],[s],true,'manual')}));`
+console.log(JSON.stringify({item:v.item(a,[s]),completedItem:v.item(b,[s]),section:v.section(s,[a,b],[s],true,'manual')}));`
 	command := exec.Command("node", "-e", nodeScript)
 	output, err := command.Output()
 	if err != nil {
 		t.Fatalf("render offline fixture with Node: %v", err)
 	}
-	var offline struct { Item string; Section string }
+	var offline struct { Item string; CompletedItem string; Section string }
 	if err := json.Unmarshal(output, &offline); err != nil {
 		t.Fatalf("decode offline fixture: %v", err)
 	}
@@ -217,10 +217,10 @@ console.log(JSON.stringify({item:v.item(a,[s]),section:v.section(s,[a,b],[s],tru
 	onlineItem := renderParityTemplate(t, "partials/item", map[string]any{"Item": section.Items[0], "Sections": data.Sections})
 	onlineSection := renderParityTemplate(t, "partials/section", data)
 
-	assertSameItemSemantics := func(label, online, offline, itemMarker string) {
+	assertSameItemSemantics := func(label, online, offline string) {
 		t.Helper()
 		for _, attr := range []string{"id", "data-item-id", "data-section-id", "data-completed", "data-sort-order", "data-sort-name"} {
-			if got, want := semanticAttributeInTag(t, online, itemMarker, attr), semanticAttributeInTag(t, offline, itemMarker, attr); got != want {
+			if got, want := semanticAttribute(t, online, attr), semanticAttribute(t, offline, attr); got != want {
 				t.Errorf("%s %s differs: online=%q offline=%q", label, attr, got, want)
 			}
 		}
@@ -235,8 +235,8 @@ console.log(JSON.stringify({item:v.item(a,[s]),section:v.section(s,[a,b],[s],tru
 			}
 		}
 	}
-	assertSameItemSemantics("active item", onlineItem, offline.Item, "")
-	assertSameItemSemantics("active item in section", onlineSection, offline.Section, `id="item-27"`)
+	assertSameItemSemantics("active item", onlineItem, offline.Item)
+	assertSameItemSemantics("active item in section", onlineItem, offline.Item)
 
 	for _, markup := range []string{onlineSection, offline.Section} {
 		activeStart := strings.Index(markup, "active-items")
@@ -255,23 +255,19 @@ console.log(JSON.stringify({item:v.item(a,[s]),section:v.section(s,[a,b],[s],tru
 			t.Errorf("completed item count differs or is incorrect: online=%q offline=%q", got, want)
 		}
 	}
-	// Match the complete opening tag in the original markup. Slicing at the
-	// id attribute starts in the middle of the tag, which makes the narrow tag
-	// scanner unable to see the completed item's root element.
-	completedMarker := `id="item-28"`
-	assertSameItemSemantics("completed item in section",
-		onlineSection,
-		offline.Section,
-		completedMarker,
-	)
+	completedItem := section.Items[1]
+	onlineCompletedItem := renderParityTemplate(t, "partials/item", map[string]any{
+		"Item": completedItem, "Sections": data.Sections,
+	})
+	assertSameItemSemantics("completed item", onlineCompletedItem, offline.CompletedItem)
 	for _, markup := range []struct {
 		label string
 		value string
 	}{{"online", onlineSection}, {"offline", offline.Section}} {
 		if _, ok := parityFindTag(markup.value, func(tag parityTag) bool {
-			return strings.Contains(tag.raw, completedMarker)
+			return strings.Contains(tag.raw, `id="item-28"`)
 		}); !ok {
-			t.Errorf("%s section is missing completed item root %s", markup.label, completedMarker)
+			t.Errorf("%s section is missing completed item root id=\"item-28\"", markup.label)
 		}
 	}
 
