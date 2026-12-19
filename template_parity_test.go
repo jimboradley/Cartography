@@ -236,7 +236,6 @@ console.log(JSON.stringify({item:v.item(a,[s]),completedItem:v.item(b,[s]),secti
 		}
 	}
 	assertSameItemSemantics("active item", onlineItem, offline.Item)
-	assertSameItemSemantics("active item in section", onlineItem, offline.Item)
 
 	for _, markup := range []string{onlineSection, offline.Section} {
 		activeStart := strings.Index(markup, "active-items")
