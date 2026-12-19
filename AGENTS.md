@@ -45,6 +45,8 @@ For UI, responsive-layout, drag-and-drop, offline, or browser-interaction change
 
 For changes to Home Assistant packaging, branding, add-on configuration, or startup behavior, also verify the corresponding add-on build and startup smoke test in `jimboradley/cartography-home-assistant`.
 
+**Database changes:** Before changing persistent schema, stored data, migration behavior, or database compatibility, read `docs/expand-contract-migration-policy.md`. Every such PR must include a **Migration impact** section identifying the change phase, stable compatibility build, candidate build, data/read/write transition, bounded backfill and restart behavior, rollback/recovery plan, and relevant compatibility tests. Do not contract schema while the stable rollback target remains supported. A coordinated incompatible upgrade requires explicit approval and its documented operational gates.
+
 Report exactly which checks ran and which did not. Never describe a build as browser-tested unless the browser suite actually ran.
 
 ## Test discipline

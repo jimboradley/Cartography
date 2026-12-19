@@ -19,3 +19,7 @@ When adding a schema migration:
 5. Do not manually change `user_version` to bypass a compatibility error.
 
 Schema version is a persistence compatibility contract, not a build or release identifier.
+
+## Required rollout policy
+
+This document describes the current schema-version guard and legacy startup migration behavior. All new schema and data changes must also follow the [expand/contract database migration policy](expand-contract-migration-policy.md), including stable-build compatibility, bounded backfills, staged transitions, contraction timing, and rollback/recovery requirements. The policy's current-implementation assessment records known gaps in the legacy migration sequence; do not treat the existing idempotence checks as proof of expand/contract compatibility.

@@ -112,3 +112,7 @@ The Home Assistant test add-on CI pins both the application commit and the Home 
 After CI succeeds on `main`, `.github/workflows/notify-home-assistant.yml` can send a `cartography-main-green` event so that the Home Assistant repository opens a PR pinning the production add-on to that exact commit. This is opt-in. Without the `HA_DISPATCH_TOKEN` secret the workflow does nothing, and the Home Assistant repository's daily scheduled run picks up `main` instead. That is the default setup and needs no cross-repository secret.
 
 To opt in, create a fine-grained token limited to `jimboradley/cartography-home-assistant` with **Contents: Read and write**, which GitHub requires for `repository_dispatch`. Give it a short expiry. That permission is effectively push access to the Home Assistant repository, so also make sure its `main` branch protection or ruleset cannot be bypassed. Nothing is merged or deployed automatically; see that repository's README section "Automated add-on update PRs".
+
+## Database migration policy
+
+Every PR that changes persistent schema or stored data must include a **Migration impact** section and follow [the expand/contract migration policy](docs/expand-contract-migration-policy.md). That policy defines stable-build compatibility, safe expand/transition/contract sequencing, bounded restartable backfills, rollback/recovery, coordinated-upgrade approval, and required validation. The current legacy migration gaps are documented there.
