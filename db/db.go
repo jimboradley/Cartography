@@ -319,6 +319,14 @@ func migrateToMultipleLists() error {
 			return fmt.Errorf("create lists table and indexes: %w", err)
 		}
 	}
+	for _, index := range []string{
+		"CREATE INDEX IF NOT EXISTS idx_lists_order ON lists(sort_order)",
+		"CREATE INDEX IF NOT EXISTS idx_lists_active ON lists(is_active)",
+	} {
+		if _, err := DB.Exec(index); err != nil {
+			return fmt.Errorf("ensure lists index: %w", err)
+		}
+	}
 	if err := ensureColumn("sections", "list_id", "INTEGER REFERENCES lists(id) ON DELETE CASCADE"); err != nil {
 		return err
 	}
