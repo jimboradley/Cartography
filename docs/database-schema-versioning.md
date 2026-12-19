@@ -20,6 +20,14 @@ When adding a schema migration:
 
 Schema version is a persistence compatibility contract, not a build or release identifier.
 
+### Stable rollback compatibility
+
+The current `db/schema_version.go` guard rejects any database whose `PRAGMA user_version` exceeds the running binary's `CurrentSchemaVersion`. Therefore, do not increment `user_version` for candidate-only additive migrations while an older stable binary remains a supported rollback target: that binary would reject the database before it could use the otherwise-compatible schema.
+
+During that window, retain the stable-compatible `user_version` and track candidate migration IDs, phases, and durable progress in a separate additive ledger that the stable binary safely ignores. Do not lower or rewrite the version marker as a rollback workaround, and do not weaken the fail-closed newer-version check. Advance `user_version` only after the old stable rollback target is formally retired and the new version transition is compatible with every remaining supported binary.
+
+The ledger's completion state does not prove derived data is still current after rollback. If a stable binary can update the source representation without maintaining candidate-derived fields, candidate redeployment must detect/reconcile those changes before relying on the derived representation. See the [expand/contract policy](expand-contract-migration-policy.md) for required rollback/re-entry tests.
+
 ## Required rollout policy
 
 This document describes the current schema-version guard and legacy startup migration behavior. All new schema and data changes must also follow the [expand/contract database migration policy](expand-contract-migration-policy.md), including stable-build compatibility, bounded backfills, staged transitions, contraction timing, and rollback/recovery requirements. The policy's current-implementation assessment records known gaps in the legacy migration sequence; do not treat the existing idempotence checks as proof of expand/contract compatibility.
