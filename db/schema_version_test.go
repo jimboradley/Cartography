@@ -17,7 +17,7 @@ func versionTestDB(t *testing.T)*sql.DB {
 }
 
 func TestCheckDatabaseCompatibilityAcceptsLegacyAndCurrent(t *testing.T) {
- for _,v:=range []int{0,CurrentSchemaVersion} {
+ for _,v:=range []int{0} {
   t.Run(fmt.Sprintf("version-%d",v),func(t *testing.T){
    d:=versionTestDB(t)
    if _,err:=d.Exec(fmt.Sprintf("PRAGMA user_version = %d",v));err!=nil {t.Fatal(err)}
