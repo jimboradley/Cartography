@@ -215,6 +215,13 @@ test('mobile add keeps Add visible above the keyboard and Enter adds without clo
             Array.from(document.querySelectorAll('.shopping-item')).some(item =>
                 item.textContent.includes(value)
             ), name);
+        // The optimistic CRUD render can expose the new row before the async
+        // submit handler reaches its form-reset step. Wait for that completion
+        // instead of asserting against an intermediate UI state.
+        await page.waitForFunction(() => {
+            const field = document.querySelector('.mobile-add-overlay input[name="name"]');
+            return field && field.value === '' && document.activeElement === field;
+        });
         assert.equal(await modal.isVisible(), true, 'the add form should remain open for the next item');
         assert.equal(await input.inputValue(), '', 'successful Enter submission should clear the name');
         assert.equal(await input.evaluate(element => document.activeElement === element), true,
