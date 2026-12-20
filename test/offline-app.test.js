@@ -575,7 +575,8 @@ test('a failed uncertain toggle does not block a later uncertain toggle', async 
 // second attempt acknowledges the original operation and returns server state.
 test('offline queued changes stay rendered through a failed reconnect and reconcile after retry', async () => {
     const { app } = await modelHarness();
-    // Keep setup mutations offline; the test explicitly drives reconnect below.
+    // Keep setup mutations offline, then restore the real reconnect path.
+    const fullRefresh = app.fullRefresh;
     app.fullRefresh = async () => {};
     const rendered = [];
     app.renderCRUD = () => {
@@ -638,6 +639,8 @@ test('offline queued changes stay rendered through a failed reconnect and reconc
 
     app._crudReady = true;
     app.isOnline = false;
+    app.scheduleQueueRetry = () => {};
+    app.fullRefresh = fullRefresh;
     await app.fullRefresh();
     assert.equal(app.isOnline, false, 'a transport failure leaves the app offline');
     assert.equal(app._crud.pendingCount, 2, 'failed requests do not discard queued mutations');
