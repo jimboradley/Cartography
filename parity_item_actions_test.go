@@ -3,8 +3,8 @@ package main
 import (
 	"encoding/json"
 	"os/exec"
-	"strings"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -57,7 +57,7 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 
 			for _, rendered := range []struct{ label, markup string }{{"online", online}, {"offline", offline}} {
 				root, ok := parityFindTag(rendered.markup, func(tag parityTag) bool {
-					return tag.attrs["id"] == "item-"+itoa(item.ID)
+					return tag.attrs["id"] == "item-"+strconv.Itoa(item.ID)
 				})
 				if !ok {
 					t.Fatalf("%s item root missing", rendered.label)
@@ -73,7 +73,7 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 				if !ok {
 					t.Fatalf("%s checkbox missing", rendered.label)
 				}
-				if got, want := parityRequiredAttr(t, checkbox, "aria-checked"), boolString(item.Completed); got != want {
+				if got, want := parityRequiredAttr(t, checkbox, "aria-checked"), parityBoolString(item.Completed); got != want {
 					t.Errorf("%s aria-checked = %q, want %q", rendered.label, got, want)
 				}
 				if got := parityRequiredAttr(t, checkbox, "aria-label"); got != item.Name {
@@ -129,13 +129,6 @@ func TestOnlineOfflineSectionActionHooksAndStateAttributes(t *testing.T) {
 	}
 }
 
-func boolString(value bool) string {
-	if value {
-		return "true"
-	}
-	return "false"
-}
-
-func itoa(value int) string {
-	return strconv.Itoa(value)
+func parityBoolString(value bool) string {
+	return strconv.FormatBool(value)
 }
