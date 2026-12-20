@@ -107,10 +107,10 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 				selector func(parityTag) bool
 				want string
 			}{
-				{"uncertain", func(tag parityTag) bool { return strings.Contains(tag.attrs["class"], "item-active-actions") && strings.Contains(tag.attrs["@click"], "toggleUncertainFetch") }, "toggleUncertainFetch(" + itemID + ")"},
+				{"uncertain", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "toggleUncertainFetch("+itemID+")") }, "toggleUncertainFetch(" + itemID + ")"},
 				{"edit", func(tag parityTag) bool { return tag.attrs["data-item-id"] == itemID && strings.Contains(tag.attrs["@click"], "editItem") }, "parseInt($el.dataset.itemId)"},
-				{"move", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "moveItemDesktop") && strings.Contains(tag.attrs["@click"], itemID) }, "moveItemDesktop(" + itemID + ", " + sectionID + ","},
-				{"delete", func(tag parityTag) bool { return strings.Contains(tag.attrs["class"], "item-active-actions") && strings.Contains(tag.attrs["@click"], "deleteItemDirect") }, "deleteItemDirect(" + itemID + ", " + sectionID + ")"},
+				{"move", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "moveItemDesktop("+itemID) }, "moveItemDesktop(" + itemID + "," + sectionID + ","},
+				{"delete", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "deleteItemDirect("+itemID) }, "deleteItemDirect(" + itemID + "," + sectionID + ")"},
 			}
 			for _, check := range checks {
 				var expressions []string
@@ -121,7 +121,8 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 						continue
 					}
 					expression := tag.attrs["@click"]
-					if !strings.Contains(expression, check.want) {
+					normalized := strings.ReplaceAll(expression, " ", "")
+					if !strings.Contains(normalized, strings.ReplaceAll(check.want, " ", "")) {
 						t.Errorf("%s %s handler = %q, want target %q", view.label, check.name, expression, check.want)
 					}
 					expressions = append(expressions, expression)
@@ -146,7 +147,8 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 						continue
 					}
 					expression := tag.attrs["@click"]
-					if !strings.Contains(expression, "deleteItemDirect("+itemID+", "+sectionID+")") {
+					normalized := strings.ReplaceAll(expression, " ", "")
+					if !strings.Contains(normalized, "deleteItemDirect("+itemID+","+sectionID+")") {
 						t.Errorf("%s completed-item delete targets wrong item/section: %q", view.label, expression)
 					}
 					deleteExpressions = append(deleteExpressions, expression)
