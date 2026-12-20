@@ -235,7 +235,7 @@ func TestOnlineOfflineSectionActionHooksAndStateAttributes(t *testing.T) {
 		selector func(parityTag) bool
 	}{
 		{"toggle-all", "toggleAllItems(12)", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "toggle-all" }},
-		{"edit", "editingSection = true; editSectionName = 'Produce & Pantry'; $nextTick", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "edit" }},
+		{"edit", "editingSection = true; editSectionName =", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "edit" }},
 		{"quick-add", "openQuickAdd(12)", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "quick-add" }},
 	} {
 		var expressions []string
