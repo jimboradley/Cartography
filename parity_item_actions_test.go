@@ -136,6 +136,12 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 					t.Errorf("mobile action %s differs: online=%q offline=%q", attr, got, want)
 				}
 			}
+			if got, want := parityRequiredAttr(t, mobileActions[0], "data-uncertain"), parityBoolString(item.Uncertain); got != want {
+				t.Errorf("online mobile action data-uncertain = %q, want fixture value %q", got, want)
+			}
+			if got, want := parityRequiredAttr(t, mobileActions[1], "data-uncertain"), parityBoolString(item.Uncertain); got != want {
+				t.Errorf("offline mobile action data-uncertain = %q, want fixture value %q", got, want)
+			}
 			if item.Completed {
 				var deleteExpressions []string
 				for _, view := range rendered {
@@ -184,7 +190,7 @@ func TestOnlineOfflineSectionActionHooksAndStateAttributes(t *testing.T) {
 		selector func(parityTag) bool
 	}{
 		{"toggle-all", "toggleAllItems(12)", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "toggle-all" }},
-		{"edit", "editing", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "edit" }},
+		{"edit", "editingSection = true; editSectionName = 'Produce & Pantry'; $nextTick", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "edit" }},
 		{"quick-add", "openQuickAdd(12)", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "quick-add" }},
 	} {
 		var expressions []string
@@ -216,6 +222,18 @@ func TestOnlineOfflineSectionActionHooksAndStateAttributes(t *testing.T) {
 	}
 	if got, want := semanticTextAfterMarker(t, online, "completed-count"), semanticTextAfterMarker(t, offline, "completed-count"); got != want {
 		t.Errorf("completed count differs: online=%q offline=%q", got, want)
+	}
+	if got, want := semanticTextAfterMarker(t, online, "section-counter"), "1/2"; got != want {
+		t.Errorf("online section counter = %q, want fixture-derived count %q", got, want)
+	}
+	if got, want := semanticTextAfterMarker(t, offline, "section-counter"), "1/2"; got != want {
+		t.Errorf("offline section counter = %q, want fixture-derived count %q", got, want)
+	}
+	if got, want := semanticTextAfterMarker(t, online, "completed-count"), "1"; got != want {
+		t.Errorf("online completed count = %q, want fixture-derived count %q", got, want)
+	}
+	if got, want := semanticTextAfterMarker(t, offline, "completed-count"), "1"; got != want {
+		t.Errorf("offline completed count = %q, want fixture-derived count %q", got, want)
 	}
 }
 
