@@ -65,6 +65,41 @@ section grouping, completion state, action hooks, and accessibility-related
 attributes. Future parity changes should extend those production-renderer
 tests rather than add a second set of source-text-only checks.
 
+## Evaluation: should item and section markup be shared?
+
+The duplication is real, but the two renderers do not implement the same
+execution contract. The Go templates emit server-owned mutation forms and
+HTMX targets, while the offline renderer must emit locally actionable Alpine
+markup and remain usable without a server. Their item and section structures
+overlap semantically, but their event wiring, state lifecycle, and some
+containers are intentionally different.
+
+Three possible reductions were considered:
+
+- **A browser-side Go-template runtime:** rejected. It would add a template
+  runtime and a second way to execute server templates in the browser, while
+  still leaving online-only and offline-only behavior to be expressed
+  conditionally.
+- **A generated/shared HTML template source:** rejected for this increment.
+  It would introduce a build-time generation pipeline, generated-file
+  ownership, and debugging indirection for a relatively small number of
+  fragments. There is no demonstrated reduction in total complexity.
+- **Shared presentation constants or fragments:** not currently justified.
+  Most duplicated markup is not a stable, behavior-free fragment: it embeds
+  renderer-specific Alpine expressions, server actions, data serialization,
+  and accessibility state. Extracting fragments would either duplicate the
+  conditional logic in a new location or obscure the differences.
+
+**Decision:** do not change runtime rendering in #92. The smallest safe
+improvement is to make the semantic DOM contract explicit and enforce it with
+production-renderer parity tests. That approach reduces the risk of drift
+without adding a shared runtime or build step. PR #38 provides the baseline;
+issue #93 owns the remaining parity-coverage work, and issue #94 owns
+offline/reconnection behavior coverage. If future changes reveal a genuinely
+identical, behavior-free fragment used by both renderers, it can be extracted
+then with a focused test. Do not introduce an abstraction solely to reduce
+line count.
+
 ## Verification expectations
 
 For changes to item or section rendering, verify at minimum:
