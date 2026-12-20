@@ -568,3 +568,96 @@ test('a failed uncertain toggle does not block a later uncertain toggle', async 
     await second;
     assert.equal(app.crudFind('item', 7).uncertain, true);
 });
+
+
+// Exercise the durable queue through the same app refresh entry point used by
+// reconnect events. The first request fails at the transport boundary; the
+// second attempt acknowledges the original operation and returns server state.
+test('offline queued changes stay rendered through a failed reconnect and reconcile after retry', async () => {
+    const { app } = await modelHarness();
+    // Keep setup mutations offline, then restore the real reconnect path.
+    const fullRefresh = app.fullRefresh;
+    app.fullRefresh = async () => {};
+    const rendered = [];
+    app.renderCRUD = () => {
+        const state = app.crudState();
+        rendered.push({
+            items: state.items.map(item => ({ id: item.id, name: item.name, completed: item.completed })),
+            pending: app._crud.pendingCount
+        });
+    };
+
+    await app.crudAddItem(2, 'Bread');
+    await app.toggleItem(7);
+    const temporary = app.crudState().items.find(item => item.name === 'Bread');
+    assert.ok(temporary.id < 0, 'offline creation receives a temporary ID');
+    assert.equal(app.crudFind('item', 7).completed, true);
+    assert.equal(app._crud.pendingCount, 2);
+
+    const offlineHTML = require('../static/offline-view.js').item(temporary, app.crudState().sections);
+    assert.match(offlineHTML, /Bread/, 'the locally-created item remains renderable without a server response');
+    assert.match(offlineHTML, /data-item-id="-1"/);
+
+    let failTransport = true;
+    let postedOperationIDs = [];
+    const serverSnapshot = {
+        lists: [{ id: 1, name: 'Groceries', icon: '🛒', sort_order: 0, show_completed: true }],
+        sections: [{ id: 2, list_id: 1, name: 'Produce', sort_order: 0 }, { id: 3, list_id: 1, name: 'Other', sort_order: 1 }],
+        items: [
+            { id: 7, section_id: 2, name: 'Milk', description: '', quantity: 1, sort_order: 0, completed: true, uncertain: false },
+            { id: 8, section_id: 3, name: 'Bread', description: '', quantity: 1, sort_order: 0, completed: false, uncertain: false },
+            { id: 9, section_id: 3, name: 'Bought flour', description: '', quantity: 1, sort_order: 1, completed: true, uncertain: false }
+        ],
+        generated_at: 3000
+    };
+    app._crud.request = async (url, options) => {
+        if (url === '/api/offline/sync') {
+            const batch = JSON.parse(options.body);
+            postedOperationIDs.push(...batch.operations.map(operation => operation.id));
+            if (failTransport) throw new TypeError('Failed to fetch');
+            return {
+                ok: true,
+                redirected: false,
+                async json() {
+                    return {
+                        results: batch.operations.map(operation => ({
+                            id: operation.id,
+                            entity: operation.entity,
+                            entity_id: operation.entity_id,
+                            server_id: operation.entity === 'item' && operation.action === 'create' ? 8 : operation.entity_id
+                        })),
+                        snapshot: serverSnapshot
+                    };
+                }
+            };
+        }
+        if (url === '/api/offline/snapshot') {
+            return { ok: true, redirected: false, async json() { return serverSnapshot; } };
+        }
+        throw new Error(`Unexpected request: ${url}`);
+    };
+
+    app._crudReady = true;
+    app.isOnline = false;
+    app.scheduleQueueRetry = () => {};
+    app.fullRefresh = fullRefresh;
+    await app.fullRefresh();
+    assert.equal(app.isOnline, false, 'a transport failure leaves the app offline');
+    assert.equal(app._crud.pendingCount, 2, 'failed requests do not discard queued mutations');
+    assert.equal(app.crudFind('item', temporary.id).name, 'Bread', 'optimistic local state survives the failure');
+
+    failTransport = false;
+    await app.fullRefresh();
+    assert.equal(app.isOnline, true, 'a successful reconnect establishes connectivity');
+    assert.equal(app._crud.pendingCount, 0, 'acknowledged operations leave the durable queue');
+    assert.equal(app._crud.resolveID('item', temporary.id), 8, 'temporary IDs are reconciled to server IDs');
+    assert.equal(app.crudFind('item', 8).name, 'Bread');
+    assert.equal(app.crudFind('item', 7).completed, true);
+    assert.equal(app.crudFind('item', 9).completed, true, 'completed server items are retained');
+    assert.deepEqual(postedOperationIDs.slice(0, 2), postedOperationIDs.slice(2, 4),
+        'retry reuses the same operation IDs for idempotent server processing');
+    assert.ok(rendered.some(state => state.items.some(item => item.id === -1 && item.name === 'Bread')),
+        'the optimistic temporary item was rendered while pending');
+    assert.ok(rendered.at(-1).items.some(item => item.id === 8 && item.name === 'Bread'),
+        'the final render uses the canonical server ID');
+});
