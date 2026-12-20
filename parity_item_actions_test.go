@@ -35,6 +35,44 @@ func renderOfflineParityItem(t *testing.T, item parityItemFixture, sections []pa
 	return string(output)
 }
 
+// parityItemRootMarkup returns only the target item's root element and its descendants.
+// Restricting subsequent control lookups to this fragment prevents unrelated controls
+// elsewhere on the page from satisfying an item-action assertion.
+func parityItemRootMarkup(markup string, itemID int) (string, bool) {
+	needle := `id="item-` + strconv.Itoa(itemID) + `"`
+	idAt := strings.Index(markup, needle)
+	if idAt < 0 {
+		return "", false
+	}
+	start := strings.LastIndex(markup[:idAt], "<div")
+	if start < 0 {
+		return "", false
+	}
+	depth, pos := 0, start
+	for pos < len(markup) {
+		nextOpen := strings.Index(markup[pos:], "<div")
+		nextClose := strings.Index(markup[pos:], "</div")
+		if nextClose < 0 {
+			return "", false
+		}
+		if nextOpen >= 0 && nextOpen < nextClose {
+			depth++
+			pos += nextOpen + len("<div")
+			continue
+		}
+		depth--
+		pos += nextClose + len("</div")
+		if depth == 0 {
+			end := strings.Index(markup[pos:], ">")
+			if end < 0 {
+				return "", false
+			}
+			return markup[start : pos+end+1], true
+		}
+	}
+	return "", false
+}
+
 func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 	payload := `A&B <fresh> "quoted" 'single'`
 	sections := []paritySectionFixture{
@@ -54,7 +92,14 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 			item := scenario.item
 			online := renderParityTemplate(t, "partials/item", map[string]any{"Item": item, "Sections": sections})
 			offline := renderOfflineParityItem(t, item, sections)
-			rendered := []struct{ label, markup string }{{"online", online}, {"offline", offline}}
+				rendered := []struct{ label, markup string }{{"online", online}, {"offline", offline}}
+			for i := range rendered {
+				itemMarkup, ok := parityItemRootMarkup(rendered[i].markup, item.ID)
+				if !ok {
+					t.Fatalf("%s item root could not be isolated", rendered[i].label)
+				}
+				rendered[i].markup = itemMarkup
+			}
 			var roots, checkboxes, mobileActions []parityTag
 			for _, view := range rendered {
 				root, ok := parityFindTag(view.markup, func(tag parityTag) bool { return tag.attrs["id"] == "item-"+strconv.Itoa(item.ID) })
