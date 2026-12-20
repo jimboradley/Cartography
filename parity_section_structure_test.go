@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"html"
 	"os/exec"
 	"sort"
 	"strconv"
@@ -209,13 +208,12 @@ func TestOnlineOfflineSectionExactGroupingAndCounts(t *testing.T) {
 						}
 						if ok {
 							completed, found := parityDivInner(wrapper, "completed-items")
-							if !found { t.Error("offline completed-items container missing") } else { parityAssertIDs(t, "offline hidden completed container", completed, nil) }
+							if !found { t.Error("offline completed-items container missing") } else { parityAssertIDs(t, "offline hidden completed container", completed, wantCompleted) }
 						}
 					}
 				}
 			}
 
-			activeCount := len(wantActive)
 			totalCount := len(scenario.items)
 			for label, markup := range map[string]string{"online": online, "offline": offline} {
 				got := semanticTextAfterMarker(t, markup, "section-counter")
@@ -223,10 +221,8 @@ func TestOnlineOfflineSectionExactGroupingAndCounts(t *testing.T) {
 				if got != want {
 					t.Errorf("%s section counter = %q, want %q", label, got, want)
 				}
-				_ = activeCount
 			}
 		})
 	}
 }
 
-var _ = html.UnescapeString
