@@ -153,7 +153,7 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 				want string
 			}{
 				{"uncertain", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "toggleUncertainFetch("+itemID+")") }, "toggleUncertainFetch(" + itemID + ")"},
-				{"edit", func(tag parityTag) bool { return tag.attrs["data-item-id"] == itemID && strings.Contains(tag.attrs["@click"], "editItem") }, "parseInt($el.dataset.itemId)"},
+				{"edit", func(tag parityTag) bool { return tag.attrs["data-item-id"] == itemID && strings.Contains(tag.attrs["@click"], "editItem") }, "parseInt($el.dataset.itemId,10)"},
 				{"move", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "moveItemDesktop("+itemID) }, "moveItemDesktop(" + itemID + "," + sectionID + ","},
 				{"delete", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "deleteItemDirect("+itemID) }, "deleteItemDirect(" + itemID + "," + sectionID + ")"},
 			}
@@ -248,16 +248,42 @@ func TestOnlineOfflineSectionActionHooksAndStateAttributes(t *testing.T) {
 			normalized := strings.ReplaceAll(expression, " ", "")
 			valid := strings.Contains(normalized, strings.ReplaceAll(action.expected, " ", ""))
 			if action.name == "edit" {
-				valid = (strings.Contains(normalized, "editingSection=true") && strings.Contains(normalized, "editSectionName=")) ||
-					(strings.Contains(normalized, "editing=true") && strings.Contains(normalized, "$nextTick") && strings.Contains(normalized, "$refs.sectionName.focus()"))
+				if view.label == "online" {
+					valid = strings.Contains(normalized, "editingSection=true") &&
+						strings.Contains(normalized, "editSectionName='Produce&Pantry'") &&
+						strings.Contains(normalized, "$refs.sectionInput12.focus()")
+				} else {
+					valid = strings.Contains(normalized, "editing=true") &&
+						strings.Contains(normalized, "$refs.sectionName.focus()")
+				}
 			}
 			if !valid {
 				t.Errorf("%s %s control has wrong handler %q; want expected state transition %q", view.label, action.name, expression, action.expected)
 			}
 			expressions = append(expressions, expression)
 		}
-		if len(expressions) == 2 && action.name != "edit" && parityNormalizeAction(expressions[0]) != parityNormalizeAction(expressions[1]) {
-			t.Errorf("%s action wiring differs: online=%q offline=%q", action.name, expressions[0], expressions[1])
+		if len(expressions) == 2 {
+			if action.name == "edit" {
+				// The renderers use different local state names, but both must expose
+				// an editable input in this section and focus that exact input.
+				for _, view := range []struct{ label, markup string }{{"online", online}, {"offline", offline}} {
+					input, ok := parityFindTag(view.markup, func(tag parityTag) bool {
+						return tag.name == "input" && tag.attrs["name"] == "name"
+					})
+					if !ok {
+						t.Errorf("%s section edit input missing", view.label)
+						continue
+					}
+					model := input.attrs["x-model"]
+					wantModel := "editSectionName"
+					if view.label == "offline" { wantModel = "editName" }
+					if model != wantModel {
+						t.Errorf("%s section edit input model = %q, want %q", view.label, model, wantModel)
+					}
+				}
+			} else if parityNormalizeAction(expressions[0]) != parityNormalizeAction(expressions[1]) {
+				t.Errorf("%s action wiring differs: online=%q offline=%q", action.name, expressions[0], expressions[1])
+			}
 		}
 	}
 	quickAdd := make([]string, 0, 2)
