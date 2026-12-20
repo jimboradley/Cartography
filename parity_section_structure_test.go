@@ -28,11 +28,11 @@ func parityDivInner(markup, className string) (string, bool) {
 	if !found {
 		return "", false
 	}
-	start := strings.Index(markup, opening.raw)
-	if start < 0 {
+	start := opening.start
+	tagEnd := opening.end
+	if start < 0 || tagEnd > len(markup) || markup[start:tagEnd] != opening.raw {
 		return "", false
 	}
-	tagEnd := start + len(opening.raw)
 	depth := 1
 	for offset := tagEnd; offset < len(markup); {
 		rel := strings.IndexByte(markup[offset:], '<')
@@ -64,8 +64,8 @@ func parityDivInner(markup, className string) (string, bool) {
 		}
 		raw := strings.TrimSpace(markup[tokenStart+1:tokenEnd])
 		lower := strings.ToLower(raw)
-		isClosingDiv := strings.HasPrefix(lower, "/div") && (len(lower) == 4 || lower[4] == ' ')
-		isOpeningDiv := strings.HasPrefix(lower, "div") && (len(lower) == 3 || lower[3] == ' ' || lower[3] == '/')
+		isClosingDiv := strings.HasPrefix(lower, "/div") && (len(lower) == 4 || strings.ContainsRune(" \\t\\r\\n\\f", rune(lower[4])))
+		isOpeningDiv := strings.HasPrefix(lower, "div") && (len(lower) == 3 || strings.ContainsRune(" \\t\\r\\n\\f/", rune(lower[3])))
 		if isClosingDiv {
 			depth--
 			if depth == 0 {
@@ -202,8 +202,11 @@ func TestOnlineOfflineSectionExactGroupingAndCounts(t *testing.T) {
 						t.Error("online renderer should omit completed wrapper when completed items are disabled")
 					}
 					if rendered.label == "offline" {
+						wrapperTag, wrapperFound := parityFindTag(rendered.markup, func(tag parityTag) bool {
+							return tag.name == "div" && strings.Contains(" "+tag.attrs["class"]+" ", " completed-wrapper ")
+						})
 						wrapper, ok := parityDivInner(rendered.markup, "completed-wrapper")
-						if !ok || !strings.Contains(wrapper, " hidden ") {
+						if !wrapperFound || !ok || !strings.Contains(" "+wrapperTag.attrs["class"]+" ", " hidden ") {
 							t.Error("offline completed wrapper should remain present but hidden when completed items are disabled")
 						}
 						if ok {
