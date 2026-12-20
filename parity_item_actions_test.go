@@ -82,7 +82,7 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 					t.Errorf("%s aria-checked = %q, want %q", view.label, got, want)
 				}
 				mobile, ok := parityFindTag(view.markup, func(tag parityTag) bool {
-					return tag.attrs["data-item-id"] == strconv.Itoa(item.ID) && tag.attrs["@click"] != ""
+					return tag.attrs["data-item-id"] == strconv.Itoa(item.ID) && strings.Contains(tag.attrs["class"], "md:hidden") && tag.attrs["@click"] != ""
 				})
 				if !ok { t.Fatalf("%s mobile action control missing", view.label) }
 				mobileActions = append(mobileActions, mobile)
