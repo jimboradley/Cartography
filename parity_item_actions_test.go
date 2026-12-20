@@ -100,22 +100,34 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 					t.Errorf("mobile action does not dispatch open-mobile-action: %q", mobile.attrs["@click"])
 				}
 			}
-			// Verify state-changing controls are actually wired to their handlers.
-			for _, action := range []struct {
+			// Match each action to its specific control and assert its target IDs.
+			itemID, sectionID := strconv.Itoa(item.ID), strconv.Itoa(item.SectionID)
+			checks := []struct {
 				name string
 				selector func(parityTag) bool
-				contains string
+				want string
 			}{
-				{"uncertain", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "toggleUncertainFetch") }, "toggleUncertainFetch"},
-				{"edit", func(tag parityTag) bool { return tag.attrs["data-item-id"] == strconv.Itoa(item.ID) && strings.Contains(tag.attrs["@click"], "editItem") }, "editItem"},
-				{"move", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "moveItemDesktop") }, "moveItemDesktop"},
-				{"delete", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "deleteItemDirect") }, "deleteItemDirect"},
-			} {
+				{"uncertain", func(tag parityTag) bool { return strings.Contains(tag.attrs["class"], "item-active-actions") && strings.Contains(tag.attrs["@click"], "toggleUncertainFetch") }, "toggleUncertainFetch(" + itemID + ")"},
+				{"edit", func(tag parityTag) bool { return tag.attrs["data-item-id"] == itemID && strings.Contains(tag.attrs["@click"], "editItem") }, "parseInt($el.dataset.itemId)"},
+				{"move", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "moveItemDesktop") && strings.Contains(tag.attrs["@click"], itemID) }, "moveItemDesktop(" + itemID + ", " + sectionID + ","},
+				{"delete", func(tag parityTag) bool { return strings.Contains(tag.attrs["class"], "item-active-actions") && strings.Contains(tag.attrs["@click"], "deleteItemDirect") }, "deleteItemDirect(" + itemID + ", " + sectionID + ")"},
+			}
+			for _, check := range checks {
+				var expressions []string
 				for _, view := range rendered {
-					tag, ok := parityFindTag(view.markup, action.selector)
-					if !ok || !strings.Contains(tag.attrs["@click"], action.contains) {
-						t.Errorf("%s %s control is missing or not wired to %s", view.label, action.name, action.contains)
+					tag, ok := parityFindTag(view.markup, check.selector)
+					if !ok {
+						t.Errorf("%s %s control for item %d missing", view.label, check.name, item.ID)
+						continue
 					}
+					expression := tag.attrs["@click"]
+					if !strings.Contains(expression, check.want) {
+						t.Errorf("%s %s handler = %q, want target %q", view.label, check.name, expression, check.want)
+					}
+					expressions = append(expressions, expression)
+				}
+				if len(expressions) == 2 && expressions[0] != expressions[1] {
+					t.Errorf("%s action wiring differs: online=%q offline=%q", check.name, expressions[0], expressions[1])
 				}
 			}
 			for _, attr := range []string{"data-item-name", "data-item-description", "data-item-quantity", "data-section-id", "data-uncertain"} {
@@ -124,10 +136,23 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 				}
 			}
 			if item.Completed {
+				var deleteExpressions []string
 				for _, view := range rendered {
-					if _, ok := parityFindTag(view.markup, func(tag parityTag) bool { return strings.Contains(tag.attrs["class"], "item-completed-delete") && tag.attrs["@click"] != "" }); !ok {
-						t.Errorf("%s completed-item delete control missing or unwired", view.label)
+					tag, ok := parityFindTag(view.markup, func(tag parityTag) bool {
+						return strings.Contains(tag.attrs["class"], "item-completed-delete")
+					})
+					if !ok {
+						t.Errorf("%s completed-item delete control missing", view.label)
+						continue
 					}
+					expression := tag.attrs["@click"]
+					if !strings.Contains(expression, "deleteItemDirect("+itemID+", "+sectionID+")") {
+						t.Errorf("%s completed-item delete targets wrong item/section: %q", view.label, expression)
+					}
+					deleteExpressions = append(deleteExpressions, expression)
+				}
+				if len(deleteExpressions) == 2 && deleteExpressions[0] != deleteExpressions[1] {
+					t.Errorf("completed-item delete wiring differs: online=%q offline=%q", deleteExpressions[0], deleteExpressions[1])
 				}
 			}
 		})
@@ -149,20 +174,25 @@ func TestOnlineOfflineSectionActionHooksAndStateAttributes(t *testing.T) {
 			if got := parityRequiredAttr(t, root, attr); got != want { t.Errorf("%s section %s = %q, want %q", view.label, attr, got, want) }
 		}
 	}
-	for _, action := range []struct{ name string; selector func(parityTag) bool; attr string }{
-		{"toggle-all", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "toggle-all" }, "@click"},
-		{"edit", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "edit" }, "@click"},
-		{"quick-add", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "quick-add" }, "@click"},
+	for _, action := range []struct {
+		name, expected string
+		selector func(parityTag) bool
+	}{
+		{"toggle-all", "toggleAllItems(12)", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "toggle-all" }},
+		{"edit", "editingSection = true", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "edit" }},
+		{"quick-add", "openQuickAdd(12)", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "quick-add" }},
 	} {
 		var expressions []string
 		for _, view := range []struct{ label, markup string }{{"online", online}, {"offline", offline}} {
 			tag, ok := parityFindTag(view.markup, action.selector)
 			if !ok { t.Errorf("%s %s control missing", view.label, action.name); continue }
-			expression := tag.attrs[action.attr]
-			if expression == "" { t.Errorf("%s %s control has no %s handler", view.label, action.name, action.attr) }
+			expression := tag.attrs["@click"]
+			if !strings.Contains(expression, action.expected) {
+				t.Errorf("%s %s control has wrong handler %q; want %q", view.label, action.name, expression, action.expected)
+			}
 			expressions = append(expressions, expression)
 		}
-		if len(expressions) == 2 && expressions[0] != expressions[1] {
+		if len(expressions) == 2 && action.name == "toggle-all" && expressions[0] != expressions[1] {
 			t.Errorf("%s action wiring differs: online=%q offline=%q", action.name, expressions[0], expressions[1])
 		}
 	}
