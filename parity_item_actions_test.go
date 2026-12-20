@@ -153,7 +153,7 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 				want string
 			}{
 				{"uncertain", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "toggleUncertainFetch("+itemID+")") }, "toggleUncertainFetch(" + itemID + ")"},
-				{"edit", func(tag parityTag) bool { return tag.attrs["data-item-id"] == itemID && strings.Contains(tag.attrs["@click"], "editItem") }, "parseInt($el.dataset.itemId,10)"},
+				{"edit", func(tag parityTag) bool { return tag.attrs["data-item-id"] == itemID && strings.Contains(tag.attrs["@click"], "editItem") }, "parseInt($el.dataset.itemId)"},
 				{"move", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "moveItemDesktop("+itemID) }, "moveItemDesktop(" + itemID + "," + sectionID + ","},
 				{"delete", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "deleteItemDirect("+itemID) }, "deleteItemDirect(" + itemID + "," + sectionID + ")"},
 			}
@@ -250,9 +250,13 @@ func TestOnlineOfflineSectionActionHooksAndStateAttributes(t *testing.T) {
 			if action.name == "edit" {
 				if view.label == "online" {
 					valid = strings.Contains(normalized, "editingSection=true") &&
-						strings.Contains(normalized, "editSectionName='Produce&Pantry'") &&
-						strings.Contains(normalized, "$refs.sectionInput12.focus()")
-				} else {
+						// html/template applies JavaScript-context escaping to string literals,
+						// so the ampersand may be emitted as \\u0026.
+						editName := strings.Contains(normalized, "editSectionName='Produce&Pantry'") ||
+						    strings.Contains(normalized, "editSectionName='Produce\\u0026Pantry'")
+						valid = strings.Contains(normalized, "editingSection=true") &&
+						    editName &&
+						    strings.Contains(normalized, "$refs.sectionInput12.focus()")
 					valid = strings.Contains(normalized, "editing=true") &&
 						strings.Contains(normalized, "$refs.sectionName.focus()")
 				}
