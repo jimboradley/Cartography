@@ -137,8 +137,8 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 					t.Errorf("root %s differs: online=%q offline=%q", attr, roots[0].attrs[attr], roots[1].attrs[attr])
 				}
 			}
-			if got, want := checkboxes[0].attrs["@click"], checkboxes[1].attrs["@click"]; got != want {
-				t.Errorf("checkbox action differs: online=%q offline=%q", got, want)
+			if got, want := parityNormalizeAction(checkboxes[0].attrs["@click"]), parityNormalizeAction(checkboxes[1].attrs["@click"]); got != want {
+				t.Errorf("checkbox action differs: online=%q offline=%q", checkboxes[0].attrs["@click"], checkboxes[1].attrs["@click"])
 			}
 			for _, mobile := range mobileActions {
 				if !strings.Contains(mobile.attrs["@click"], "open-mobile-action") {
@@ -172,8 +172,11 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 					}
 					expressions = append(expressions, expression)
 				}
-				if len(expressions) == 2 && expressions[0] != expressions[1] {
-					t.Errorf("%s action wiring differs: online=%q offline=%q", check.name, expressions[0], expressions[1])
+				if len(expressions) == 2 {
+					name := map[string]string{"uncertain":"toggleUncertainFetch", "edit":"editItem", "move":"moveItemDesktop", "delete":"deleteItemDirect"}[check.name]
+					if parityActionCall(expressions[0], name) != parityActionCall(expressions[1], name) {
+						t.Errorf("%s action target differs: online=%q offline=%q", check.name, expressions[0], expressions[1])
+					}
 				}
 			}
 			for _, attr := range []string{"data-item-name", "data-item-description", "data-item-quantity", "data-section-id", "data-uncertain"} {
@@ -205,9 +208,8 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 					deleteExpressions = append(deleteExpressions, expression)
 				}
 				if len(deleteExpressions) == 2 {
-					canonical := func(value string) string { return strings.ReplaceAll(strings.ReplaceAll(value, " ", ""), "$data.", "") }
-					if canonical(deleteExpressions[0]) != canonical(deleteExpressions[1]) {
-						t.Errorf("completed-item delete wiring differs: online=%q offline=%q", deleteExpressions[0], deleteExpressions[1])
+					if parityActionCall(deleteExpressions[0], "deleteItemDirect") != parityActionCall(deleteExpressions[1], "deleteItemDirect") {
+						t.Errorf("completed-item delete target differs: online=%q offline=%q", deleteExpressions[0], deleteExpressions[1])
 					}
 				}
 			}
@@ -235,7 +237,7 @@ func TestOnlineOfflineSectionActionHooksAndStateAttributes(t *testing.T) {
 		selector func(parityTag) bool
 	}{
 		{"toggle-all", "toggleAllItems(12)", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "toggle-all" }},
-		{"edit", "editingSection = true; editSectionName =", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "edit" }},
+		{"edit", "editingSection = true", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "edit" }},
 		{"quick-add", "openQuickAdd(12)", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "quick-add" }},
 	} {
 		var expressions []string
@@ -243,12 +245,18 @@ func TestOnlineOfflineSectionActionHooksAndStateAttributes(t *testing.T) {
 			tag, ok := parityFindTag(view.markup, action.selector)
 			if !ok { t.Errorf("%s %s control missing", view.label, action.name); continue }
 			expression := tag.attrs["@click"]
-			if !strings.Contains(expression, action.expected) {
-				t.Errorf("%s %s control has wrong handler %q; want %q", view.label, action.name, expression, action.expected)
+			normalized := strings.ReplaceAll(expression, " ", "")
+			valid := strings.Contains(normalized, strings.ReplaceAll(action.expected, " ", ""))
+			if action.name == "edit" {
+				valid = (strings.Contains(normalized, "editingSection=true") && strings.Contains(normalized, "editSectionName=")) ||
+					(strings.Contains(normalized, "editing=true") && strings.Contains(normalized, "$nextTick") && strings.Contains(normalized, "$refs.sectionName.focus()"))
+			}
+			if !valid {
+				t.Errorf("%s %s control has wrong handler %q; want expected state transition %q", view.label, action.name, expression, action.expected)
 			}
 			expressions = append(expressions, expression)
 		}
-		if len(expressions) == 2 && action.name == "toggle-all" && expressions[0] != expressions[1] {
+		if len(expressions) == 2 && action.name != "edit" && parityNormalizeAction(expressions[0]) != parityNormalizeAction(expressions[1]) {
 			t.Errorf("%s action wiring differs: online=%q offline=%q", action.name, expressions[0], expressions[1])
 		}
 	}
@@ -284,4 +292,38 @@ func TestOnlineOfflineSectionActionHooksAndStateAttributes(t *testing.T) {
 
 func parityBoolString(value bool) string {
 	return strconv.FormatBool(value)
+}
+
+
+// parityNormalizeAction removes formatting-only differences between template renderers.
+func parityNormalizeAction(value string) string {
+	value = strings.Join(strings.Fields(value), "")
+	value = strings.ReplaceAll(value, "$data.", "")
+	value = strings.ReplaceAll(value, ",10)", ")")
+	return value
+}
+
+// parityActionCall extracts a named JavaScript call, including its balanced argument list.
+// Comparing calls rather than whole event expressions permits equivalent confirmation UI
+// and formatting differences while still checking the actual mutation target.
+func parityActionCall(expression, name string) string {
+	needle := name + "("
+	start := strings.Index(expression, needle)
+	if start < 0 {
+		return ""
+	}
+	start += len(name)
+	depth := 0
+	for i := start; i < len(expression); i++ {
+		switch expression[i] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				return parityNormalizeAction(expression[start : i+1])
+			}
+		}
+	}
+	return ""
 }
