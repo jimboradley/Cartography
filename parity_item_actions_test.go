@@ -54,47 +54,69 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 			item := scenario.item
 			online := renderParityTemplate(t, "partials/item", map[string]any{"Item": item, "Sections": sections})
 			offline := renderOfflineParityItem(t, item, sections)
-
-			for _, rendered := range []struct{ label, markup string }{{"online", online}, {"offline", offline}} {
-				root, ok := parityFindTag(rendered.markup, func(tag parityTag) bool {
-					return tag.attrs["id"] == "item-"+strconv.Itoa(item.ID)
-				})
-				if !ok {
-					t.Fatalf("%s item root missing", rendered.label)
+			rendered := []struct{ label, markup string }{{"online", online}, {"offline", offline}}
+			var roots, checkboxes, mobileActions []parityTag
+			for _, view := range rendered {
+				root, ok := parityFindTag(view.markup, func(tag parityTag) bool { return tag.attrs["id"] == "item-"+strconv.Itoa(item.ID) })
+				if !ok { t.Fatalf("%s item root missing", view.label) }
+				roots = append(roots, root)
+				expected := map[string]string{
+					"id": "item-"+strconv.Itoa(item.ID),
+					"data-item-id": strconv.Itoa(item.ID),
+					"data-section-id": strconv.Itoa(item.SectionID),
+					"data-completed": parityBoolString(item.Completed),
+					"data-sort-order": strconv.Itoa(item.SortOrder),
+					"data-sort-name": item.Name,
 				}
-				for _, attr := range []string{"id", "data-item-id", "data-section-id", "data-completed", "data-sort-order", "data-sort-name"} {
-					if got := parityRequiredAttr(t, root, attr); got == "" && attr != "data-sort-name" {
-						t.Errorf("%s root %s unexpectedly empty", rendered.label, attr)
+				for attr, want := range expected {
+					if got := parityRequiredAttr(t, root, attr); got != want {
+						t.Errorf("%s root %s = %q, want %q", view.label, attr, got, want)
 					}
 				}
-				checkbox, ok := parityFindTag(rendered.markup, func(tag parityTag) bool {
-					return tag.attrs["role"] == "checkbox"
+				checkbox, ok := parityFindTag(view.markup, func(tag parityTag) bool {
+					return tag.attrs["role"] == "checkbox" && tag.attrs["aria-label"] == item.Name
 				})
-				if !ok {
-					t.Fatalf("%s checkbox missing", rendered.label)
-				}
+				if !ok { t.Fatalf("%s checkbox missing", view.label) }
+				checkboxes = append(checkboxes, checkbox)
 				if got, want := parityRequiredAttr(t, checkbox, "aria-checked"), parityBoolString(item.Completed); got != want {
-					t.Errorf("%s aria-checked = %q, want %q", rendered.label, got, want)
+					t.Errorf("%s aria-checked = %q, want %q", view.label, got, want)
 				}
-				if got := parityRequiredAttr(t, checkbox, "aria-label"); got != item.Name {
-					t.Errorf("%s accessible label = %q, want %q", rendered.label, got, item.Name)
+				mobile, ok := parityFindTag(view.markup, func(tag parityTag) bool {
+					return tag.attrs["data-item-id"] == strconv.Itoa(item.ID) && tag.attrs["@click"] != ""
+				})
+				if !ok { t.Fatalf("%s mobile action control missing", view.label) }
+				mobileActions = append(mobileActions, mobile)
+			}
+			for _, attr := range []string{"id", "data-item-id", "data-section-id", "data-completed", "data-sort-order", "data-sort-name"} {
+				if roots[0].attrs[attr] != roots[1].attrs[attr] {
+					t.Errorf("root %s differs: online=%q offline=%q", attr, roots[0].attrs[attr], roots[1].attrs[attr])
 				}
 			}
-
+			if got, want := checkboxes[0].attrs["@click"], checkboxes[1].attrs["@click"]; got != want {
+				t.Errorf("checkbox action differs: online=%q offline=%q", got, want)
+			}
+			if got, want := mobileActions[0].attrs["@click"], mobileActions[1].attrs["@click"]; got != want {
+				t.Errorf("mobile action wiring differs: online=%q offline=%q", got, want)
+			}
+			for _, view := range rendered {
+				for _, action := range []struct{ selector func(parityTag) bool; attr, want string }{
+					{func(tag parityTag) bool { return tag.attrs["data-item-id"] == strconv.Itoa(item.ID) && tag.attrs["@click"] != "" }, "@click", ""},
+				} {
+					tag, ok := parityFindTag(view.markup, action.selector)
+					if !ok || (action.want != "" && tag.attrs[action.attr] != action.want) {
+						t.Errorf("%s expected action %s=%q", view.label, action.attr, action.want)
+					}
+				}
+			}
 			for _, attr := range []string{"data-item-name", "data-item-description", "data-item-quantity", "data-section-id", "data-uncertain"} {
-				if got, want := semanticAttributeInTag(t, online, "open-mobile-action", attr), semanticAttributeInTag(t, offline, "open-mobile-action", attr); got != want {
+				if got, want := parityRequiredAttr(t, mobileActions[0], attr), parityRequiredAttr(t, mobileActions[1], attr); got != want {
 					t.Errorf("mobile action %s differs: online=%q offline=%q", attr, got, want)
 				}
 			}
-			for _, hook := range []string{"toggleItem(", "toggleUncertainFetch(", "editItem(", "moveItemDesktop(", "deleteItemDirect(", "open-mobile-action"} {
-				if !strings.Contains(online, hook) || !strings.Contains(offline, hook) {
-					t.Errorf("action hook %q missing (online=%t offline=%t)", hook, strings.Contains(online, hook), strings.Contains(offline, hook))
-				}
-			}
 			if item.Completed {
-				for label, markup := range map[string]string{"online": online, "offline": offline} {
-					if !strings.Contains(markup, "item-completed-delete") {
-						t.Errorf("%s completed-item delete control missing", label)
+				for _, view := range rendered {
+					if _, ok := parityFindTag(view.markup, func(tag parityTag) bool { return strings.Contains(tag.attrs["class"], "item-completed-delete") && tag.attrs["@click"] != "" }); !ok {
+						t.Errorf("%s completed-item delete control missing or unwired", view.label)
 					}
 				}
 			}
@@ -110,16 +132,43 @@ func TestOnlineOfflineSectionActionHooksAndStateAttributes(t *testing.T) {
 	page := parityPageFixture{Section: section, Sections: []paritySectionFixture{section}, ShowCompleted: true}
 	online := renderParityTemplate(t, "partials/section", page)
 	offline := parityRenderOfflineSection(t, section, true)
-
-	for _, attr := range []string{"id", "data-section-id", "data-sort-mode"} {
-		if got, want := semanticAttribute(t, online, attr), semanticAttribute(t, offline, attr); got != want {
-			t.Errorf("section %s differs: online=%q offline=%q", attr, got, want)
+	for _, view := range []struct{ label, markup string }{{"online", online}, {"offline", offline}} {
+		root, ok := parityFindTag(view.markup, func(tag parityTag) bool { return tag.attrs["id"] == "section-12" })
+		if !ok { t.Fatalf("%s section root missing", view.label) }
+		for attr, want := range map[string]string{"id":"section-12", "data-section-id":"12", "data-sort-mode":"manual"} {
+			if got := parityRequiredAttr(t, root, attr); got != want { t.Errorf("%s section %s = %q, want %q", view.label, attr, got, want) }
 		}
 	}
-	for _, hook := range []string{"toggleAllItems(", "submitQuickAdd(", "openQuickAdd(", "closeQuickAdd(", "crudUpdateSection("} {
-		if !strings.Contains(online, hook) || !strings.Contains(offline, hook) {
-			t.Errorf("section action hook %q missing (online=%t offline=%t)", hook, strings.Contains(online, hook), strings.Contains(offline, hook))
+	for _, action := range []struct{ name string; selector func(parityTag) bool; attr string }{
+		{"toggle-all", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "toggle-all" }, "@click"},
+		{"edit", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "edit" }, "@click"},
+		{"quick-add", func(tag parityTag) bool { return tag.attrs["data-section-action"] == "quick-add" }, "@click"},
+	} {
+		var expressions []string
+		for _, view := range []struct{ label, markup string }{{"online", online}, {"offline", offline}} {
+			tag, ok := parityFindTag(view.markup, action.selector)
+			if !ok { t.Errorf("%s %s control missing", view.label, action.name); continue }
+			expression := tag.attrs[action.attr]
+			if expression == "" { t.Errorf("%s %s control has no %s handler", view.label, action.name, action.attr) }
+			expressions = append(expressions, expression)
 		}
+		if len(expressions) == 2 && expressions[0] != expressions[1] {
+			t.Errorf("%s action wiring differs: online=%q offline=%q", action.name, expressions[0], expressions[1])
+		}
+	}
+	for _, action := range []struct{ name, marker, attr string }{
+		{"quick-add submit", "quick-add-input-12", "@submit.prevent"},
+	} {
+		var expressions []string
+		for _, view := range []struct{ label, markup string }{{"online", online}, {"offline", offline}} {
+			input, ok := parityFindTag(view.markup, func(tag parityTag) bool { return tag.attrs["id"] == action.marker })
+			if !ok { t.Errorf("%s %s control missing", view.label, action.name); continue }
+			_ = input
+			form, ok := parityFindTag(view.markup, func(tag parityTag) bool { return strings.Contains(tag.attrs["class"], "relative") && tag.attrs[action.attr] != "" })
+			if !ok { t.Errorf("%s %s handler missing", view.label, action.name); continue }
+			expressions = append(expressions, form.attrs[action.attr])
+		}
+		if len(expressions) == 2 && expressions[0] != expressions[1] { t.Errorf("%s wiring differs: online=%q offline=%q", action.name, expressions[0], expressions[1]) }
 	}
 	if got, want := semanticTextAfterMarker(t, online, "section-counter"), semanticTextAfterMarker(t, offline, "section-counter"); got != want {
 		t.Errorf("section counter differs: online=%q offline=%q", got, want)
