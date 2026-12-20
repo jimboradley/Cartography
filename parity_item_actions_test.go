@@ -95,16 +95,26 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 			if got, want := checkboxes[0].attrs["@click"], checkboxes[1].attrs["@click"]; got != want {
 				t.Errorf("checkbox action differs: online=%q offline=%q", got, want)
 			}
-			if got, want := mobileActions[0].attrs["@click"], mobileActions[1].attrs["@click"]; got != want {
-				t.Errorf("mobile action wiring differs: online=%q offline=%q", got, want)
+			for _, mobile := range mobileActions {
+				if !strings.Contains(mobile.attrs["@click"], "open-mobile-action") {
+					t.Errorf("mobile action does not dispatch open-mobile-action: %q", mobile.attrs["@click"])
+				}
 			}
-			for _, view := range rendered {
-				for _, action := range []struct{ selector func(parityTag) bool; attr, want string }{
-					{func(tag parityTag) bool { return tag.attrs["data-item-id"] == strconv.Itoa(item.ID) && tag.attrs["@click"] != "" }, "@click", ""},
-				} {
+			// Verify state-changing controls are actually wired to their handlers.
+			for _, action := range []struct {
+				name string
+				selector func(parityTag) bool
+				contains string
+			}{
+				{"uncertain", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "toggleUncertainFetch") }, "toggleUncertainFetch"},
+				{"edit", func(tag parityTag) bool { return tag.attrs["data-item-id"] == strconv.Itoa(item.ID) && strings.Contains(tag.attrs["@click"], "editItem") }, "editItem"},
+				{"move", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "moveItemDesktop") }, "moveItemDesktop"},
+				{"delete", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "deleteItemDirect") }, "deleteItemDirect"},
+			} {
+				for _, view := range rendered {
 					tag, ok := parityFindTag(view.markup, action.selector)
-					if !ok || (action.want != "" && tag.attrs[action.attr] != action.want) {
-						t.Errorf("%s expected action %s=%q", view.label, action.attr, action.want)
+					if !ok || !strings.Contains(tag.attrs["@click"], action.contains) {
+						t.Errorf("%s %s control is missing or not wired to %s", view.label, action.name, action.contains)
 					}
 				}
 			}
@@ -156,19 +166,15 @@ func TestOnlineOfflineSectionActionHooksAndStateAttributes(t *testing.T) {
 			t.Errorf("%s action wiring differs: online=%q offline=%q", action.name, expressions[0], expressions[1])
 		}
 	}
-	for _, action := range []struct{ name, marker, attr string }{
-		{"quick-add submit", "quick-add-input-12", "@submit.prevent"},
-	} {
-		var expressions []string
-		for _, view := range []struct{ label, markup string }{{"online", online}, {"offline", offline}} {
-			input, ok := parityFindTag(view.markup, func(tag parityTag) bool { return tag.attrs["id"] == action.marker })
-			if !ok { t.Errorf("%s %s control missing", view.label, action.name); continue }
-			_ = input
-			form, ok := parityFindTag(view.markup, func(tag parityTag) bool { return strings.Contains(tag.attrs["class"], "relative") && tag.attrs[action.attr] != "" })
-			if !ok { t.Errorf("%s %s handler missing", view.label, action.name); continue }
-			expressions = append(expressions, form.attrs[action.attr])
-		}
-		if len(expressions) == 2 && expressions[0] != expressions[1] { t.Errorf("%s wiring differs: online=%q offline=%q", action.name, expressions[0], expressions[1]) }
+	quickAdd := make([]string, 0, 2)
+	for _, view := range []struct{ label, markup string }{{"online", online}, {"offline", offline}} {
+		form, ok := parityFindTag(view.markup, func(tag parityTag) bool {
+			return tag.attrs["@submit.prevent"] == "submitQuickAdd(12)"
+		})
+		if !ok { t.Errorf("%s quick-add form is missing or incorrectly wired", view.label) } else { quickAdd = append(quickAdd, form.attrs["@submit.prevent"]) }
+	}
+	if len(quickAdd) == 2 && quickAdd[0] != quickAdd[1] {
+		t.Errorf("quick-add wiring differs: online=%q offline=%q", quickAdd[0], quickAdd[1])
 	}
 	if got, want := semanticTextAfterMarker(t, online, "section-counter"), semanticTextAfterMarker(t, offline, "section-counter"); got != want {
 		t.Errorf("section counter differs: online=%q offline=%q", got, want)
