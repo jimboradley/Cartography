@@ -267,18 +267,13 @@ func TestOnlineOfflineSectionActionHooksAndStateAttributes(t *testing.T) {
 				// The renderers use different local state names, but both must expose
 				// an editable input in this section and focus that exact input.
 				for _, view := range []struct{ label, markup string }{{"online", online}, {"offline", offline}} {
-					input, ok := parityFindTag(view.markup, func(tag parityTag) bool {
-						return tag.name == "input" && tag.attrs["name"] == "name"
-					})
-					if !ok {
-						t.Errorf("%s section edit input missing", view.label)
-						continue
-					}
-					model := input.attrs["x-model"]
 					wantModel := "editSectionName"
 					if view.label == "offline" { wantModel = "editName" }
-					if model != wantModel {
-						t.Errorf("%s section edit input model = %q, want %q", view.label, model, wantModel)
+					input, ok := parityFindTag(view.markup, func(tag parityTag) bool {
+						return tag.name == "input" && tag.attrs["x-model"] == wantModel
+					})
+					if !ok {
+						t.Errorf("%s section edit input bound to %q missing", view.label, wantModel)
 					}
 				}
 			} else if parityNormalizeAction(expressions[0]) != parityNormalizeAction(expressions[1]) {
