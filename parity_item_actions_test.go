@@ -269,7 +269,7 @@ func TestOnlineOfflineSectionActionHooksAndStateAttributes(t *testing.T) {
 				for _, view := range []struct{ label, markup string }{{"online", online}, {"offline", offline}} {
 					wantModel := "editSectionName"
 					if view.label == "offline" { wantModel = "editName" }
-					input, ok := parityFindTag(view.markup, func(tag parityTag) bool {
+					_, ok := parityFindTag(view.markup, func(tag parityTag) bool {
 						return tag.name == "input" && tag.attrs["x-model"] == wantModel
 					})
 					if !ok {
