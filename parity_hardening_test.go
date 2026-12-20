@@ -15,6 +15,8 @@ type parityTag struct {
 	name string
 	attrs map[string]string
 	raw string
+	start int
+	end int
 }
 
 func parityTags(markup string) []parityTag {
@@ -51,7 +53,7 @@ func parityTags(markup string) []parityTag {
 		}
 		if end < 0 { break }
 		raw := markup[start+1:end]
-		tag := parityTag{attrs: map[string]string{}, raw: markup[start:end+1]}
+		tag := parityTag{attrs: map[string]string{}, raw: markup[start:end+1], start: start, end: end + 1}
 		i := 0
 		for i < len(raw) && raw[i] != ' ' && raw[i] != '\n' && raw[i] != '\t' && raw[i] != '/' { i++ }
 		tag.name = strings.ToLower(raw[:i])
