@@ -64,8 +64,8 @@ func parityDivInner(markup, className string) (string, bool) {
 		}
 		raw := strings.TrimSpace(markup[tokenStart+1:tokenEnd])
 		lower := strings.ToLower(raw)
-		isClosingDiv := strings.HasPrefix(lower, "/div") && (len(lower) == 4 || strings.ContainsRune(" \\t\\r\\n\\f", rune(lower[4])))
-		isOpeningDiv := strings.HasPrefix(lower, "div") && (len(lower) == 3 || strings.ContainsRune(" \\t\\r\\n\\f/", rune(lower[3])))
+		isClosingDiv := strings.HasPrefix(lower, "/div") && (len(lower) == 4 || strings.ContainsRune(" \t\r\n\f", rune(lower[4])))
+		isOpeningDiv := strings.HasPrefix(lower, "div") && (len(lower) == 3 || strings.ContainsRune(" \t\r\n\f/", rune(lower[3])))
 		if isClosingDiv {
 			depth--
 			if depth == 0 {
