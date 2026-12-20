@@ -249,14 +249,13 @@ func TestOnlineOfflineSectionActionHooksAndStateAttributes(t *testing.T) {
 			valid := strings.Contains(normalized, strings.ReplaceAll(action.expected, " ", ""))
 			if action.name == "edit" {
 				if view.label == "online" {
+					// html/template applies JavaScript-context escaping to string literals.
+					editName := strings.Contains(normalized, "editSectionName='Produce&Pantry'") ||
+						strings.Contains(normalized, "editSectionName='Produce\\u0026Pantry'")
 					valid = strings.Contains(normalized, "editingSection=true") &&
-						// html/template applies JavaScript-context escaping to string literals,
-						// so the ampersand may be emitted as \\u0026.
-						editName := strings.Contains(normalized, "editSectionName='Produce&Pantry'") ||
-						    strings.Contains(normalized, "editSectionName='Produce\\u0026Pantry'")
-						valid = strings.Contains(normalized, "editingSection=true") &&
-						    editName &&
-						    strings.Contains(normalized, "$refs.sectionInput12.focus()")
+						editName &&
+						strings.Contains(normalized, "$refs.sectionInput12.focus()")
+				} else {
 					valid = strings.Contains(normalized, "editing=true") &&
 						strings.Contains(normalized, "$refs.sectionName.focus()")
 				}
