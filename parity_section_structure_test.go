@@ -64,15 +64,15 @@ func parityDivInner(markup, className string) (string, bool) {
 		}
 		raw := strings.TrimSpace(markup[tokenStart+1:tokenEnd])
 		lower := strings.ToLower(raw)
-		if strings.HasPrefix(lower, "div") && (len(lower) == 3 || lower[3] == ' ' || lower[3] == '/' || lower[3] == '\t' || lower[3] == '\n') {
-			if strings.HasPrefix(lower, "/div") {
-				depth--
-				if depth == 0 {
-					return markup[tagEnd:tokenStart], true
-				}
-			} else if !strings.HasSuffix(raw, "/") {
-				depth++
+		isClosingDiv := strings.HasPrefix(lower, "/div") && (len(lower) == 4 || lower[4] == ' ' || lower[4] == '\\t' || lower[4] == '\\n')
+		isOpeningDiv := strings.HasPrefix(lower, "div") && (len(lower) == 3 || lower[3] == ' ' || lower[3] == '/' || lower[3] == '\\t' || lower[3] == '\\n')
+		if isClosingDiv {
+			depth--
+			if depth == 0 {
+				return markup[tagEnd:tokenStart], true
 			}
+		} else if isOpeningDiv && !strings.HasSuffix(raw, "/") {
+			depth++
 		}
 		offset = tokenEnd + 1
 	}
