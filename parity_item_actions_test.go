@@ -166,8 +166,8 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 						continue
 					}
 					expression := tag.attrs["@click"]
-					normalized := strings.ReplaceAll(expression, " ", "")
-					if !strings.Contains(normalized, strings.ReplaceAll(check.want, " ", "")) {
+					normalized := parityNormalizeAction(expression)
+					if !strings.Contains(normalized, parityNormalizeAction(check.want)) {
 						t.Errorf("%s %s handler = %q, want target %q", view.label, check.name, expression, check.want)
 					}
 					expressions = append(expressions, expression)
