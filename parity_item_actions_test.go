@@ -153,7 +153,7 @@ func TestOnlineOfflineItemStateAccessibilityAndActionParity(t *testing.T) {
 				want string
 			}{
 				{"uncertain", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "toggleUncertainFetch("+itemID+")") }, "toggleUncertainFetch(" + itemID + ")"},
-				{"edit", func(tag parityTag) bool { return tag.attrs["data-item-id"] == itemID && strings.Contains(tag.attrs["@click"], "editItem") }, "parseInt($el.dataset.itemId)"},
+				{"edit", func(tag parityTag) bool { return tag.attrs["data-item-id"] == itemID && strings.Contains(tag.attrs["@click"], "editItem") }, "parseInt($el.dataset.itemId,10)"},
 				{"move", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "moveItemDesktop("+itemID) }, "moveItemDesktop(" + itemID + "," + sectionID + ","},
 				{"delete", func(tag parityTag) bool { return strings.Contains(tag.attrs["@click"], "deleteItemDirect("+itemID) }, "deleteItemDirect(" + itemID + "," + sectionID + ")"},
 			}
